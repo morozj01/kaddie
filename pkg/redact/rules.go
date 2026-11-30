@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -172,16 +173,21 @@ func parseWalk(s *run, v any, at path) (any, error) {
 }
 
 // nameValue applies the key rule to the value field of a list element with
-// the element's nameKey field as the key.
+// the element's nameKey field as the key. A structured value (a Tekton array
+// or object param) is walked with that key.
 func nameValue(nameKey string, class Class) action {
-	return func(s *run, v any, _ path) error {
+	return func(s *run, v any, at path) error {
 		m, ok := v.(map[string]any)
 		if !ok {
 			return nil
 		}
 		name, _ := m[nameKey].(string)
-		if value, ok := m["value"].(string); ok {
+		switch value := m["value"].(type) {
+		case nil:
+		case string:
 			m["value"] = s.keyRule(name, value, class)
+		default:
+			m["value"] = s.walk(value, at.child("value"), name)
 		}
 		return nil
 	}
@@ -217,17 +223,33 @@ func keyedValues(class Class) action {
 }
 
 // tagValues keeps a map's keys and replaces every value.
-func tagValues(class Class) action {
+func tagValues(class Class) action { return tagMapValues(class, rawText) }
+
+// tagBase64Values is tagValues for base64-encoded values (Secret data,
+// ConfigMap binaryData): the tag hashes the decoded bytes, so the value gets
+// the tag it gets in stringData, an env var or a log line.
+func tagBase64Values(class Class) action { return tagMapValues(class, decodedText) }
+
+func tagMapValues(class Class, raw func(any) string) action {
 	return func(s *run, v any, _ path) error {
 		if m, ok := v.(map[string]any); ok {
 			for k, c := range m {
 				if c != nil {
-					m[k] = s.tag(class, rawText(c))
+					m[k] = s.tag(class, raw(c))
 				}
 			}
 		}
 		return nil
 	}
+}
+
+func decodedText(v any) string {
+	if text, ok := v.(string); ok {
+		if b, err := base64.StdEncoding.DecodeString(text); err == nil {
+			return string(b)
+		}
+	}
+	return rawText(v)
 }
 
 // tagFields replaces the named fields of a map node.

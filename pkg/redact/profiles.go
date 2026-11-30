@@ -36,12 +36,12 @@ var profiles = buildProfiles()
 func buildProfiles() map[schema.GroupKind]profile {
 	p := map[schema.GroupKind]profile{
 		gk("", "Secret"): profileOf(rules{
-			on("data", tagValues(ClassSecretData)),
+			on("data", tagBase64Values(ClassSecretData)),
 			on("stringData", tagValues(ClassSecretData)),
 		}),
 		gk("", "ConfigMap"): profileOf(rules{
 			on("data", configData),
-			on("binaryData", tagValues(ClassBinaryData)),
+			on("binaryData", tagBase64Values(ClassBinaryData)),
 		}),
 
 		gk("argoproj.io", "Application"):    profileOf(argoSources("spec")),

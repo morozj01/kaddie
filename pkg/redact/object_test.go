@@ -1,6 +1,8 @@
 package redact_test
 
 import (
+	"context"
+	"encoding/base64"
 	"reflect"
 	"strings"
 	"testing"
@@ -159,6 +161,49 @@ func TestT32_SecretKeepsItsKeysAndReplacesEveryValue(t *testing.T) {
 				t.Errorf("%s.%s = %q", field, k, v)
 			}
 		}
+	}
+}
+
+func TestT32_SecretDataTagMatchesTheSameValueElsewhere(t *testing.T) {
+	r := newRedactor(t, noCRDs)
+	ctx := context.Background()
+	secret, err := r.RedactObject(ctx, schema.GroupVersionKind{Version: "v1", Kind: "Secret"}, map[string]any{
+		"data":       map[string]any{"a": base64.StdEncoding.EncodeToString([]byte("hunter2-db-pass"))},
+		"stringData": map[string]any{"b": "hunter2-db-pass"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod, err := r.RedactObject(ctx, schema.GroupVersionKind{Version: "v1", Kind: "Pod"}, map[string]any{
+		"spec": map[string]any{"containers": []any{map[string]any{
+			"name": "app",
+			"env":  []any{map[string]any{"name": "DB_PASSWORD", "value": "hunter2-db-pass"}},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hmacOf := func(tag string) string { return tag[strings.LastIndex(tag, ":"):] }
+	data := secret["data"].(map[string]any)["a"].(string)
+	stringData := secret["stringData"].(map[string]any)["b"].(string)
+	env := mustLookup(t, pod, "spec.containers[0].env[0].value").(string)
+	if hmacOf(data) != hmacOf(stringData) || hmacOf(data) != hmacOf(env) {
+		t.Errorf("one value, three HMACs: data %q, stringData %q, env %q", data, stringData, env)
+	}
+}
+
+func TestT32_ArrayParamValuesTakeTheKeyRule(t *testing.T) {
+	r := newRedactor(t, noCRDs)
+	out, err := r.RedactObject(context.Background(), schema.GroupVersionKind{Group: "tekton.dev", Version: "v1", Kind: "TaskRun"}, map[string]any{
+		"spec": map[string]any{"params": []any{
+			map[string]any{"name": "api-token", "value": []any{"tok-one-plain", "tok-two-plain"}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := toJSON(t, out); strings.Contains(got, "plain") {
+		t.Errorf("an array param value under a strong name survived: %s", got)
 	}
 }
 
