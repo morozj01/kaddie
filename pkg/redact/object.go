@@ -1,0 +1,42 @@
+package redact
+
+import (
+	"context"
+
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+)
+
+// lastAppliedAnnotations embed an earlier manifest whole; they are dropped.
+var lastAppliedAnnotations = []string{
+	"kubectl.kubernetes.io/last-applied-configuration",
+	"kapp.k14s.io/original",
+	"objectset.rio.cattle.io/applied",
+}
+
+// redactObject runs the four steps of base §10.3 on a deep copy of obj: the
+// rules for every object, the kind profile, the schema targets for a custom
+// resource, then the string walker.
+func (r *Redactor) redactObject(ctx context.Context, s *run, gvk schema.GroupVersionKind, obj map[string]any) (map[string]any, error) {
+	out := runtime.DeepCopyJSON(obj)
+	s.everyObject(out)
+	if p, ok := profileFor(gvk.GroupKind()); ok {
+		if err := p(s, out); err != nil {
+			return nil, err
+		}
+	}
+	targets, err := r.schemaTargets(ctx, gvk)
+	if err != nil {
+		return nil, err
+	}
+	s.applyTargets(out, targets)
+	s.walk(out, nil, "")
+	return out, nil
+}
+
+// everyObject is step 1: drop metadata.managedFields and the
+// lastAppliedAnnotations, and apply the key rule to every other annotation
+// with the annotation key (class ClassAnnotation).
+func (s *run) everyObject(obj map[string]any) {
+	panic("unimplemented")
+}
