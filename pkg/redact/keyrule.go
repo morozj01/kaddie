@@ -137,17 +137,23 @@ var urlValue = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
 // keyRule returns value as the key rule leaves it under key: a strong key
 // replaces the whole value with a class tag, and a weak key does so when the
 // value is credential-shaped (a signature matches or it passes the entropy
-// test). Anything else takes the signatures only, and so does a URL value
-// under any key, which loses only its userinfo password. An empty value and a
-// tag are kept. The tag hashes the original value.
+// test). Anything else takes the signatures only. A URL value loses only its
+// userinfo password, unless it sits under a weak or strong key and a segment
+// of its path passes the entropy test: webhook URLs carry their token in the
+// path, so the whole URL is tagged. An empty value and a tag are kept. The
+// tag hashes the original value.
 func (s *run) keyRule(key, value string, class Class) string {
 	if value == "" || tagPattern.MatchString(value) {
 		return value
 	}
+	v := classify(key)
 	if urlValue.MatchString(value) {
+		if (v == weak || v == strong) && secretInPath(value) {
+			return s.tag(class, value)
+		}
 		return s.signatures(value)
 	}
-	switch classify(key) {
+	switch v {
 	case strong:
 		return s.tag(class, value)
 	case weak:
@@ -156,4 +162,20 @@ func (s *run) keyRule(key, value string, class Class) string {
 		}
 	}
 	return s.signatures(value)
+}
+
+// secretInPath reports whether a segment of the URL's path, after the host and
+// before any query or fragment, passes the entropy test.
+func secretInPath(u string) bool {
+	rest := u[strings.Index(u, "://")+3:]
+	if i := strings.IndexAny(rest, "?#"); i >= 0 {
+		rest = rest[:i]
+	}
+	segments := strings.Split(rest, "/")
+	for _, seg := range segments[1:] {
+		if highEntropy(seg) {
+			return true
+		}
+	}
+	return false
 }

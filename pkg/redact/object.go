@@ -2,6 +2,7 @@ package redact
 
 import (
 	"context"
+	"strings"
 
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -36,7 +37,10 @@ func (r *Redactor) redactObject(ctx context.Context, s *run, gvk schema.GroupVer
 
 // everyObject is step 1: drop metadata.managedFields and the
 // lastAppliedAnnotations, and apply the key rule to every other annotation
-// with the annotation key (class ClassAnnotation).
+// with the annotation's name (class ClassAnnotation). The name is the part
+// after the last /, so a prefix such as cert-manager.io/ isn't read as a
+// term. The annotations are then kept, so the walker doesn't apply the key
+// rule again with the whole key.
 func (s *run) everyObject(obj map[string]any) {
 	meta, ok := obj["metadata"].(map[string]any)
 	if !ok {
@@ -52,7 +56,8 @@ func (s *run) everyObject(obj map[string]any) {
 	}
 	for k, v := range annotations {
 		if text, ok := v.(string); ok {
-			annotations[k] = s.keyRule(k, text, ClassAnnotation)
+			annotations[k] = s.keyRule(k[strings.LastIndex(k, "/")+1:], text, ClassAnnotation)
 		}
 	}
+	s.keep(path{"metadata", "annotations"})
 }

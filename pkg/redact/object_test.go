@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -189,6 +190,55 @@ func TestT32_SecretDataTagMatchesTheSameValueElsewhere(t *testing.T) {
 	env := mustLookup(t, pod, "spec.containers[0].env[0].value").(string)
 	if hmacOf(data) != hmacOf(stringData) || hmacOf(data) != hmacOf(env) {
 		t.Errorf("one value, three HMACs: data %q, stringData %q, env %q", data, stringData, env)
+	}
+}
+
+func TestT32_AnnotationKeyRuleReadsTheNameAfterTheSlash(t *testing.T) {
+	out, err := newRedactor(t, noCRDs).RedactObject(context.Background(), schema.GroupVersionKind{Version: "v1", Kind: "Service"}, map[string]any{
+		"metadata": map[string]any{"annotations": map[string]any{
+			"cert-manager.io/cluster-issuer": "letsencrypt-prod",
+			"example.com/db-password":        "hunter2-db-pass",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ann := mustLookup(t, out, "metadata.annotations").(map[string]any)
+	if got := ann["cert-manager.io/cluster-issuer"]; got != "letsencrypt-prod" {
+		t.Errorf("cluster-issuer = %q: the cert-manager.io prefix was read as the weak term cert", got)
+	}
+	if got := ann["example.com/db-password"].(string); !strings.HasPrefix(got, "<redacted:annotation:") {
+		t.Errorf("db-password = %q, want an annotation tag", got)
+	}
+}
+
+func TestT32_URLWithATokenInItsPathIsTaggedUnderAKeyedName(t *testing.T) {
+	const token = "Xk9fQ2pLm7RtVw3ZbN8cHyJ4sD6gA1eU5oPqWr0TiKlMnBvC"
+	out, err := newRedactor(t, noCRDs).RedactObject(context.Background(), schema.GroupVersionKind{Version: "v1", Kind: "Pod"}, map[string]any{
+		"spec": map[string]any{"containers": []any{map[string]any{"name": "app", "env": []any{
+			map[string]any{"name": "DISCORD_WEBHOOK", "value": "https://discord.com/api/webhooks/1187654321098765432/" + token},
+			map[string]any{"name": "ORDERS_URL", "value": "http://orders.shop.svc.cluster.local:8080/api/v1/orders"},
+			map[string]any{"name": "DATABASE_URL", "value": "postgres://app:pw-plain-value@db:5432/orders"},
+			map[string]any{"name": "DOCS_LINK", "value": "https://example.com/files/" + token},
+		}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := func(i int) string {
+		return mustLookup(t, out, "spec.containers[0].env["+strconv.Itoa(i)+"].value").(string)
+	}
+	if got := env(0); !strings.HasPrefix(got, "<redacted:env:") {
+		t.Errorf("DISCORD_WEBHOOK = %q, want the whole URL tagged", got)
+	}
+	if got := env(1); got != "http://orders.shop.svc.cluster.local:8080/api/v1/orders" {
+		t.Errorf("ORDERS_URL = %q, want it unchanged", got)
+	}
+	if got := env(2); !strings.HasPrefix(got, "postgres://app:<redacted:uri-password:") || !strings.HasSuffix(got, "@db:5432/orders") {
+		t.Errorf("DATABASE_URL = %q, want only the password tagged", got)
+	}
+	if got := env(3); got != "https://example.com/files/"+token {
+		t.Errorf("DOCS_LINK = %q: a URL under a plain key must keep its path", got)
 	}
 }
 
