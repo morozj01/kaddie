@@ -172,16 +172,16 @@ func parseWalk(s *run, v any, at path) (any, error) {
 }
 
 // nameValue applies the key rule to the value field of a list element with
-// the element's name field as the key.
-func nameValue(nameKey, valueKey string, class Class) action {
+// the element's nameKey field as the key.
+func nameValue(nameKey string, class Class) action {
 	return func(s *run, v any, _ path) error {
 		m, ok := v.(map[string]any)
 		if !ok {
 			return nil
 		}
 		name, _ := m[nameKey].(string)
-		if value, ok := m[valueKey].(string); ok {
-			m[valueKey] = s.keyRule(name, value, class)
+		if value, ok := m["value"].(string); ok {
+			m["value"] = s.keyRule(name, value, class)
 		}
 		return nil
 	}
@@ -190,7 +190,7 @@ func nameValue(nameKey, valueKey string, class Class) action {
 // envEntry is the env rule: value under the key rule with the env name, and
 // valueFrom kept.
 func envEntry(s *run, v any, at path) error {
-	if err := nameValue("name", "value", ClassEnv)(s, v, at); err != nil {
+	if err := nameValue("name", ClassEnv)(s, v, at); err != nil {
 		return err
 	}
 	if m, ok := v.(map[string]any); ok {

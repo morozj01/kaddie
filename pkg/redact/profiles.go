@@ -148,7 +148,7 @@ func applyRules(rs rules) action {
 // headers of an httpGet.
 var handlerRules = rules{
 	on("exec.command", argv),
-	on("httpGet.httpHeaders[]", nameValue("name", "value", ClassHeader)),
+	on("httpGet.httpHeaders[]", nameValue("name", ClassHeader)),
 }
 
 // containerRules are the pod-spec container rules.
@@ -176,7 +176,7 @@ func podSpecRules(prefix string) rules {
 	}
 }
 
-var nameValueKey = nameValue("name", "value", ClassKey)
+var nameValueKey = nameValue("name", ClassKey)
 
 // argoSources are the Argo CD source rules for the spec at prefix: its
 // source and every one of its sources.
@@ -187,7 +187,7 @@ func argoSources(prefix string) rules {
 			on(src+".helm", field("values", parseWalk)),
 			on(src+".helm", field("valuesObject", walkValue)),
 			on(src+".helm.parameters[]", nameValueKey),
-			on(src+".plugin.env[]", nameValue("name", "value", ClassEnv)),
+			on(src+".plugin.env[]", nameValue("name", ClassEnv)),
 		}...)
 	}
 	return rs
@@ -224,7 +224,7 @@ func workflowStatus() rules {
 
 var analysisRules = rules{
 	on("spec.args[]", nameValueKey),
-	on("spec.metrics[].provider.web.headers[]", nameValue("key", "value", ClassHeader)),
+	on("spec.metrics[].provider.web.headers[]", nameValue("key", ClassHeader)),
 }
 
 var tektonParams = rules{

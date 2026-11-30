@@ -16,7 +16,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/yaml"
 
@@ -294,8 +293,6 @@ func toJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
-
-func deepCopy(obj map[string]any) map[string]any { return runtime.DeepCopyJSON(obj) }
 
 var ctx = context.Background()
 
