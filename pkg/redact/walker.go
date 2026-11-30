@@ -1,6 +1,11 @@
 package redact
 
-import "strings"
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 // path is a concrete location in an object: map keys, and list indexes as
 // their decimal text.
@@ -17,7 +22,20 @@ func (s *run) keep(p path) { s.kept[p.String()] = true }
 
 // isKept reports whether p or an ancestor of p is kept.
 func (s *run) isKept(p path) bool {
-	panic("unimplemented")
+	if len(s.kept) == 0 {
+		return false
+	}
+	var b strings.Builder
+	for i, seg := range p {
+		if i > 0 {
+			b.WriteByte(0)
+		}
+		b.WriteString(seg)
+		if s.kept[b.String()] {
+			return true
+		}
+	}
+	return false
 }
 
 // walk is step 4, the string walker. Every string leaf except a tag goes
@@ -28,5 +46,45 @@ func (s *run) isKept(p path) bool {
 // reference key. It returns v with its leaves replaced; maps and lists are
 // updated in place.
 func (s *run) walk(v any, at path, key string) any {
-	panic("unimplemented")
+	switch t := v.(type) {
+	case map[string]any:
+		underReference := key != "" && classify(key) == reference
+		for k, c := range t {
+			ck := k
+			if underReference && (k == "name" || k == "key") {
+				ck = ""
+			}
+			t[k] = s.walk(c, at.child(k), ck)
+		}
+		return t
+	case []any:
+		for i, c := range t {
+			t[i] = s.walk(c, at.child(strconv.Itoa(i)), key)
+		}
+		return t
+	case string:
+		if tagPattern.MatchString(t) {
+			return t
+		}
+		if key == "" || s.isKept(at) {
+			return s.signatures(t)
+		}
+		return s.keyRule(key, t, ClassKey)
+	case int64, int32, int, float64, float32, json.Number:
+		if key != "" && classify(key) == strong && !s.isKept(at) {
+			return s.tag(ClassKey, numberText(t))
+		}
+	}
+	return v
+}
+
+func numberText(n any) string {
+	switch t := n.(type) {
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(t), 'f', -1, 32)
+	default:
+		return fmt.Sprint(t)
+	}
 }

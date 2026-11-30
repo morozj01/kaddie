@@ -1,0 +1,40 @@
+# Private-key metadata and public material is not a secret.
+cert-manager.io/private-key-algorithm: ECDSA
+
+private key algorithm is ECDSA, size 256; the private key rotation policy is Always
+
+-----BEGIN CERTIFICATE-----
+VGhpcyBpcyBub3QgYSByZWFsIGNlcnRpZmljYXRlLCBvbmx5IHRleHQ=
+-----END CERTIFICATE-----
+
+-----BEGIN PUBLIC KEY-----
+VGhpcyBpcyBub3QgYSBrZXksIG9ubHkgdGV4dA==
+-----END PUBLIC KEY-----
+
+# References to a Secret name it, they do not hold it.
+secretKeyRef: {name: db-credentials, key: password}
+
+Secret "db-credentials" not found in namespace "prod"
+
+secret/db-credentials configured
+
+tokenSecretRef.name=vault-token passwordSecretName=db-password
+
+# Words that look like auth schemes, but are too short to be tokens.
+bearer token missing in request
+
+Basic auth failed for user
+
+# Names that contain a signature prefix inside a word.
+kubectl get task-abcdefghijklmnopqrstuvwxyz
+
+reconciled desk-0123456789abcdefghijklmnopqrstuv
+
+# Ordinary log lines and events.
+level=info msg="reconciled" controller=deployment name=checkout namespace=prod
+
+Back-off restarting failed container app in pod checkout-7d9f8c6b5-x2x4z_prod(0f1e2d3c)
+
+Liveness probe failed: HTTP probe failed with statuscode: 503
+
+eyJ is the start of many base64 strings, and so is eyJhbGciOi on its own

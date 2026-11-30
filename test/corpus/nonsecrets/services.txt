@@ -1,0 +1,16 @@
+# Service URLs without userinfo.
+GET http://kaddie-tools.kaddie-system.svc:8080/v1/read 200
+
+pulling https://registry.example.com/v2/app/manifests/1.0
+
+dial postgres://db.internal:5432/orders: connection refused
+
+# A user without a password, and a path that happens to hold an at sign.
+git fetch ssh://git@github.com/org/repo.git
+
+https://example.com:8443/path@segment?next=/home
+
+# Image references and digests.
+image registry.example.com/team/app@sha256:3f9a2b6c1d4e5f60718293a4b5c6d7e8f9012345a6b7c8d9e0f1a2b3c4d5e6f7
+
+Pulled image "ghcr.io/example/checkout:v1.4.2" in 2.1s

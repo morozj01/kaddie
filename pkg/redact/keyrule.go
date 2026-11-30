@@ -1,5 +1,12 @@
 package redact
 
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+)
+
 // verdict is what the key rule says about a key.
 type verdict int
 
@@ -25,7 +32,7 @@ var (
 		{"secret", "key"}, {"dsn"}, {"kubeconfig"}, {"connection", "string"},
 	}
 	weakTerms = [][]string{
-		{"key"}, {"auth"}, {"cert"}, {"url"}, {"uri"}, {"webhook"}, {"conn"}, {"session"}, {"signing"}, {"salt"},
+		{"key"}, {"auth"}, {"authorization"}, {"cert"}, {"url"}, {"uri"}, {"webhook"}, {"conn"}, {"session"}, {"signing"}, {"salt"},
 	}
 	// referenceWords end a key that names a Secret: tokenSecretRef,
 	// passwordSecretName, secretName.
@@ -38,24 +45,115 @@ var (
 
 // words splits key at camelCase, _, -, . and / boundaries, lower-cased.
 // "tokenSecretRef" → token secret ref; "APIKey" → api key; "PGPASSWORD" →
-// pgpassword.
+// pgpassword. Any other non-alphanumeric rune separates words, and so does a
+// letter/digit boundary.
 func words(key string) []string {
-	panic("unimplemented")
+	var out []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			out = append(out, strings.ToLower(string(cur)))
+			cur = cur[:0]
+		}
+	}
+	rs := []rune(key)
+	for i, r := range rs {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			flush()
+			continue
+		}
+		if len(cur) > 0 {
+			prev := cur[len(cur)-1]
+			switch {
+			case unicode.IsDigit(prev) != unicode.IsDigit(r):
+				flush()
+			case unicode.IsLower(prev) && unicode.IsUpper(r):
+				flush()
+			case unicode.IsUpper(prev) && unicode.IsUpper(r) && i+1 < len(rs) && unicode.IsLower(rs[i+1]):
+				flush()
+			}
+		}
+		cur = append(cur, r)
+	}
+	flush()
+	return out
 }
+
+// strongWords are the one-word strong terms, with the joined form of each
+// multi-word term (accesskey, secretkey), which match a word that ends with
+// them.
+var strongWords = func() []string {
+	var out []string
+	for _, t := range strongTerms {
+		out = append(out, strings.Join(t, ""))
+	}
+	return out
+}()
 
 // classify applies the key rule's terms to key. A term matches consecutive
 // words anywhere in the key; a one-word strong term also matches a word that
 // ends with it (PGPASSWORD, clientsecret). Reference wins, then strong, then
 // weak.
 func classify(key string) verdict {
-	panic("unimplemented")
+	ws := words(key)
+	if len(ws) == 0 {
+		return plain
+	}
+	last := ws[len(ws)-1]
+	if referenceWords[last] || metadataWords[last] {
+		return reference
+	}
+	for _, w := range ws {
+		for _, t := range strongWords {
+			if strings.HasSuffix(w, t) {
+				return strong
+			}
+		}
+	}
+	if matchesTerms(ws, strongTerms) {
+		return strong
+	}
+	if matchesTerms(ws, weakTerms) {
+		return weak
+	}
+	return plain
 }
 
-// keyRule returns value as the key rule leaves it under key: signatures
-// first, then a strong key replaces the whole value with a class tag, and a
-// weak key does so when the value is credential-shaped. A URL value
-// (scheme://...) loses only its userinfo password, under any key. An empty
-// value is kept.
+// matchesTerms reports whether any term appears as consecutive words of ws.
+func matchesTerms(ws []string, terms [][]string) bool {
+	for _, t := range terms {
+		for i := 0; i+len(t) <= len(ws); i++ {
+			if slices.Equal(ws[i:i+len(t)], t) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// urlValue matches a value that is a URL: scheme://...
+var urlValue = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
+
+// keyRule returns value as the key rule leaves it under key: a strong key
+// replaces the whole value with a class tag, and a weak key does so when the
+// value is credential-shaped (a signature matches or it passes the entropy
+// test). Anything else takes the signatures only, and so does a URL value
+// under any key, which loses only its userinfo password. An empty value and a
+// tag are kept. The tag hashes the original value.
 func (s *run) keyRule(key, value string, class Class) string {
-	panic("unimplemented")
+	if value == "" || tagPattern.MatchString(value) {
+		return value
+	}
+	if urlValue.MatchString(value) {
+		return s.signatures(value)
+	}
+	switch classify(key) {
+	case strong:
+		return s.tag(class, value)
+	case weak:
+		if matchesSignature(value) || highEntropy(value) {
+			return s.tag(class, value)
+		}
+	}
+	return s.signatures(value)
 }
