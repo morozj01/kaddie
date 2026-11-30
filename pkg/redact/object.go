@@ -38,5 +38,21 @@ func (r *Redactor) redactObject(ctx context.Context, s *run, gvk schema.GroupVer
 // lastAppliedAnnotations, and apply the key rule to every other annotation
 // with the annotation key (class ClassAnnotation).
 func (s *run) everyObject(obj map[string]any) {
-	panic("unimplemented")
+	meta, ok := obj["metadata"].(map[string]any)
+	if !ok {
+		return
+	}
+	delete(meta, "managedFields")
+	annotations, ok := meta["annotations"].(map[string]any)
+	if !ok {
+		return
+	}
+	for _, k := range lastAppliedAnnotations {
+		delete(annotations, k)
+	}
+	for k, v := range annotations {
+		if text, ok := v.(string); ok {
+			annotations[k] = s.keyRule(k, text, ClassAnnotation)
+		}
+	}
 }
