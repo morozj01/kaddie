@@ -70,7 +70,7 @@ func (s *run) walk(v any, at path, key string) any {
 			return s.signatures(t)
 		}
 		return s.keyRule(key, t, ClassKey)
-	case int64, int32, int, float64, float32, json.Number:
+	case int64, float64, json.Number:
 		if key != "" && classify(key) == strong && !s.isKept(at) {
 			return s.tag(ClassKey, numberText(t))
 		}
@@ -82,8 +82,6 @@ func numberText(n any) string {
 	switch t := n.(type) {
 	case float64:
 		return strconv.FormatFloat(t, 'f', -1, 64)
-	case float32:
-		return strconv.FormatFloat(float64(t), 'f', -1, 32)
 	default:
 		return fmt.Sprint(t)
 	}

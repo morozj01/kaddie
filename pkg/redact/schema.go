@@ -180,7 +180,7 @@ func (s *run) tagScalar(v any, at path) any {
 		if t != "" && !tagPattern.MatchString(t) {
 			return s.tag(ClassSchema, t)
 		}
-	case int64, int32, int, float64, float32, json.Number:
+	case int64, float64, json.Number:
 		return s.tag(ClassSchema, numberText(t))
 	}
 	return v

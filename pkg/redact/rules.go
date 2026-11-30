@@ -301,7 +301,7 @@ func rawText(v any) string {
 	switch t := v.(type) {
 	case string:
 		return t
-	case float64, float32, int64, int32, int, json.Number:
+	case float64, int64, json.Number:
 		return numberText(t)
 	}
 	b, err := json.Marshal(v)
