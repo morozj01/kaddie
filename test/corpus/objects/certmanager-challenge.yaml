@@ -1,0 +1,12 @@
+# keep: spec.dnsName
+# keep: spec.type
+# keep: metadata.name
+apiVersion: acme.cert-manager.io/v1
+kind: Challenge
+metadata:
+  name: example-com-1
+spec:
+  dnsName: example.com
+  type: HTTP-01
+  key: "{{alnum:40}}"
+  token: "{{alnum:30}}"

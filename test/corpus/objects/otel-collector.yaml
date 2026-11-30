@@ -1,0 +1,21 @@
+# keep: spec.env[1].value
+# keep: metadata.name
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: gateway
+spec:
+  env:
+    - name: EXPORT_TOKEN
+      value: "{{alnum:24}}"
+    - name: REGION
+      value: eu-west-1
+  config: |
+    exporters:
+      otlp:
+        endpoint: collector.example.com:4317
+        headers:
+          authorization: "Bearer {{alnum:30}}"
+          x-api-key: "{{alnum:30}}"
+    receivers:
+      otlp: {}

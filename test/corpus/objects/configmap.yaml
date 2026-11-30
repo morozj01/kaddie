@@ -1,0 +1,29 @@
+# keep: metadata.name
+# keep: data["plain.conf"]
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  app.env: |
+    LOG_LEVEL=info
+    DB_PASSWORD={{alnum:20}}
+    export API_TOKEN="{{alnum:24}}"
+    DATABASE_URL=postgres://app:{{alnum:18}}@db:5432/orders
+  app.properties: |
+    server.port=8080
+    db.password={{alnum:20}}
+    client.secret: {{alnum:20}}
+  settings.json: |
+    {"timeout": "30s", "apiKey": "{{alnum:30}}", "nested": {"password": "{{alnum:16}}"}}
+  config.yaml: |
+    database:
+      url: "postgres://app:{{alnum:20}}@db:5432/x"
+      password: "{{alnum:20}}"
+      host: db.internal
+  credentials.json: "{{alnum:40}}"
+  plain.conf: |
+    mode=fast
+    endpoint=http://tools.kaddie-system.svc:8080
+binaryData:
+  blob: "{{b64:40}}"

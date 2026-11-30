@@ -1,0 +1,104 @@
+# keep: spec.jobTemplate.spec.template.spec.containers[0].env[1].value
+# keep: spec.jobTemplate.spec.template.spec.containers[0].env[3].valueFrom
+# keep: spec.jobTemplate.spec.template.spec.containers[0].command[0]
+# keep: spec.jobTemplate.spec.template.spec.containers[0].args[4]
+# keep: spec.jobTemplate.spec.template.spec.containers[0].args[5]
+# keep: spec.jobTemplate.spec.template.spec.containers[0].args[6]
+# keep: spec.jobTemplate.spec.template.spec.containers[0].args[7]
+# keep: spec.jobTemplate.spec.template.spec.containers[0].args[8]
+# keep: spec.jobTemplate.spec.template.spec.containers[0].readinessProbe.httpGet.httpHeaders[2].value
+# keep: spec.jobTemplate.spec.template.spec.containers[0].readinessProbe.httpGet.path
+# keep: spec.jobTemplate.spec.template.spec.containers[0].image
+# keep: metadata.name
+# keep: metadata.annotations.owner
+# keep: metadata.annotations["cert-manager.io/private-key-algorithm"]
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: checkout
+  annotations:
+    owner: sre
+    "example.com/api-token": "{{alnum:30}}"
+    "cert-manager.io/private-key-algorithm": ECDSA
+    "kubectl.kubernetes.io/last-applied-configuration": '{"password":"{{alnum:20}}"}'
+  managedFields:
+    - manager: kubectl
+      fieldsV1:
+        "f:data": {"f:{{alnum:16}}": {}}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: app
+              image: registry.example.com/app:1.0
+              env:
+                - name: DB_PASSWORD
+                  value: "{{alnum:24}}"
+                - name: LOG_LEVEL
+                  value: info
+                - name: DATABASE_URL
+                  value: "postgres://app:{{alnum:20}}@db.internal:5432/orders"
+                - name: FROM_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-credentials
+                      key: password
+                - name: PGPASSWORD
+                  value: "{{alnum:16}}"
+                - name: AUTH_BLOB
+                  value: "{{b64url:32}}"
+              command: ["/app", "--api-key={{alnum:32}}"]
+              args:
+                - "--password={{alnum:20}}"
+                - "--client-secret"
+                - "{{alnum:24}}"
+                - "-token={{alnum:20}}"
+                - "--port=8080"
+                - "-p=1234"
+                - "--log-level"
+                - "debug"
+                - "--set"
+                - "db.password={{alnum:18}}"
+              livenessProbe:
+                exec:
+                  command: ["sh", "-c", "check --token {{alnum:24}}"]
+              readinessProbe:
+                httpGet:
+                  path: /ready
+                  port: 8080
+                  httpHeaders:
+                    - name: Authorization
+                      value: "Bearer {{alnum:30}}"
+                    - name: X-Api-Key
+                      value: "{{alnum:30}}"
+                    - name: X-Trace
+                      value: ok
+              startupProbe:
+                exec:
+                  command: ["/bin/check", "--secret={{alnum:20}}"]
+              lifecycle:
+                preStop:
+                  exec:
+                    command: ["sh", "-c", "drain --password {{alnum:20}}"]
+                postStart:
+                  httpGet:
+                    path: /warm
+                    port: 8080
+                    httpHeaders:
+                      - name: X-Auth-Token
+                        value: "{{alnum:30}}"
+          initContainers:
+            - name: init
+              image: registry.example.com/init:1.0
+              env:
+                - name: INIT_TOKEN
+                  value: "{{alnum:24}}"
+              args: ["--credential={{alnum:24}}"]
+          ephemeralContainers:
+            - name: debugger
+              image: registry.example.com/debug:1.0
+              env:
+                - name: DEBUG_SECRET
+                  value: "{{alnum:24}}"

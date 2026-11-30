@@ -1,0 +1,23 @@
+# keep: spec.receivers[0].name
+# keep: spec.receivers[1].slackConfigs[0].apiURL
+# keep: spec.receivers[1].slackConfigs[0].channel
+# keep: metadata.name
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: routing
+spec:
+  receivers:
+    - name: pager
+      webhookConfigs:
+        - url: "https://hooks.example.com/notify/{{alnum:30}}"
+      pagerdutyConfigs:
+        - url: "https://events.example.com/{{alnum:30}}"
+      opsgenieConfigs:
+        - apiURL: "https://api.example.com/v2/{{alnum:30}}"
+    - name: chat
+      slackConfigs:
+        - apiURL:
+            name: slack-webhook
+            key: url
+          channel: "#alerts"

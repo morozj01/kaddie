@@ -1,0 +1,15 @@
+# keep: spec.datasource.url
+# keep: spec.datasource.name
+# keep: metadata.name
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: prometheus
+spec:
+  datasource:
+    name: prom
+    url: http://prometheus.monitoring.svc:9090
+    secureJsonData:
+      password: "{{alnum:20}}"
+      basicAuthPassword: "{{alnum:20}}"
+      anything: "{{alnum:12}}"
