@@ -99,8 +99,8 @@ func buildProfiles() map[schema.GroupKind]profile {
 	return p
 }
 
-// crossplaneGroupSuffixes mark Crossplane managed resources, which share one
-// profile whatever their kind.
+// crossplaneGroupSuffixes mark the Crossplane and Upbound groups. Their
+// managed resources share one profile whatever their kind.
 var crossplaneGroupSuffixes = []string{".crossplane.io", ".upbound.io"}
 
 // profileFor returns the profile for gk, if the table has one.

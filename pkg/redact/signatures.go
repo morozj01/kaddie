@@ -5,16 +5,16 @@ import (
 	"strings"
 )
 
-// signature is one credential pattern of base §10.3. span is the capture
-// group replaced by the tag; 0 replaces the whole match.
+// signature is one credential pattern of base §10.3. group is the capture
+// group the tag replaces.
 type signature struct {
 	class Class
 	re    *regexp.Regexp
-	span  int
+	group int
 }
 
-func sig(class Class, pattern string, span int) signature {
-	return signature{class: class, re: regexp.MustCompile(pattern), span: span}
+func sig(class Class, pattern string, group int) signature {
+	return signature{class: class, re: regexp.MustCompile(pattern), group: group}
 }
 
 // signatures is the fixed table, applied in order. A PEM BEGIN line with no
@@ -56,7 +56,7 @@ func (s *run) replaceSpans(sg signature, text string) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range matches {
-		start, end := m[2*sg.span], m[2*sg.span+1]
+		start, end := m[2*sg.group], m[2*sg.group+1]
 		if start < 0 || start == end {
 			continue
 		}

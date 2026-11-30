@@ -20,7 +20,8 @@ const (
 	strong
 	// reference: the key names a Secret instead of holding one (last word
 	// ref or name), or its last word describes the value (metadataWords).
-	// Never redacted, and neither are the name and key fields under it.
+	// Its value takes the signatures only, and so do the name and key fields
+	// under it.
 	reference
 )
 
@@ -79,10 +80,9 @@ func words(key string) []string {
 	return out
 }
 
-// strongWords are the one-word strong terms, with the joined form of each
-// multi-word term (accesskey, secretkey), which match a word that ends with
-// them.
-var strongWords = func() []string {
+// strongSuffixes are the strong terms joined into one word (password,
+// accesskey, secretkey). A key word ending with one is strong.
+var strongSuffixes = func() []string {
 	var out []string
 	for _, t := range strongTerms {
 		out = append(out, strings.Join(t, ""))
@@ -91,8 +91,8 @@ var strongWords = func() []string {
 }()
 
 // classify applies the key rule's terms to key. A term matches consecutive
-// words anywhere in the key; a one-word strong term also matches a word that
-// ends with it (PGPASSWORD, clientsecret). Reference wins, then strong, then
+// words anywhere in the key; a word ending with a joined strong term matches too
+// (PGPASSWORD, clientsecret, secretkey). Reference wins, then strong, then
 // weak.
 func classify(key string) verdict {
 	ws := words(key)
@@ -104,7 +104,7 @@ func classify(key string) verdict {
 		return reference
 	}
 	for _, w := range ws {
-		for _, t := range strongWords {
+		for _, t := range strongSuffixes {
 			if strings.HasSuffix(w, t) {
 				return strong
 			}

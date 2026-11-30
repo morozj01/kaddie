@@ -30,7 +30,6 @@ type stage string
 const (
 	stagePanic     stage = "panic"
 	stageTimeout   stage = "timeout"
-	stageCopy      stage = "copy"
 	stageCRDRead   stage = "crd-read"
 	stageCRDSchema stage = "crd-schema"
 	stageParse     stage = "parse"

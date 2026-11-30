@@ -48,7 +48,7 @@ var tagPattern = regexp.MustCompile(`^<redacted:[a-z-]+:[0-9a-f]{8}>$`)
 type run struct {
 	key    []byte
 	counts map[Class]int
-	// kept holds the paths a profile keeps (pathString form). A kept value
+	// kept holds the paths a profile keeps (path.String form). A kept value
 	// and everything beneath it take the signatures only: no key rule,
 	// entropy test or schema target.
 	kept map[string]bool

@@ -192,6 +192,20 @@ func TestT32_SecretDataTagMatchesTheSameValueElsewhere(t *testing.T) {
 	}
 }
 
+func TestT32_AKeyCannotForgeAKeptPath(t *testing.T) {
+	r := newRedactor(t, noCRDs)
+	out, err := r.RedactObject(context.Background(), schema.GroupVersionKind{Group: "bitnami.com", Version: "v1alpha1", Kind: "SealedSecret"}, map[string]any{
+		"spec":                  map[string]any{"encryptedData": map[string]any{"password": "AgBy8sealed"}},
+		"spec\x00encryptedData": map[string]any{"password": "forged-plain-value"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := toJSON(t, out); strings.Contains(got, "forged-plain-value") {
+		t.Errorf("a key spelling a kept path took only the signatures: %s", got)
+	}
+}
+
 func TestT32_ArrayParamValuesTakeTheKeyRule(t *testing.T) {
 	r := newRedactor(t, noCRDs)
 	out, err := r.RedactObject(context.Background(), schema.GroupVersionKind{Group: "tekton.dev", Version: "v1", Kind: "TaskRun"}, map[string]any{

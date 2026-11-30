@@ -13,9 +13,15 @@ type path []string
 
 func (p path) child(k string) path { return append(p[:len(p):len(p)], k) }
 
-// String renders p for the kept set. NUL can't occur in a Kubernetes field
-// name or map key, so keys holding dots or slashes stay unambiguous.
-func (p path) String() string { return strings.Join(p, "\x00") }
+// String renders p for the kept set. Each key is quoted, so no key, whatever
+// it holds, can forge a boundary between two others.
+func (p path) String() string {
+	var b strings.Builder
+	for _, seg := range p {
+		b.WriteString(strconv.Quote(seg))
+	}
+	return b.String()
+}
 
 // keep marks the value at p as kept by a profile.
 func (s *run) keep(p path) { s.kept[p.String()] = true }
@@ -26,11 +32,8 @@ func (s *run) isKept(p path) bool {
 		return false
 	}
 	var b strings.Builder
-	for i, seg := range p {
-		if i > 0 {
-			b.WriteByte(0)
-		}
-		b.WriteString(seg)
+	for _, seg := range p {
+		b.WriteString(strconv.Quote(seg))
 		if s.kept[b.String()] {
 			return true
 		}
