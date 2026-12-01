@@ -40,6 +40,8 @@ type Config struct {
 	Quota *quota.Limiter
 	// Store serves DeleteSession of a usr_ document; nil means there is none.
 	Store sessionstore.Store
+	// Read holds api.follow and api.list; zero fields take the defaults.
+	Read ReadConfig
 }
 
 // Server routes /v1 requests. Route files read its Config through the
@@ -48,6 +50,7 @@ type Server struct {
 	Config
 
 	handler http.Handler
+	reads   *readAPI
 
 	pingMu  sync.Mutex
 	pingAt  time.Time

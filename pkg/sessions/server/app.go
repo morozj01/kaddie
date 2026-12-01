@@ -61,6 +61,9 @@ type AppConfig struct {
 	// (5 s), and InflightTimeout how long in-flight requests get to finish
 	// (15 s): Session Store §3.6.
 	DrainDelay, InflightTimeout time.Duration
+
+	// Read holds api.follow and api.list; zero fields take the defaults.
+	Read ReadConfig
 }
 
 // Deps are the things the App needs from outside the process.
@@ -191,7 +194,8 @@ func NewApp(cfg AppConfig, d Deps) (*App, error) {
 			_, err := d.Store.ListSummaries(ctx, sessionstore.PageRequest{Limit: 1})
 			return err
 		},
-		Now: d.Now,
+		Now:  d.Now,
+		Read: cfg.Read,
 	})
 
 	if cfg.ElectLeader {
@@ -329,6 +333,7 @@ func (a *App) Run(ctx context.Context) error {
 	case err := <-serveErr:
 		a.fatal(err)
 	}
+	a.srv.EndFollows(EndLeaderLost)
 	_ = api.Close()
 	_ = probes.Close()
 	stopElection()
@@ -344,6 +349,7 @@ func (a *App) handover(api, probes *http.Server, stopElection context.CancelFunc
 	select {
 	case <-time.After(a.cfg.DrainDelay):
 	case <-a.fatalCh:
+		a.srv.EndFollows(EndLeaderLost)
 		_ = api.Close()
 		_ = probes.Close()
 		return a.fatalErr
@@ -351,6 +357,7 @@ func (a *App) handover(api, probes *http.Server, stopElection context.CancelFunc
 
 	a.stopSweeper()
 	a.life.Set(PhaseDraining)
+	a.srv.EndFollows(EndServerShutdown)
 
 	shut, cancel := context.WithTimeout(context.Background(), a.cfg.InflightTimeout)
 	defer cancel()
