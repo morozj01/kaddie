@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"sigs.k8s.io/yaml"
 )
@@ -73,6 +74,9 @@ func TestConfig_AcceptsWhatTheChartRenders(t *testing.T) {
 	if st.APIPort != 8443 || st.LeaseSeconds != 60 || st.MaxAttempts != 3 || st.RetentionDays != 0 || st.MaxTriggerRunsPerDay != 200 {
 		t.Fatalf("settings = %+v", st)
 	}
+	if st.RetentionInterval != 15*time.Minute || st.ProposalRetention != 720*time.Hour || st.ProposalExpiry != 0 {
+		t.Fatalf("retention settings = %v %v %v", st.RetentionInterval, st.ProposalRetention, st.ProposalExpiry)
+	}
 	if st.LeaseDuration.String() != "15s" || st.RenewDeadline.String() != "10s" || st.RetryPeriod.String() != "2s" || st.ClaimMaxWait.String() != "30s" {
 		t.Fatalf("durations = %+v", st)
 	}
@@ -111,6 +115,9 @@ func TestConfig_EachOutOfRangeValueExitsNonZeroNamingTheKey(t *testing.T) {
 		{"no store socket", "store.socket", ""},
 		{"no attempts", "budgets.run.maxAttempts", 0},
 		{"no concurrency", "budgets.global.maxConcurrentRuns", 0},
+		{"bad retention interval", "proposalRetention.interval", "0s"},
+		{"bad proposal retention", "proposalRetention.retention", "forever"},
+		{"negative expiry", "proposals.expirySeconds", -1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := chartConfig(t)

@@ -97,6 +97,8 @@ func defaultConfig() *config {
 	c.LeaderElection.RetryPeriod = "2s"
 	c.Store.Driver = "filesystem"
 	c.Store.Socket = "/var/run/kaddie/store/store.sock"
+	c.ProposalRetention.Interval = "15m"
+	c.ProposalRetention.Retention = "720h"
 	c.Budgets.Run.MaxAttempts = 3
 	c.Budgets.Run.LeaseSeconds = 60
 	c.Budgets.Global.MaxConcurrentRuns = 4
@@ -117,6 +119,9 @@ type settings struct {
 
 	// RetentionDays is zero when sessions are kept forever.
 	RetentionDays int
+	// RetentionInterval and ProposalRetention are proposalRetention.interval
+	// and .retention; ProposalExpiry is proposals.expirySeconds, zero for never.
+	RetentionInterval, ProposalRetention, ProposalExpiry time.Duration
 }
 
 // configError names the key a value is wrong at.
@@ -166,6 +171,8 @@ func (c *config) resolve() (*settings, error) {
 		{"api.dedupeWindow", c.API.DedupeWindow, &s.DedupeWindow},
 		{"caches.tokenReviewTTL", c.Caches.TokenReviewTTL, &s.TokenReviewTTL},
 		{"caches.accessReviewTTL", c.Caches.AccessReviewTTL, &s.AccessReviewTTL},
+		{"proposalRetention.interval", c.ProposalRetention.Interval, &s.RetentionInterval},
+		{"proposalRetention.retention", c.ProposalRetention.Retention, &s.ProposalRetention},
 		{"leaderElection.leaseDuration", c.LeaderElection.LeaseDuration, &s.LeaseDuration},
 		{"leaderElection.renewDeadline", c.LeaderElection.RenewDeadline, &s.RenewDeadline},
 		{"leaderElection.retryPeriod", c.LeaderElection.RetryPeriod, &s.RetryPeriod},
@@ -191,6 +198,8 @@ func (c *config) resolve() (*settings, error) {
 		return nil, bad("budgets.run.maxAttempts", "must be at least 1, got %d", c.Budgets.Run.MaxAttempts)
 	case c.Budgets.Global.MaxConcurrentRuns < 1:
 		return nil, bad("budgets.global.maxConcurrentRuns", "must be at least 1, got %d", c.Budgets.Global.MaxConcurrentRuns)
+	case c.Proposals.ExpirySeconds < 0:
+		return nil, bad("proposals.expirySeconds", "must not be negative, got %d", c.Proposals.ExpirySeconds)
 	case c.Budgets.Global.Triggered.MaxRunsPerDay < 0:
 		return nil, bad("budgets.global.triggered.maxRunsPerDay", "must not be negative, got %d", c.Budgets.Global.Triggered.MaxRunsPerDay)
 	}
@@ -207,6 +216,7 @@ func (c *config) resolve() (*settings, error) {
 		return nil, bad("leaderElection.retryPeriod", "%s x 1.2 must be less than renewDeadline %s", s.RetryPeriod, s.RenewDeadline)
 	}
 
+	s.ProposalExpiry = time.Duration(c.Proposals.ExpirySeconds) * time.Second
 	s.APIPort = c.API.Port
 	s.StoreSocket = c.Store.Socket
 	s.MaxAttempts, s.LeaseSeconds = c.Budgets.Run.MaxAttempts, c.Budgets.Run.LeaseSeconds

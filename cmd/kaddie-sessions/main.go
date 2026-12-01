@@ -98,6 +98,8 @@ func serve(ctx context.Context, st *settings, f flags, log *slog.Logger) error {
 		TokenReviewTTL: st.TokenReviewTTL, AccessReviewTTL: st.AccessReviewTTL,
 		MaxAttempts: st.MaxAttempts, LeaseSeconds: st.LeaseSeconds,
 		MaxConcurrentRuns: st.MaxConcurrentRuns, MaxTriggerRunsPerDay: st.MaxTriggerRunsPerDay,
+		RetentionDays: st.RetentionDays, RetentionInterval: st.RetentionInterval,
+		ProposalRetention: st.ProposalRetention, ProposalExpiry: st.ProposalExpiry,
 	}, deps)
 	if err != nil {
 		return err

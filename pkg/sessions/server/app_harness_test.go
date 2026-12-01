@@ -92,6 +92,8 @@ type appOpts struct {
 	drainDelay    time.Duration
 	appendTimeout time.Duration
 	wrapStore     func(sessionstore.Store) sessionstore.Store
+	wrapControl   func(client.WithWatch) client.WithWatch
+	config        func(*server.AppConfig)
 }
 
 // appInstance is a whole process: the App, served on real TLS and plain HTTP
@@ -136,15 +138,23 @@ func (e *env) startApp(opts ...func(*appOpts)) *appInstance {
 		e.t.Fatal(err)
 	}
 	a := &appInstance{instance: in, probeURL: "http://" + probeL.Addr().String(), finished: make(chan struct{}), exits: make(chan error, 4)}
-	app, err := server.NewApp(server.AppConfig{
+	var control client.WithWatch = e.control
+	if o.wrapControl != nil {
+		control = o.wrapControl(control)
+	}
+	cfg := server.AppConfig{
 		ElectLeader: o.elect, LeaseName: "kaddie-sessions-leader", Identity: o.identity,
 		LeaseDuration: 3 * time.Second, RenewDeadline: 2 * time.Second, RetryPeriod: 200 * time.Millisecond,
 		ClaimMaxWait: 30 * time.Second, DedupeWindow: 10 * time.Minute, TokenReviewTTL: time.Minute, AccessReviewTTL: time.Second,
 		MaxAttempts: 3, LeaseSeconds: 60, MaxConcurrentRuns: 8,
 		AppendTimeout: o.appendTimeout, SummaryInterval: 20 * time.Millisecond,
 		DrainDelay: o.drainDelay, InflightTimeout: 5 * time.Second,
-	}, server.Deps{
-		Store: store, Kube: e.kube, Control: e.control,
+	}
+	if o.config != nil {
+		o.config(&cfg)
+	}
+	app, err := server.NewApp(cfg, server.Deps{
+		Store: store, Kube: e.kube, Control: control,
 		TokenReviewer: e.review, AccessReviewer: e.access,
 		Registry: prometheus.NewRegistry(),
 		API:      apiL, TLS: &tls.Config{Certificates: []tls.Certificate{e.cert}, MinVersion: tls.VersionTLS12},

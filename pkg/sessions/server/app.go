@@ -44,6 +44,13 @@ type AppConfig struct {
 
 	MaxAttempts, LeaseSeconds, MaxConcurrentRuns, MaxTriggerRunsPerDay int
 
+	// RetentionDays is retentionDays; zero keeps sessions forever.
+	// RetentionInterval is proposalRetention.interval (15 min when zero),
+	// ProposalRetention proposalRetention.retention and ProposalExpiry
+	// proposals.expirySeconds (zero: proposals never expire).
+	RetentionDays                                        int
+	RetentionInterval, ProposalRetention, ProposalExpiry time.Duration
+
 	// AppendTimeout and SummaryInterval take the journal defaults when zero.
 	AppendTimeout, SummaryInterval time.Duration
 
@@ -92,6 +99,7 @@ type App struct {
 	life    *Lifecycle
 	runner  ha.Runner
 	seconds prometheus.Histogram
+	cleanup *retention.Loop
 
 	fatalOnce sync.Once
 	fatalCh   chan struct{}
@@ -139,7 +147,8 @@ func NewApp(cfg AppConfig, d Deps) (*App, error) {
 	for _, reason := range retention.Reasons {
 		deleted.WithLabelValues(string(reason))
 	}
-	for _, c := range []prometheus.Collector{a.seconds, gauge, deleted} {
+	lastRun := retention.NewLastRunGauge()
+	for _, c := range []prometheus.Collector{a.seconds, gauge, deleted, lastRun} {
 		if err := d.Registry.Register(c); err != nil {
 			return nil, fmt.Errorf("register metrics: %w", err)
 		}
@@ -159,6 +168,14 @@ func NewApp(cfg AppConfig, d Deps) (*App, error) {
 		MaxTriggerRunsPerDay: cfg.MaxTriggerRunsPerDay, ClaimMaxWait: cfg.ClaimMaxWait, DedupeWindow: cfg.DedupeWindow,
 		Now: d.Now, Mode: a.mode, Metrics: qm, Logger: d.Log,
 	}, a.journal)
+
+	a.cleanup = &retention.Loop{
+		Sessions: &retention.Sessions{Source: a.journal, Delete: a.sched.DeleteSession, Days: cfg.RetentionDays, Now: d.Now, Log: d.Log},
+		Proposals: &retention.Proposals{
+			Client: d.Control, Retention: cfg.ProposalRetention, Expiry: cfg.ProposalExpiry, Deleted: deleted, Now: d.Now,
+		},
+		Interval: cfg.RetentionInterval, LastRun: lastRun, Now: d.Now, Log: d.Log,
+	}
 
 	a.srv = New(Config{
 		Journal: a.journal, Sched: a.sched, Mode: a.mode, Life: a.life, Metrics: am, Log: d.Log, AuthnMetrics: authnMetrics,
@@ -210,7 +227,7 @@ func (a *App) fatal(reason error) {
 }
 
 // lead is the leader's start: NotReady until the rebuild is done, then
-// Ready with the sweeper running (§13 steps 1 to 9).
+// Ready with the sweeper and the retention loop running (§13 steps 1 to 9).
 func (a *App) lead(ctx context.Context) {
 	a.log.Info("leader.acquired", "audit", true, "event", "leader.acquired", "identity", a.cfg.Identity)
 	a.life.Set(PhaseRebuilding)
@@ -229,17 +246,27 @@ func (a *App) lead(ctx context.Context) {
 	sweepCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	a.sweepStop, a.sweepDone = stop, done
+	var work sync.WaitGroup
+	work.Add(2)
 	go func() {
-		defer close(done)
+		defer work.Done()
 		a.sched.Run(sweepCtx)
+	}()
+	go func() {
+		defer work.Done()
+		a.cleanup.Run(sweepCtx)
+	}()
+	go func() {
+		work.Wait()
+		close(done)
 	}()
 	if a.life.Phase() == PhaseRebuilding {
 		a.life.Set(PhaseServing)
 	}
 }
 
-// stopSweeper stops the lease sweeper, waits for the sweep in progress, and
-// keeps a rebuild that is still running from starting another.
+// stopSweeper stops the lease sweeper and the retention loop, waits for the
+// sweep and the retention pass in progress, and keeps a rebuild that is still running from starting another.
 func (a *App) stopSweeper() {
 	a.mu.Lock()
 	a.stopping = true
@@ -302,7 +329,8 @@ func (a *App) Run(ctx context.Context) error {
 	return a.fatalErr
 }
 
-// handover is §3.6: fail /readyz and keep serving, stop the sweeper, finish
+// handover is §3.6: fail /readyz and keep serving, stop the sweeper and the
+// retention loop, finish
 // in-flight requests, wait for the store writes, release the lease.
 func (a *App) handover(api, probes *http.Server, stopElection context.CancelFunc, electDone <-chan struct{}) error {
 	a.life.SetShuttingDown()

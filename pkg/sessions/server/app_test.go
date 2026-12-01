@@ -450,6 +450,7 @@ func TestMetrics_EveryCollectorOfSessionStoreSection16IsServed(t *testing.T) {
 		"kaddie_sessions_visibility_denied_total", "kaddie_sessions_store_ops_total", "kaddie_sessions_store_latency_seconds",
 		"kaddie_sessions_integrity_failures_total", "kaddie_sessions_unsynced_sessions", "kaddie_sessions_runs_active",
 		"kaddie_sessions_queue_depth", "kaddie_sessions_claim_wait_seconds", "kaddie_sessions_retention_deleted_total",
+		"kaddie_sessions_retention_last_run_timestamp_seconds",
 	} {
 		if !strings.Contains(string(body), "# TYPE "+name+" ") {
 			t.Errorf("/metrics lacks %s", name)
