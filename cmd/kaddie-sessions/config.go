@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"sigs.k8s.io/yaml"
+
+	"github.com/morozj01/kaddie/pkg/sessions/server"
 )
 
 // config is /etc/kaddie-sessions/config.yaml (Session Store §4), rendered by
@@ -90,6 +92,7 @@ func defaultConfig() *config {
 	c.API.Port = 8443
 	c.API.ClaimMaxWait = "30s"
 	c.API.DedupeWindow = "10m"
+	c.API.Follow.Keepalive = "15s"
 	c.Caches.TokenReviewTTL = "60s"
 	c.Caches.AccessReviewTTL = "60s"
 	c.LeaderElection.LeaseDuration = "15s"
@@ -122,6 +125,9 @@ type settings struct {
 	// RetentionInterval and ProposalRetention are proposalRetention.interval
 	// and .retention; ProposalExpiry is proposals.expirySeconds, zero for never.
 	RetentionInterval, ProposalRetention, ProposalExpiry time.Duration
+
+	// Read is api.follow and api.list; zero fields take the §4 defaults.
+	Read server.ReadConfig
 }
 
 // configError names the key a value is wrong at.
@@ -169,6 +175,7 @@ func (c *config) resolve() (*settings, error) {
 	for _, d := range []durationKey{
 		{"api.claimMaxWait", c.API.ClaimMaxWait, &s.ClaimMaxWait},
 		{"api.dedupeWindow", c.API.DedupeWindow, &s.DedupeWindow},
+		{"api.follow.keepalive", c.API.Follow.Keepalive, &s.Read.Keepalive},
 		{"caches.tokenReviewTTL", c.Caches.TokenReviewTTL, &s.TokenReviewTTL},
 		{"caches.accessReviewTTL", c.Caches.AccessReviewTTL, &s.AccessReviewTTL},
 		{"proposalRetention.interval", c.ProposalRetention.Interval, &s.RetentionInterval},
@@ -226,5 +233,21 @@ func (c *config) resolve() (*settings, error) {
 		return nil, bad("quotas.human.startsPerHour", "must not be negative, got %d", n)
 	}
 	s.StartsPerHour = c.Quotas.Human.StartsPerHour
+	for _, n := range []struct {
+		key string
+		val int
+		dst *int
+	}{
+		{"api.follow.maxStreamsPerUser", c.API.Follow.MaxStreamsPerUser, &s.Read.MaxStreamsPerUser},
+		{"api.follow.maxStreams", c.API.Follow.MaxStreams, &s.Read.MaxStreams},
+		{"api.follow.bufferRecords", c.API.Follow.BufferRecords, &s.Read.BufferRecords},
+		{"api.list.maxPageSize", c.API.List.MaxPageSize, &s.Read.MaxPageSize},
+		{"api.list.maxAccessReviewsPerRequest", c.API.List.MaxAccessReviewsPerRequest, &s.Read.MaxAccessReviews},
+	} {
+		if n.val < 0 {
+			return nil, bad(n.key, "must not be negative, got %d", n.val)
+		}
+		*n.dst = n.val
+	}
 	return &s, nil
 }
