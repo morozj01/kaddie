@@ -82,13 +82,23 @@ func TestConfig_AcceptsWhatTheChartRenders(t *testing.T) {
 	}
 }
 
+// An empty file resolves to the same settings as the chart's defaults, which
+// carry every Session Store §4 default (test/chart checks them).
 func TestConfig_EmptyFileTakesTheSpecDefaults(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "c.yaml")
 	if err := os.WriteFile(p, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadSettings(p); err != nil {
+	got, err := loadSettings(p)
+	if err != nil {
 		t.Fatal(err)
+	}
+	want, err := loadSettings(writeConfig(t, chartConfig(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *got != *want {
+		t.Fatalf("empty file resolves to %+v, want the chart defaults %+v", *got, *want)
 	}
 }
 

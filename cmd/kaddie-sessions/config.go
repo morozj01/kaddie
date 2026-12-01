@@ -14,8 +14,7 @@ import (
 // the chart from sessions.* values. Unknown keys are refused. Durations stay
 // strings here and become time.Duration in resolve, so an error can name the
 // key it came from. Sections the v1 process does not read yet (webhooks,
-// triggers, follow, list, quotas) are declared so that a file the chart
-// renders is accepted.
+// triggers) are declared so that a file the chart renders is accepted.
 type config struct {
 	API struct {
 		Port         int    `json:"port"`
@@ -92,7 +91,12 @@ func defaultConfig() *config {
 	c.API.Port = 8443
 	c.API.ClaimMaxWait = "30s"
 	c.API.DedupeWindow = "10m"
+	c.API.Follow.MaxStreamsPerUser = 20
+	c.API.Follow.MaxStreams = 1000
+	c.API.Follow.BufferRecords = 1000
 	c.API.Follow.Keepalive = "15s"
+	c.API.List.MaxPageSize = 200
+	c.API.List.MaxAccessReviewsPerRequest = 200
 	c.Caches.TokenReviewTTL = "60s"
 	c.Caches.AccessReviewTTL = "60s"
 	c.LeaderElection.LeaseDuration = "15s"
@@ -105,6 +109,8 @@ func defaultConfig() *config {
 	c.Budgets.Run.MaxAttempts = 3
 	c.Budgets.Run.LeaseSeconds = 60
 	c.Budgets.Global.MaxConcurrentRuns = 4
+	c.Budgets.Global.Triggered.MaxRunsPerDay = 200
+	c.Quotas.Human.StartsPerHour = 20
 	return &c
 }
 
