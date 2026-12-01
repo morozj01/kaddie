@@ -25,8 +25,17 @@ var _ sessionstore.Store = (*Client)(nil)
 
 // Dial connects to the driver listening on the Unix socket at socketPath and
 // fetches its capabilities once. It waits for the socket until ctx is done.
+// The connection stays open while the client is quiet: the driver drains
+// until no connection is open, so an idle channel would let it stop while
+// kaddie-sessions still writes through it.
 func Dial(ctx context.Context, socketPath string) (*Client, error) {
-	conn, err := grpc.NewClient("passthrough:///kaddie-store",
+	return dial(ctx, socketPath)
+}
+
+// dial is Dial with base applied before Dial's own options, the way grpc
+// applies its defaults.
+func dial(ctx context.Context, socketPath string, base ...grpc.DialOption) (*Client, error) {
+	conn, err := grpc.NewClient("passthrough:///kaddie-store", append(base,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
 			var d net.Dialer
@@ -36,7 +45,8 @@ func Dial(ctx context.Context, socketPath string) (*Client, error) {
 			grpc.MaxCallRecvMsgSize(MaxMessageBytes),
 			grpc.MaxCallSendMsgSize(MaxMessageBytes),
 		),
-	)
+		grpc.WithIdleTimeout(0),
+	)...)
 	if err != nil {
 		return nil, err
 	}

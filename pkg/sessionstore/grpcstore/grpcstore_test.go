@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc"
+
 	"github.com/morozj01/kaddie/pkg/sessionstore"
 	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
 )
@@ -168,6 +170,37 @@ func TestServeKeepsServingAConnectedClientAfterShutdownUntilItLeaves(t *testing.
 	}
 	if took := time.Since(start); took > idle+2*time.Second {
 		t.Fatalf("Serve took %s to stop after its client left", took)
+	}
+}
+
+// A quiet client keeps its connection, so the drain still waits for it. A
+// short idle timeout stands in for grpc's default of 30 minutes.
+func TestServeKeepsDrainingForAClientThatHasBeenQuiet(t *testing.T) {
+	socket := socketPath(t)
+	ctx, shutdown := context.WithCancel(context.Background())
+	t.Cleanup(shutdown)
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- grpcstore.Serve(ctx, socket, failing{err: sessionstore.ErrNotFound}, grpcstore.Drain{Idle: 200 * time.Millisecond, Deadline: time.Minute})
+	}()
+	dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c, err := grpcstore.DialOver(dctx, socket, grpc.WithIdleTimeout(100*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+
+	time.Sleep(time.Second)
+	shutdown()
+	time.Sleep(time.Second)
+	select {
+	case err := <-stopped:
+		t.Fatalf("Serve returned (%v) while a quiet client was connected", err)
+	default:
+	}
+	if !answered(c) {
+		t.Fatal("a quiet client was refused after shutdown")
 	}
 }
 
