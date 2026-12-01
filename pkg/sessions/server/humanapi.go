@@ -15,21 +15,15 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
-// Human write operations (Session Store §7.4, §8.1, §8.2, §8.6). The caller
-// is kaddie-ui acting for the human in the assertion, whose username is the
-// actor and the requester; no body field names either.
-
 const (
 	// maxInputBytes is the longest message text (§7.1, harness §5.7).
-	maxInputBytes = 16 << 10
-	// maxClientRequestIDLen bounds the dedupe key a client may send.
+	maxInputBytes         = 16 << 10
 	maxClientRequestIDLen = 128
 
 	reasonOperatorDelete = "OperatorDelete"
 	userStatePrefix      = "usr_"
 )
 
-// userStateID is what DeleteSession accepts for a user state document.
 var userStateID = regexp.MustCompile(`^usr_[A-Za-z0-9_-]{1,128}$`)
 
 func init() { registerRoutes((*Server).humanWriteRoutes) }
@@ -45,16 +39,12 @@ func (s *Server) humanWriteRoutes() []Route {
 	}
 }
 
-// allow is the route's SubjectAccessReview for verb on sresessions.
 func (s *Server) allow(verb string) func(context.Context, authn.Principal, *http.Request) error {
 	return func(ctx context.Context, p authn.Principal, _ *http.Request) error {
 		return s.Authz.Allow(ctx, *p.Human, verb)
 	}
 }
 
-// mayPost is PostMessage's authorization: create, then the visibility check
-// on the session's own summary, so a session the caller cannot read is not
-// written to.
 func (s *Server) mayPost(ctx context.Context, p authn.Principal, r *http.Request) error {
 	if err := s.Authz.Allow(ctx, *p.Human, "create"); err != nil {
 		return err
@@ -70,8 +60,6 @@ func (s *Server) mayPost(ctx context.Context, p authn.Principal, r *http.Request
 	return s.Authz.Visible(ctx, *p.Human, sum.ID, sum.Namespaces, sum.ClusterWide)
 }
 
-// checkInput is the validation both message-carrying operations share. Text
-// over the limit is refused, never cut.
 func checkInput(field, text, clientRequestID string) error {
 	switch {
 	case text == "":
@@ -154,17 +142,11 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p authn.Pri
 	return nil
 }
 
-// errImmutable is a driver's refusal to delete before the retention date: an
-// InvalidState whose message is just Immutable.
 type errImmutable struct{}
 
 func (errImmutable) Error() string        { return "Immutable" }
 func (errImmutable) Is(target error) bool { return target == queue.ErrInvalidState }
 
-// deleteSession removes a session. The scheduler forgets the session's run in
-// the same step, so a run still held gets StaleLease from the agent's next
-// call, and followers learn of the delete from the journal's commit. An id
-// with the usr_ prefix names a user state document instead.
 func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request, p authn.Principal) error {
 	id := r.PathValue("id")
 	var err error
@@ -184,8 +166,6 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request, p authn.P
 	return nil
 }
 
-// deleteUserState removes the document, which v1 never writes, so there is
-// usually nothing to remove.
 func (s *Server) deleteUserState(ctx context.Context, id string) error {
 	if !userStateID.MatchString(id) {
 		return invalid("malformed user state id")

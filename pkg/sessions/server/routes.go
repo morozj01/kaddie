@@ -12,12 +12,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/session/queue"
 )
 
-// To add an area of the API, create a file next to agentapi.go with
-//
-//	func init() { registerRoutes((*Server).fooRoutes) }
-//	func (s *Server) fooRoutes() []Route { ... }
-//
-// Nothing else changes: New mounts every registered group.
 var routeGroups []func(*Server) []Route
 
 func registerRoutes(group func(*Server) []Route) { routeGroups = append(routeGroups, group) }
@@ -49,8 +43,6 @@ type Route struct {
 	Handle func(w http.ResponseWriter, r *http.Request, p authn.Principal) error
 }
 
-// statusWriter records the status for the request log and passes Flush
-// through, which streaming routes need.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
@@ -160,8 +152,6 @@ func (s *Server) logRequest(r *http.Request, rt Route, status int, code string, 
 		"durationMs", time.Since(start).Milliseconds(), "runId", r.PathValue("run"), "sessionId", r.PathValue("id"))
 }
 
-// decode reads the JSON body into v: unknown fields and trailing data are
-// refused, and a body past the route's limit is TooLarge.
 func decode(r *http.Request, v any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()

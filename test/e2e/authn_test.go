@@ -33,11 +33,6 @@ func (r *recordingAccessReviewer) Review(ctx context.Context, spec authzv1.Subje
 	return r.inner.Review(ctx, spec)
 }
 
-// TestHT15_AssertionSubjectEqualsAuditedSubject builds an assertion from the
-// SelfSubjectReview of an OIDC user's kube token, as kaddie-ui does, and
-// checks that the subject kaddie-sessions puts in its SubjectAccessReview is
-// the subject the kube-apiserver's audit log records for that token, with the
-// issuer's username and group prefixes applied.
 func TestHT15_AssertionSubjectEqualsAuditedSubject(t *testing.T) {
 	email := fmt.Sprintf("ht15-%d@example.com", time.Now().UnixNano())
 	token := oidcToken(t, email, "devs", "sre")

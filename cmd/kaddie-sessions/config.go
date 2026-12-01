@@ -10,11 +10,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/server"
 )
 
-// config is /etc/kaddie-sessions/config.yaml (Session Store §4), rendered by
-// the chart from sessions.* values. Unknown keys are refused. Durations stay
-// strings here and become time.Duration in resolve, so an error can name the
-// key it came from. Sections the v1 process does not read yet (webhooks,
-// triggers) are declared so that a file the chart renders is accepted.
 type config struct {
 	API struct {
 		Port         int    `json:"port"`
@@ -84,8 +79,6 @@ type config struct {
 	} `json:"triggers"`
 }
 
-// defaultConfig holds the values of Session Store §4 for any key the file
-// leaves out.
 func defaultConfig() *config {
 	var c config
 	c.API.Port = 8443
@@ -114,10 +107,8 @@ func defaultConfig() *config {
 	return &c
 }
 
-// settings is the validated configuration, in the types the process uses.
 type settings struct {
-	APIPort int
-	// ClaimMaxWait and DedupeWindow bound the long-poll and the retry memory.
+	APIPort                                                     int
 	ClaimMaxWait, DedupeWindow, TokenReviewTTL, AccessReviewTTL time.Duration
 
 	LeaseDuration, RenewDeadline, RetryPeriod time.Duration
@@ -126,17 +117,12 @@ type settings struct {
 
 	MaxAttempts, LeaseSeconds, MaxConcurrentRuns, MaxTriggerRunsPerDay, StartsPerHour int
 
-	// RetentionDays is zero when sessions are kept forever.
-	RetentionDays int
-	// RetentionInterval and ProposalRetention are proposalRetention.interval
-	// and .retention; ProposalExpiry is proposals.expirySeconds, zero for never.
+	RetentionDays                                        int
 	RetentionInterval, ProposalRetention, ProposalExpiry time.Duration
 
-	// Read is api.follow and api.list; zero fields take the §4 defaults.
 	Read server.ReadConfig
 }
 
-// configError names the key a value is wrong at.
 type configError struct{ key, problem string }
 
 func (e *configError) Error() string { return fmt.Sprintf("config key %s: %s", e.key, e.problem) }
@@ -145,7 +131,6 @@ func bad(key, format string, args ...any) error {
 	return &configError{key: key, problem: fmt.Sprintf(format, args...)}
 }
 
-// loadSettings reads and validates the file at path.
 func loadSettings(path string) (*settings, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // G304: the path is the --config flag, set by the operator.
 	if err != nil {
@@ -164,18 +149,6 @@ type durationKey struct {
 	out *time.Duration
 }
 
-// resolve checks every value that startup validation covers (Session Store
-// §4) and returns the first failure, naming its key:
-//
-//   - budgets.run.leaseSeconds at least 30, because the agent heartbeats at
-//     least every 20 s;
-//   - retentionDays, when set, in 1-3650;
-//   - leaderElection.renewDeadline below leaseDuration, and retryPeriod x 1.2
-//     below renewDeadline (client-go's rule).
-//
-// The fourth rule of §4, a driver sidecar image without a digest, is
-// enforced by the chart (sessions.store.custom.image must name a digest):
-// this process cannot see the images of its own pod.
 func (c *config) resolve() (*settings, error) {
 	var s settings
 	for _, d := range []durationKey{

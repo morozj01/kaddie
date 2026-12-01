@@ -1,6 +1,3 @@
-// Command kaddie-sessions is the session store front end: the /v1 API for the
-// agent (and, as later tasks land, for kaddie-ui), the run queue, leader
-// election and the rebuild after a restart (Session Store spec).
 package main
 
 import (
@@ -34,9 +31,6 @@ type flags struct {
 	leaseName   string
 }
 
-// run is main without the exit: it returns the process exit code. A
-// configuration error is 2 and names the key; a process that stops because it
-// can no longer lead, or cannot start, is 1.
 func run(args []string, stderr io.Writer) int {
 	var f flags
 	fs := flag.NewFlagSet("kaddie-sessions", flag.ContinueOnError)

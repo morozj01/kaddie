@@ -10,7 +10,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
-// appendLocked is §11.1 steps 1-6 with the session mutex held.
 func (j *Journal) appendLocked(ctx context.Context, e *entry, key string, drafts []session.Draft) (Result, error) {
 	if r, ok := e.keys.get(key); ok && key != "" {
 		r.Replayed = true
@@ -66,8 +65,6 @@ func (j *Journal) appendLocked(ctx context.Context, e *entry, key string, drafts
 	return Result{}, fmt.Errorf("%w: append: %w", ErrStoreUnavailable, err)
 }
 
-// broken says why the session refuses writes: its transcript does not verify
-// up to the store tail. It wraps session.ErrIntegrity.
 func (e *entry) broken() error {
 	if e.stuck {
 		return fmt.Errorf("%w: session %s does not verify up to the store tail", session.ErrIntegrity, e.id)
@@ -102,9 +99,6 @@ func (j *Journal) fence(cause error) error {
 	return err
 }
 
-// commit is §11.1 step 4: memory, then the summary write and observers. A
-// commit that creates the session or makes a rebuild restore it owes a
-// durable summary before its Do returns (storeOwedSummary).
 func (j *Journal) commit(e *entry, records []session.Record, tail session.Tail, trial session.Summary, key string) Result {
 	owed := records[0].Seq == 1 || (restorable(trial) && !restorable(e.sum))
 	e.sum = trial
@@ -121,13 +115,10 @@ func (j *Journal) commit(e *entry, records []session.Record, tail session.Tail, 
 	return res
 }
 
-// restorable reports whether a rebuild, which reads only the stored summary
-// to choose the sessions it catches up (§13 step 4), must restore s.
 func restorable(s session.Summary) bool {
 	return s.CurrentRun != nil || s.FollowUpPending
 }
 
-// resync is §11.1 step 7: decide whether the attempted lines reached the store.
 func (j *Journal) resync(ctx context.Context, e *entry) error {
 	p := e.pending
 	var stored [][]byte

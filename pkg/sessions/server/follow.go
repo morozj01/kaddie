@@ -17,15 +17,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 )
 
-// FollowSession (Session Store §8.4, §11.3). A stream replays the records
-// after fromSeq from the store, then follows the journal's commits. The replay
-// reads only through the lastSeq of a summary that passed the visibility
-// check; to go further it re-reads the summary and checks it again whenever
-// the scope grew, as the live loop does with each queued summary. The stream
-// is registered with the hub before the first summary is read, so a record
-// committed during the replay is queued and one the replay already sent is
-// skipped by seq: no gap and no duplicate across the switch.
-
 // Reasons a stream ends, as the `end` event reports them.
 const (
 	EndVisibilityLost = "VisibilityLost"
@@ -36,17 +27,14 @@ const (
 )
 
 const (
-	// streamWriteTimeout bounds one write to a client that stopped reading.
 	streamWriteTimeout = 30 * time.Second
-	// endWait bounds how long EndFollows waits for streams to send their end event.
-	endWait = 2 * time.Second
+	endWait            = 2 * time.Second
 )
 
 var errStreamQuota = fmt.Errorf("%w: too many follow streams", queue.ErrBudget)
 
 // EndFollows ends every open follow stream with reason, waits briefly for each
-// to send its end event, and refuses new streams. The app calls it before it
-// closes the API listener.
+// to send its end event, and refuses new streams.
 func (s *Server) EndFollows(reason string) { s.reads.hub.endAll(reason) }
 
 type followHub struct {
@@ -64,7 +52,6 @@ func newFollowHub(cfg ReadConfig, m *Metrics) *followHub {
 	return &followHub{cfg: cfg, metrics: m, perUser: map[string]int{}, bySession: map[string]map[*stream]struct{}{}}
 }
 
-// join registers a stream for user on sid, or refuses it with QuotaExceeded.
 func (h *followHub) join(user, sid string) (*stream, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -100,8 +87,6 @@ func (h *followHub) leave(st *stream) {
 	close(st.exited)
 }
 
-// commit is the journal observer: it runs under the session's mutex, so it
-// only queues.
 func (h *followHub) commit(c journal.Commit) {
 	h.mu.Lock()
 	streams := make([]*stream, 0, len(h.bySession[c.Session]))
@@ -142,7 +127,6 @@ func (h *followHub) endAll(reason string) {
 	}
 }
 
-// stream is the queue between the journal and one client. Its writers never block.
 type stream struct {
 	sid, user string
 	limit     int
@@ -162,8 +146,6 @@ func (st *stream) notify() {
 	}
 }
 
-// push queues a commit's records and its summary. Overflowing the buffer ends
-// the stream; what was queued before is still delivered.
 func (st *stream) push(c journal.Commit) {
 	st.mu.Lock()
 	if st.reason == "" {
@@ -179,7 +161,6 @@ func (st *stream) push(c journal.Commit) {
 	st.notify()
 }
 
-// finish records why the stream ends; the first reason stays.
 func (st *stream) finish(reason string) {
 	st.mu.Lock()
 	if st.reason == "" {
@@ -197,7 +178,6 @@ func (st *stream) take() (recs []session.Record, sum *session.Summary, reason st
 	return recs, sum, reason
 }
 
-// followFrom is the seq to start after: Last-Event-ID wins over fromSeq.
 func followFrom(r *http.Request) (uint64, error) {
 	if v := r.Header.Get("Last-Event-ID"); v != "" {
 		n, err := strconv.ParseUint(v, 10, 64)
@@ -209,8 +189,6 @@ func followFrom(r *http.Request) (uint64, error) {
 	return uintParam(r.URL.Query(), "fromSeq", 0)
 }
 
-// summaryChanged is the test for a `summary` event: a change of run state,
-// follow-up, outcome, scope or integrity.
 func summaryChanged(prev, cur *session.Summary) bool {
 	if prev == nil {
 		return true
@@ -271,8 +249,6 @@ func (a *readAPI) followSession(w http.ResponseWriter, r *http.Request, p authn.
 		return nil
 	}
 	end := func(reason string) { _ = write("event: end\ndata: {\"reason\":%q}\n\n", reason) }
-	// stillVisible re-runs the check on s when s reaches beyond what was
-	// checked, and ends the stream with VisibilityLost on a denial.
 	stillVisible := func(s session.Summary) bool {
 		if !grew(checked, s) {
 			return true

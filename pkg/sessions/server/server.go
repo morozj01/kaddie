@@ -85,8 +85,6 @@ func New(cfg Config) *Server {
 // Handler serves the API (port 8443, behind TLS).
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// triggerPrefixes are the paths no route exists for (§7.4). They are matched
-// on the raw and the cleaned path so dot segments cannot slip past.
 var triggerPrefixes = []string{"/v1/internal/", "/v1/triggers/"}
 
 func isTriggerPath(p string) bool {
@@ -101,8 +99,6 @@ func isTriggerPath(p string) bool {
 	return false
 }
 
-// guardTriggerRoutes answers 404 to a trigger operation before anything else
-// looks at the request: no authentication, no lifecycle gate, no body read.
 func (s *Server) guardTriggerRoutes(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isTriggerPath(r.URL.Path) {
@@ -123,7 +119,6 @@ func (s *Server) unknownRoute(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotFound, notFoundBody())
 }
 
-// audit emits a Session Store §16.3 event: identifiers and reason codes only.
 func (s *Server) audit(event string, kv ...any) {
 	s.Log.Info(event, append([]any{"audit", true, "event", event}, kv...)...)
 }

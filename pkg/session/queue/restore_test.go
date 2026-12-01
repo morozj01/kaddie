@@ -18,9 +18,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
-// restart simulates a new process on the same store directory: pending
-// summaries are flushed, as a clean shutdown would, then a fresh journal and
-// scheduler load and restore from the store.
 func (e *env) restart() *env {
 	e.t.Helper()
 	if err := e.j.Flush(context.Background()); err != nil {
@@ -33,7 +30,6 @@ func (e *env) restart() *env {
 	return &n
 }
 
-// crash is restart without the clean shutdown: pending summaries are lost.
 func (e *env) crash() *env {
 	e.t.Helper()
 	e.j.Close()
@@ -199,9 +195,6 @@ func TestRestore_CatchesUpASessionWhoseSummaryLagsTheTranscript(t *testing.T) {
 	}
 }
 
-// One session whose transcript fails verification must not keep the leader
-// from becoming Ready: it is marked IntegrityFailed and skipped, and the other
-// sessions restore.
 func TestRestore_SkipsASessionThatFailsVerificationAndRestoresTheRest(t *testing.T) {
 	for name, damage := range map[string]func(e *env, sid string, lastSeq uint64){
 		"a line past the summary with a wrong prev": func(e *env, sid string, lastSeq uint64) {
@@ -258,7 +251,6 @@ func TestRestore_SkipsASessionThatFailsVerificationAndRestoresTheRest(t *testing
 	}
 }
 
-// A store that cannot be read is not one session's problem: the restore fails.
 func TestRestore_FailsWhenTheStoreCannotBeRead(t *testing.T) {
 	e := newEnv(t)
 	e.start("x")
@@ -274,10 +266,6 @@ func TestRestore_FailsWhenTheStoreCannotBeRead(t *testing.T) {
 	}
 }
 
-// A rebuild restores only the sessions whose stored summary shows a run or an
-// owed follow-up (§13 step 4), and summary writes are coalesced. A run queued
-// on an idle session is therefore acknowledged only once that summary is
-// durable; a retry under the same key converges.
 func TestRestore_ARunAcknowledgedOnAnIdleSessionSurvivesACrash(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

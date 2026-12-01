@@ -11,9 +11,7 @@
 // write of a whole frame at the committed end, then fsync. A crash leaves
 // either no frame or a torn tail whose length or checksum cannot match; the
 // next open of the session ignores it and truncates the file to the last whole
-// frame, so an Append is stored entirely or not at all. This was chosen over
-// temp file plus rename because rename rewrites the whole session on every
-// append, which is quadratic for a 64 MiB session. A bad frame with intact
+// frame, so an Append is stored entirely or not at all. A bad frame with intact
 // data after it is corruption, and fails the session loudly instead of being
 // cut off.
 //
@@ -153,8 +151,6 @@ func (s *Store) session(key string) *session {
 	return sess
 }
 
-// load rebuilds the in-memory index of a session from its transcript. The
-// caller holds sess.mu.
 func (s *Store) load(key string, sess *session) error {
 	if sess.loaded {
 		return nil
@@ -167,7 +163,6 @@ func (s *Store) load(key string, sess *session) error {
 	return nil
 }
 
-// ensureDir creates the shard directory of key, making it durable.
 func (s *Store) ensureDir(key string) error {
 	s.dirMu.Lock()
 	defer s.dirMu.Unlock()
@@ -272,8 +267,6 @@ func (s *Store) Read(ctx context.Context, id sessionstore.SessionID, fromSeq uin
 	return it, nil
 }
 
-// iterator reads a snapshot of a session in chunks. It holds the session lock
-// only while it reads a chunk, so a slow consumer never blocks writers.
 type iterator struct {
 	ctx   context.Context
 	store *Store
@@ -425,8 +418,6 @@ func (s *Store) Delete(ctx context.Context, id sessionstore.SessionID) error {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	removed := false
-	// The summary goes first: an interrupted Delete may leave a transcript no
-	// summary lists, never a listed summary without its transcript.
 	for _, p := range []string{s.sumPath(key), s.logPath(key)} {
 		err := os.Remove(p)
 		if err == nil {

@@ -32,7 +32,6 @@ const (
 	EventHalt   Event = "Halt"
 )
 
-// Events lists every event.
 var Events = []Event{EventClaim, EventStart, EventExpire, EventEnd, EventHalt}
 
 // Facts are what a rule may look at besides the state and the event.
@@ -86,9 +85,6 @@ func onEnd(f Facts) (Transition, error) {
 	return Transition{To: to, Record: session.TypeRunEnded, Reason: f.Reason}, nil
 }
 
-// table is Session Store §5.2. A pair that is not here is refused, which
-// covers every move out of a terminal state and every move into Expired,
-// a state that does not exist.
 var table = map[session.RunState]map[Event]rule{
 	session.RunStateQueued: {
 		EventClaim: fixed(Transition{To: session.RunStateClaimed, Record: session.TypeRunClaimed}),

@@ -35,7 +35,6 @@ func (r Record) Tail() (Tail, error) {
 	return Tail{Seq: r.Seq, Hash: r.Hash, TS: ts}, nil
 }
 
-// canonicalObject returns the canonical form of data, which must be a JSON object.
 func canonicalObject(data json.RawMessage) (json.RawMessage, error) {
 	canon, err := canonicaljson.Transform(data)
 	if err != nil {
@@ -47,7 +46,6 @@ func canonicalObject(data json.RawMessage) (json.RawMessage, error) {
 	return canon, nil
 }
 
-// hashInput is the record without its hash field.
 type hashInput struct {
 	V       int             `json:"v"`
 	Seq     uint64          `json:"seq"`

@@ -26,8 +26,7 @@ const (
 	// MaxMessageBytes bounds a single gRPC message in both directions. It
 	// admits a whole session-sized Append and a line of any permitted size.
 	MaxMessageBytes = 128 << 20
-	// readChunkBytes is the payload at which a Read stream sends a message.
-	readChunkBytes = 1 << 20
+	readChunkBytes  = 1 << 20
 )
 
 // NewServer returns a gRPC server exposing store as kaddie.sessionstore.v1.Store.
@@ -81,7 +80,6 @@ func Serve(ctx context.Context, socketPath string, store sessionstore.Store, dra
 	return nil
 }
 
-// connCounter is a stats.Handler that counts open client connections.
 type connCounter struct {
 	mu      sync.Mutex
 	open    int

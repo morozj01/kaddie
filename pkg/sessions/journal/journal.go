@@ -104,8 +104,6 @@ type entry struct {
 	deleted  bool
 	lastPut  time.Time
 
-	// ver numbers each published view; owed is the version that must be
-	// durable before the Do that made it returns, stored the newest written.
 	ver, owed, stored uint64
 
 	putMu sync.Mutex
@@ -163,7 +161,6 @@ func (j *Journal) Close() {
 	j.flushes.Wait()
 }
 
-// startFlush runs the summary writer for e unless the journal is closed.
 func (j *Journal) startFlush(e *entry, delay time.Duration) bool {
 	j.flushMu.Lock()
 	defer j.flushMu.Unlock()
@@ -437,7 +434,6 @@ func (tx *Tx) Delete(ctx context.Context) error {
 	return tx.j.deleteLocked(ctx, tx.e)
 }
 
-// Delete removes a session.
 func (j *Journal) Delete(ctx context.Context, sid string) error {
 	return j.Do(ctx, sid, MustExist, func(tx *Tx) error { return tx.Delete(ctx) })
 }
@@ -449,7 +445,7 @@ func (j *Journal) deleteLocked(ctx context.Context, e *entry) error {
 	e.sumMu.Lock()
 	e.deleted = true
 	e.sumMu.Unlock()
-	e.putMu.Lock() // an in-flight PutSummary finishes first, and none starts after
+	e.putMu.Lock()
 	defer e.putMu.Unlock()
 
 	err := j.timed("delete", func() error {

@@ -147,8 +147,6 @@ func (r *Reservation) release() bool {
 	return true
 }
 
-// prune drops user's starts that left the window and returns the rest, oldest
-// first.
 func (l *Limiter) prune(user string, now time.Time) []start {
 	cutoff := now.Add(-Window)
 	live := l.starts[user][:0]

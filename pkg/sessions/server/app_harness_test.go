@@ -32,9 +32,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
 )
 
-// world creates, once, the cluster the apps see: SREConfig/default in mode
-// Enabled behind a fake controller-runtime client, a fake clientset for the
-// Lease, and a self-signed certificate for 127.0.0.1.
 func (e *env) world() {
 	e.kubeOnce.Do(func() {
 		scheme := runtime.NewScheme()
@@ -98,9 +95,6 @@ type appOpts struct {
 	config        func(*server.AppConfig)
 }
 
-// appInstance is a whole process: the App, served on real TLS and plain HTTP
-// listeners, over the shared store. The embedded instance carries the request
-// helpers and the app's own scheduler and journal.
 type appInstance struct {
 	*instance
 	app      *server.App
@@ -226,7 +220,6 @@ func waitUntil(t testing.TB, what string, cond func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-// exited reports whether the exit hook has been called, and with what.
 func (a *appInstance) exited() (error, bool) {
 	select {
 	case err := <-a.exits:
@@ -236,7 +229,6 @@ func (a *appInstance) exited() (error, bool) {
 	}
 }
 
-// wait returns what Run returned.
 func (a *appInstance) wait() error {
 	select {
 	case <-a.finished:
@@ -246,7 +238,6 @@ func (a *appInstance) wait() error {
 	return a.err
 }
 
-// kill stops the app as a crash does and returns what Run returned.
 func (a *appInstance) kill() error {
 	a.app.Kill()
 	return a.wait()

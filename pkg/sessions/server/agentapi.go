@@ -14,11 +14,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/session/queue"
 )
 
-// Agent operations (Session Store §7.4, §8.7). The caller is kaddie-agent;
-// the lease token in Kaddie-Lease-Token fences every operation but ClaimRun.
-// The kill switch refuses only ClaimRun: the other four still work in Halted
-// so the agent can record its abort.
-
 const (
 	// LeaseTokenHeader carries the lease token.
 	LeaseTokenHeader = "Kaddie-Lease-Token" //nolint:gosec // G101: a header name, not a credential.
@@ -56,7 +51,6 @@ func leaseToken(r *http.Request) (string, error) {
 	return v[0], nil
 }
 
-// held reads the run id and lease token every lease-fenced operation needs.
 func held(r *http.Request) (runID, token string, err error) {
 	token, err = leaseToken(r)
 	return r.PathValue("run"), token, err
@@ -132,9 +126,6 @@ type readResponse struct {
 	Integrity session.Integrity `json:"integrity"`
 }
 
-// readRun serves one page of the held run's session. fromSeq is exclusive
-// (records with seq > fromSeq, harness §5.2); the journal takes the first seq
-// wanted. It does not renew the lease and reads no session but the run's own.
 func (s *Server) readRun(w http.ResponseWriter, r *http.Request, _ authn.Principal) error {
 	runID, token, err := held(r)
 	if err != nil {
@@ -216,7 +207,7 @@ func (s *Server) endRun(w http.ResponseWriter, r *http.Request, _ authn.Principa
 	if err := decode(r, &req); err != nil {
 		return err
 	}
-	sid, _ := s.Sched.Held(runID, token) // for the audit event; a repeated EndRun no longer holds the run
+	sid, _ := s.Sched.Held(runID, token)
 	if err := s.Sched.EndRun(r.Context(), runID, token, queue.End{Outcome: req.Outcome, Reason: req.Reason, Summary: req.Summary}); err != nil {
 		return err
 	}

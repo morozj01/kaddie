@@ -291,8 +291,7 @@ func (s *Scheduler) halted(ctx context.Context) bool {
 	return h
 }
 
-// Wake tells waiting claimers to look again. The kill switch calls it when
-// the mode changes.
+// Wake tells waiting claimers to look again.
 func (s *Scheduler) Wake() {
 	s.mu.Lock()
 	s.wakeLocked()
@@ -328,10 +327,6 @@ func parseTime(text string) time.Time {
 	return t
 }
 
-// reconcileLocked makes the scheduler's picture of the session's run match
-// sum, the journal's truth. Every operation calls it after a commit, and
-// before acting, so a write whose outcome was unknown and turned out durable
-// is picked up by the next operation on the session.
 func (s *Scheduler) reconcileLocked(sum session.Summary) {
 	r := s.bySession[sum.ID]
 	if r != nil && r.reserved {
@@ -376,9 +371,6 @@ func (s *Scheduler) adoptLocked(sid string, cur *session.CurrentRun) {
 	s.takeUnknownLeaseLocked(r, cur.State)
 }
 
-// takeUnknownLeaseLocked marks r held by a claimer the scheduler cannot
-// identify: no token matches, so the lease runs out unless Restore finds the
-// token hash.
 func (s *Scheduler) takeUnknownLeaseLocked(r *run, state session.RunState) {
 	r.state = state
 	r.leaseHash = ""
@@ -415,8 +407,6 @@ func (s *Scheduler) rollTriggerDayLocked() {
 	}
 }
 
-// reserveTrigger takes one trigger run from the daily budget before a
-// trigger-queued attempt-1 run is written. Pair it with releaseTrigger.
 func (s *Scheduler) reserveTrigger() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -546,16 +536,11 @@ func (s *Scheduler) RememberedStart(in Input) (StartResult, bool) {
 	return res, true
 }
 
-// startKey scopes a clientRequestId to its requester, so one requester's
-// retry key never answers with another's session.
 func startKey(in Input) string {
 	a := in.actor()
 	return strconv.Itoa(len(a)) + ":" + a + in.ClientRequestID
 }
 
-// startMemoFor returns the memo for in's clientRequestId, minting the session
-// and run IDs on first use. retry is true when an earlier attempt under the
-// same key did not finish, so its lines may be durable under these IDs.
 func (s *Scheduler) startMemoFor(in Input) (memo *startMemo, done *StartResult, retry bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -711,9 +696,6 @@ func (s *Scheduler) followQueuedBy(r *run) session.QueuedBy {
 	return session.QueuedByTrigger
 }
 
-// endDrafts builds run_ended and, when §10.2 owes one, the follow-up
-// run_queued, to be appended together: the run's end and its follow-up are
-// one durable step, so a crash cannot lose the follow-up.
 func endDrafts(sum session.Summary, runID, actor string, ended session.RunEnded, halted bool, followID string, followBy session.QueuedBy) ([]session.Draft, bool, error) {
 	d, err := session.NewDraft(runID, actor, session.TypeRunEnded, ended)
 	if err != nil {
@@ -744,7 +726,7 @@ func outcomeOf(state session.RunState) session.Outcome {
 }
 
 // DeleteSession removes a session and forgets its run, so the agent's next
-// call gets StaleLease. DeleteSession in the server calls it.
+// call gets StaleLease.
 func (s *Scheduler) DeleteSession(ctx context.Context, sid string) error {
 	_, err := s.DeleteSessionIf(ctx, sid, func(session.Summary) bool { return true })
 	return err

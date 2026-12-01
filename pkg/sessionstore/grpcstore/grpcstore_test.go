@@ -12,7 +12,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
 )
 
-// failing is a Store whose every call fails with err.
 type failing struct{ err error }
 
 func (f failing) Append(context.Context, sessionstore.SessionID, uint64, [][]byte) error {
@@ -127,9 +126,6 @@ func TestCapabilitiesFetchedAtDial(t *testing.T) {
 	}
 }
 
-// startDraining serves on a fresh socket and returns a dialed client, the
-// function that requests shutdown (SIGTERM in the sidecar) and the channel
-// Serve's result arrives on.
 func startDraining(t *testing.T, drain grpcstore.Drain) (*grpcstore.Client, context.CancelFunc, <-chan error) {
 	t.Helper()
 	socket := socketPath(t)
@@ -140,17 +136,12 @@ func startDraining(t *testing.T, drain grpcstore.Drain) (*grpcstore.Client, cont
 	return dial(t, socket), shutdown, stopped
 }
 
-// answered reports whether the server answered a call, which a failing store
-// does with ErrNotFound.
 func answered(c *grpcstore.Client) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return errors.Is(c.Delete(ctx, "id"), sessionstore.ErrNotFound)
 }
 
-// After shutdown is requested the driver keeps serving its connected client,
-// as kaddie-sessions still flushes through it while it hands over, and stops
-// soon after that client goes.
 func TestServeKeepsServingAConnectedClientAfterShutdownUntilItLeaves(t *testing.T) {
 	idle := 200 * time.Millisecond
 	c, shutdown, stopped := startDraining(t, grpcstore.Drain{Idle: idle, Deadline: time.Minute})

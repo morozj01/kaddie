@@ -80,10 +80,6 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// TestHS12_SingleReplicaChart: v1 runs one replica (review decision R5). The
-// chart renders no PDB or spreading and uses Recreate with every driver, so a
-// rollout never has a Ready non-leader beside the leader, and it refuses any
-// other replica count.
 func TestHS12_SingleReplicaChart(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -187,8 +183,6 @@ func sessionsPorts(t *testing.T, np *unstructured.Unstructured, dir string) []in
 	return ports
 }
 
-// TestHS12_NetworkPolicySessionsToSessions: kaddie-sessions pods reach each
-// other on the API port only. Webhooks are refused in v1, so 9443 is never open.
 func TestHS12_NetworkPolicySessionsToSessions(t *testing.T) {
 	np := find(render(t, chartDir), "NetworkPolicy", "kaddie-sessions")
 	if np == nil {
@@ -263,8 +257,6 @@ func TestSessionsNetworkPolicyIngressAndEgress(t *testing.T) {
 	}
 }
 
-// TestHS12_DriverSidecarIsolation: the token, store Secret and store volume
-// reach only the containers meant to hold them.
 func TestHS12_DriverSidecarIsolation(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -342,9 +334,6 @@ func mountPath(t *testing.T, c map[string]any, volume string) string {
 	return ""
 }
 
-// TestSessionsStoreSocketIsSharedAtItsDirectory: both containers mount the
-// socket volume at the directory of sessions.store.socket, so kaddie-sessions
-// finds the socket the driver creates wherever the value puts it.
 func TestSessionsStoreSocketIsSharedAtItsDirectory(t *testing.T) {
 	for _, tc := range []struct{ socket, dir string }{
 		{"", "/var/run/kaddie/store"},
@@ -440,8 +429,6 @@ func TestSessionsFilesystemVolumeClaim(t *testing.T) {
 	}
 }
 
-// TestHS12_ChartRefusals: each chart validation rule fails with a message
-// naming the value.
 func TestHS12_ChartRefusals(t *testing.T) {
 	const digest = "--set=sessions.image.digest="
 	for _, tc := range []struct {
@@ -482,8 +469,6 @@ func TestHS12_ChartRefusals(t *testing.T) {
 	}
 }
 
-// TestSessionsConfigMapMatchesSection4: config.yaml carries every Session
-// Store §4 key with its default, and values flow through to it.
 func TestSessionsConfigMapMatchesSection4(t *testing.T) {
 	load := func(args ...string) map[string]any {
 		cm := find(render(t, chartDir, args...), "ConfigMap", "kaddie-sessions")

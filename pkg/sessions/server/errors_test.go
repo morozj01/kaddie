@@ -13,8 +13,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 )
 
-// TestErrorTable_MatchesSessionStoreSection72 pins every row of the §7.2
-// table to the error that produces it, including through wrapping.
 func TestErrorTable_MatchesSessionStoreSection72(t *testing.T) {
 	for _, tc := range []struct {
 		err       error

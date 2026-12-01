@@ -19,9 +19,6 @@ func atomicAppendUnderCrash(t *testing.T, h Harness) {
 	}
 }
 
-// crashAt kills the driver at point in the middle of a batch append, restarts
-// it on the same backend and requires the batch to be there entirely or not at
-// all, with everything before it intact. It repeats on the surviving state.
 func crashAt(t *testing.T, h Harness, point string) {
 	const (
 		rounds    = 2

@@ -11,9 +11,6 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// chartConfig renders config.yaml from the chart's own values the way
-// _helpers.tpl does, so the strict schema is checked against what the chart
-// produces.
 func chartConfig(t *testing.T) map[string]any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "charts", "kaddie", "values.yaml"))
@@ -43,7 +40,6 @@ func chartConfig(t *testing.T) map[string]any {
 	}
 }
 
-// set puts value at the dotted key path of cfg.
 func set(cfg map[string]any, path string, value any) {
 	keys := strings.Split(path, ".")
 	m := cfg
@@ -82,8 +78,6 @@ func TestConfig_AcceptsWhatTheChartRenders(t *testing.T) {
 	}
 }
 
-// An empty file resolves to the same settings as the chart's defaults, which
-// carry every Session Store §4 default (test/chart checks them).
 func TestConfig_EmptyFileTakesTheSpecDefaults(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "c.yaml")
 	if err := os.WriteFile(p, []byte("{}"), 0o600); err != nil {
@@ -102,8 +96,6 @@ func TestConfig_EmptyFileTakesTheSpecDefaults(t *testing.T) {
 	}
 }
 
-// Each startup validation of Session Store §4 makes the process exit
-// non-zero with the key named on stderr.
 func TestConfig_EachOutOfRangeValueExitsNonZeroNamingTheKey(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

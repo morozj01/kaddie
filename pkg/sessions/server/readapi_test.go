@@ -29,9 +29,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/server"
 )
 
-// grants decides the fake SubjectAccessReviews of the read tests: a user may
-// get and list sresessions, and read pods/log in the namespaces granted. The
-// grant "" is cluster-wide and covers every namespace.
 type grants struct {
 	mu sync.Mutex
 	m  map[string]map[string]bool
@@ -69,7 +66,6 @@ func (e *env) useGrants() *grants {
 	return g
 }
 
-// as sends a human request: the UI's token and the user's assertion.
 func (in *instance) as(user, method, path string) resp {
 	in.t.Helper()
 	return in.do(humanReq(in.t, user, method, path))
@@ -84,8 +80,6 @@ func humanReq(t testing.TB, user, method, path string) req {
 	return req{method: method, path: path, token: uiToken, headers: map[string]string{authn.AssertionHeader: a}}
 }
 
-// withRead returns the instance's journal served by a second router with the
-// given read limits.
 func (in *instance) withRead(rc server.ReadConfig) *instance {
 	in.t.Helper()
 	cfg := in.Srv.Config
@@ -109,8 +103,6 @@ func proposalCreated(name string, evidence ...session.ObjectRef) map[string]any 
 	return map[string]any{"type": "proposal_created", "data": map[string]any{"name": name, "evidence": evidence}}
 }
 
-// seed starts a human session, has the agent write recs and complete the run,
-// and returns the session id.
 func (in *instance) seed(text string, recs ...map[string]any) string {
 	in.t.Helper()
 	c := in.startAndClaim(text)
@@ -352,9 +344,6 @@ func metricValue(t testing.TB, a *appInstance, name string) float64 {
 	return 0
 }
 
-// tamperStoredLine edits one stored line inside the filesystem driver's log
-// in place, keeping its length and the frame's checksum valid, so only the
-// session's own hash chain can notice.
 func tamperStoredLine(t testing.TB, e *env, sid, old, repl string) {
 	t.Helper()
 	if len(old) != len(repl) {
@@ -440,10 +429,6 @@ func TestHT13_VisibilityDecidesGetFollowAndList(t *testing.T) {
 	}
 }
 
-// An append whose response was lost leaves durable lines the session has not
-// committed. GetSession checks visibility against the committed summary, so it
-// must not serve those lines: here they widen the session to a namespace the
-// viewer cannot read.
 func TestGetSession_ServesNothingPastTheCommittedLastSeqAfterALostAppendResponse(t *testing.T) {
 	e := newEnv(t)
 	g := e.useGrants()
@@ -673,7 +658,6 @@ func TestListSessions_OrdersByLastActivityAndPagesWithAStableToken(t *testing.T)
 		t.Fatalf("first page %d token %q", len(first.Sessions), first.NextPageToken)
 	}
 
-	// Sessions change between pages: a listed one and an unlisted one are updated.
 	for _, id := range []string{first.Sessions[2].ID, all.Sessions[5].ID} {
 		if r, err := in.S.PostInput(context.Background(), id, queue.Input{Source: session.SourceHuman, User: "ann", Text: "again"}); err != nil {
 			t.Fatalf("post: %v %+v", err, r)

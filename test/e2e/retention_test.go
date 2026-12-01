@@ -31,8 +31,6 @@ func newHighRiskProposal() *v1.SREProposal {
 	return p
 }
 
-// asKaddieSessions is the admin connection impersonating kaddie-sessions, so
-// the pass is limited to what that identity's ClusterRole grants.
 func asKaddieSessions(t *testing.T) client.Client {
 	t.Helper()
 	cfg := rest.CopyConfig(adminConfig)
@@ -69,8 +67,6 @@ func requireQuotaRefusal(t *testing.T, tools client.Client) {
 	}
 }
 
-// requireCreatesSucceedAgain waits for the quota controller to see the
-// deletions, then creates proposals until the quota is full again.
 func requireCreatesSucceedAgain(t *testing.T, tools client.Client, freed int) {
 	t.Helper()
 	created := 0
@@ -106,10 +102,6 @@ func existing(t *testing.T) map[string]*v1.SREProposal {
 	return out
 }
 
-// TestT46_RetentionFreesQuota fills count/sreproposals with high-risk
-// proposals, dismisses some as an operator, and runs the retention pass as
-// kaddie-sessions. Inside the retention window nothing is deleted; once it has
-// passed, only the dismissed proposals go and creates succeed again.
 func TestT46_RetentionFreesQuota(t *testing.T) {
 	restoreChart(t)
 	installChart(t, "--set", "proposals.quota="+strconv.Itoa(retentionQuota))
@@ -172,9 +164,6 @@ func TestT46_RetentionFreesQuota(t *testing.T) {
 	requireCreatesSucceedAgain(t, tools, dismissed)
 }
 
-// TestT46_ExpiryFreesQuota is the expiry half of T46: with an expiry set,
-// open high-risk proposals stay until they expire, then retention removes them
-// and creates succeed again.
 func TestT46_ExpiryFreesQuota(t *testing.T) {
 	restoreChart(t)
 	installChart(t, "--set", "proposals.quota="+strconv.Itoa(retentionQuota))

@@ -35,8 +35,6 @@ func (c *clock) Advance(d time.Duration) {
 	c.mu.Unlock()
 }
 
-// jwtExp builds a JWT-shaped token whose payload carries exp; name makes the
-// token distinct.
 func jwtExp(name string, exp time.Time) string {
 	enc := base64.RawURLEncoding.EncodeToString
 	payload, _ := json.Marshal(map[string]any{"exp": exp.Unix(), "sub": name})
@@ -67,7 +65,6 @@ func assertionFor(t *testing.T, id Identity) string {
 	return a
 }
 
-// logSink captures slog output so tests can assert on audit events.
 type logSink struct {
 	mu  sync.Mutex
 	buf bytes.Buffer

@@ -21,8 +21,6 @@ import (
 
 const maxText = 16 << 10
 
-// hwRBAC is what the cluster allows: sresessions verbs per user, and
-// pods/log in namespaces per user ("" is cluster-wide).
 type hwRBAC struct {
 	verbs map[string][]string
 	logs  map[string][]string
@@ -45,7 +43,6 @@ func (e *env) grant(g hwRBAC) { e.access.Decide = g.decide }
 
 var allVerbs = []string{"create", "get", "list", "delete"}
 
-// hw sends a human request as user through kaddie-ui.
 func (in *instance) hw(user, method, path string, body any) resp {
 	in.t.Helper()
 	a, err := authn.EncodeAssertion(authn.Identity{Username: user, UID: "uid-" + user})

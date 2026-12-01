@@ -193,8 +193,6 @@ func TestHalted_StaleCallersShareOneGet(t *testing.T) {
 	}
 }
 
-// A request whose client goes away while it waits on the shared GET must not
-// make the switch read Halted for a concurrent caller such as the sweeper.
 func TestHalted_ACancelledCallerLeavesTheSharedGetToTheOthers(t *testing.T) {
 	r := newRig(t, v1alpha1.ModeEnabled)
 	halted(t, r)

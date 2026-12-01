@@ -12,9 +12,6 @@ import (
 
 const maxSummaryBackoff = 5 * time.Second
 
-// publishLocked copies the summary into the entry's read view and, when
-// flush is set, queues a PutSummary (§11.2). The session mutex is held, or
-// the entry is not yet shared.
 func (e *entry) publishLocked(j *Journal, flush bool) {
 	e.sumMu.Lock()
 	e.view = cloneSummary(e.sum)
@@ -37,9 +34,6 @@ func (e *entry) publishLocked(j *Journal, flush bool) {
 	}
 }
 
-// flushLoop keeps at most one PutSummary in flight per entry and at most one
-// per SummaryInterval, always writing the latest view, and retries failures
-// with backoff until the journal is fenced.
 func (j *Journal) flushLoop(e *entry, delay time.Duration) {
 	var backoff time.Duration
 	for {
@@ -79,12 +73,6 @@ func (j *Journal) flushLoop(e *entry, delay time.Duration) {
 	}
 }
 
-// storeOwedSummary makes the summary owed by a commit in this Do durable
-// before Do returns: that of a session created, so an acknowledged session is
-// listed after a restart, and that of a session a rebuild must now restore,
-// so an acknowledged run or follow-up is not lost with a coalesced write.
-// Other summary writes stay coalesced; the tail catches up a lagging summary.
-// The session mutex is held.
 func (j *Journal) storeOwedSummary(ctx context.Context, e *entry) error {
 	e.sumMu.Lock()
 	need := e.owed > e.stored
@@ -101,14 +89,10 @@ func (j *Journal) storeOwedSummary(ctx context.Context, e *entry) error {
 	return nil
 }
 
-// putOnce writes the entry's view if it is dirty.
 func (j *Journal) putOnce(ctx context.Context, e *entry) error {
 	return j.putSummary(ctx, e, false)
 }
 
-// putSummary writes the entry's view. Unless force is set it does nothing
-// when the view is clean. force writes while the owed version is not stored,
-// even after an in-flight write took the dirty flag and failed.
 func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
 	e.putMu.Lock()
 	defer e.putMu.Unlock()

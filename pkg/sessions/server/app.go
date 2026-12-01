@@ -210,7 +210,7 @@ func NewApp(cfg AppConfig, d Deps) (*App, error) {
 	return a, nil
 }
 
-// Server returns the router, for route files' tests.
+// Server returns the router.
 func (a *App) Server() *Server { return a.srv }
 
 // Scheduler and Journal expose the leader state to tests.
@@ -218,9 +218,6 @@ func (a *App) Scheduler() *queue.Scheduler { return a.sched }
 func (a *App) Journal() *journal.Journal   { return a.journal }
 func (a *App) Lifecycle() *Lifecycle       { return a.life }
 
-// fatal stops the process from leading at once: every request is NotLeader
-// from here on, follow streams end with LeaderLost, and then the exit hook
-// runs, since the real one ends the process. It does nothing twice.
 func (a *App) fatal(reason error) {
 	a.fatalOnce.Do(func() {
 		a.life.Set(PhaseStopped)
@@ -238,8 +235,6 @@ func (a *App) fatal(reason error) {
 	})
 }
 
-// lead is the leader's start: NotReady until the rebuild is done, then
-// Ready with the sweeper and the retention loop running (§13 steps 1 to 9).
 func (a *App) lead(ctx context.Context) {
 	a.log.Info("leader.acquired", "audit", true, "event", "leader.acquired", "identity", a.cfg.Identity)
 	a.life.Set(PhaseRebuilding)
@@ -278,8 +273,6 @@ func (a *App) lead(ctx context.Context) {
 	}
 }
 
-// stopSweeper stops the lease sweeper and the retention loop, waits for the
-// sweep and the retention pass in progress, and keeps a rebuild that is still running from starting another.
 func (a *App) stopSweeper() {
 	a.mu.Lock()
 	a.stopping = true
@@ -311,8 +304,6 @@ func (a *App) Run(ctx context.Context) error {
 	go serve(api, apiL)
 	go serve(probes, a.deps.Probe)
 
-	// The election outlives ctx: the lease is released last, after the
-	// leader work has stopped.
 	electCtx, stopElection := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopElection()
 	electDone := make(chan struct{})
@@ -342,9 +333,6 @@ func (a *App) Run(ctx context.Context) error {
 	return a.fatalErr
 }
 
-// handover is §3.6: fail /readyz and keep serving, stop the sweeper and the
-// retention loop, finish
-// in-flight requests, wait for the store writes, release the lease.
 func (a *App) handover(api, probes *http.Server, stopElection context.CancelFunc, electDone <-chan struct{}) error {
 	a.life.SetShuttingDown()
 	select {

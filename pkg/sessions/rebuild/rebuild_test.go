@@ -22,7 +22,6 @@ import (
 
 var discard = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-// mode is the live reader and the kill switch of a leader that is not halted.
 type mode struct {
 	mu     sync.Mutex
 	events *[]string
@@ -38,7 +37,6 @@ func (m *mode) Refresh(context.Context) error {
 
 func (m *mode) Halted(context.Context) (bool, error) { return false, nil }
 
-// order records ListSummaries, to show the live read comes before the index load.
 type order struct {
 	sessionstore.Store
 	events *[]string
@@ -130,8 +128,6 @@ func TestRun_StoreFailureFailsAndDoesNotObserve(t *testing.T) {
 	}
 }
 
-// A thousand sessions each with a run in progress, on the filesystem driver,
-// are ready within 10 s (HS4).
 func TestHS4_RebuildOfAThousandSessionsWithRunsInProgressIsReadyWithinTenSeconds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("writes 1000 sessions")

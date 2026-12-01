@@ -1,6 +1,3 @@
-// Command kaddie-store-fs is the filesystem driver sidecar: it serves the
-// kaddie.sessionstore.v1.Store gRPC service on a Unix socket, keeping session
-// transcripts and summaries under a root directory.
 package main
 
 import (

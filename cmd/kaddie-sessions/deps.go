@@ -23,9 +23,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
 )
 
-// buildDeps connects the process to what it runs against: the in-cluster
-// kube client, the driver sidecar's socket, the TLS key pair and the two
-// listeners. The returned func releases what it opened.
 func buildDeps(ctx context.Context, st *settings, log *slog.Logger) (server.Deps, func(), error) {
 	restCfg, err := rest.InClusterConfig()
 	if err != nil {
@@ -77,8 +74,6 @@ func buildDeps(ctx context.Context, st *settings, log *slog.Logger) (server.Deps
 	}, func() { _ = store.Close() }, nil
 }
 
-// certFiles serves the key pair mounted from the kaddie-sessions-tls Secret
-// and picks up a rotated one without a restart.
 type certFiles struct {
 	crt, key string
 

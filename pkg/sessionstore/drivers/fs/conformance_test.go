@@ -21,8 +21,6 @@ const (
 	envCrashAt = "KADDIE_FS_TEST_CRASH_AT"
 )
 
-// TestMain turns the test binary into the driver process when the environment
-// asks for it, so the suite can kill a real process mid-append.
 func TestMain(m *testing.M) {
 	if socket := os.Getenv(envSocket); socket != "" {
 		os.Exit(runDriver(socket, os.Getenv(envRoot), os.Getenv(envCrashAt)))

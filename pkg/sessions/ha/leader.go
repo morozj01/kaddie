@@ -116,7 +116,7 @@ func (e *Elector) Run(ctx context.Context, h Hooks) error {
 }
 
 // Static is the election of a process started without --leader-elect: it
-// leads unconditionally. Tests use it to put several instances on one store.
+// leads unconditionally.
 type Static struct{ Metrics *Metrics }
 
 func (s Static) Run(ctx context.Context, h Hooks) error {

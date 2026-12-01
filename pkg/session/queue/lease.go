@@ -11,8 +11,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 )
 
-// heldLocked is the fence: the run must be held, not mid-requeue, and token
-// must be the one issued for this attempt. Anything else is StaleLease.
 func (s *Scheduler) heldLocked(runID, token string) (*run, error) {
 	r := s.runs[runID]
 	if r == nil || !r.held() || r.reserved || r.fenced || r.leaseHash == "" {
@@ -67,8 +65,6 @@ func (s *Scheduler) Heartbeat(ctx context.Context, runID, token string) (time.Ti
 	return expiry, nil
 }
 
-// overlayRunning shows Running in the summary. A failure only delays it to
-// the next heartbeat or append.
 func (s *Scheduler) overlayRunning(ctx context.Context, sid, runID string) {
 	err := s.j.Do(ctx, sid, journal.MustExist, func(tx *journal.Tx) error {
 		if cur := tx.Summary().CurrentRun; cur != nil && cur.ID == runID && cur.State == session.RunStateClaimed {

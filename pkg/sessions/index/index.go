@@ -83,7 +83,6 @@ type Cursor struct {
 // CursorOf is the position of s.
 func CursorOf(s session.Summary) Cursor { return Cursor{LastActivityAt: s.LastActivityAt, ID: s.ID} }
 
-// precedes reports whether s sorts at or before the cursor.
 func (c Cursor) precedes(s session.Summary) bool {
 	if cmp := strings.Compare(s.LastActivityAt, c.LastActivityAt); cmp != 0 {
 		return cmp > 0

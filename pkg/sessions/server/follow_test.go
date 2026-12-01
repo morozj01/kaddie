@@ -27,7 +27,6 @@ type sseEvent struct {
 	id, event, data, comment string
 }
 
-// sseStream is a real SSE read over a real connection.
 type sseStream struct {
 	t      testing.TB
 	status int
@@ -120,7 +119,6 @@ func (s *sseStream) next() (sseEvent, bool) {
 	}
 }
 
-// expect returns the next event that is not a keepalive and fails unless it is kind.
 func (s *sseStream) expect(kind string) sseEvent {
 	s.t.Helper()
 	for {
@@ -138,7 +136,6 @@ func (s *sseStream) expect(kind string) sseEvent {
 	}
 }
 
-// records reads until n records have arrived, skipping summaries, and returns their seqs.
 func (s *sseStream) records(n int) []uint64 {
 	s.t.Helper()
 	var seqs []uint64
@@ -165,7 +162,6 @@ func (s *sseStream) records(n int) []uint64 {
 	return seqs
 }
 
-// end reads to the end event and returns its reason, then expects the stream to close.
 func (s *sseStream) end() (reason string, recordSeqs []uint64) {
 	s.t.Helper()
 	for {
@@ -351,8 +347,6 @@ func TestFollowSession_GaugeFallsWhenAStreamEnds(t *testing.T) {
 	waitUntil(t, "gauge to fall", func() bool { return gauge() == 0 })
 }
 
-// stalledWriter is a client that stopped reading: its first write never
-// returns until release is closed.
 type stalledWriter struct {
 	mu      sync.Mutex
 	header  http.Header
@@ -489,10 +483,6 @@ func TestFollowSession_NamespaceGrowthPastTheViewersAccessEndsWithVisibilityLost
 	}
 }
 
-// A record committed while the stream checks visibility is past the summary
-// that check approved. Here it widens the session to a namespace the viewer
-// cannot read, so the replay must stop at the checked summary and the stream
-// end VisibilityLost without sending it.
 func TestFollowSession_ReplaySendsNothingCommittedAfterItsVisibilityCheck(t *testing.T) {
 	e := newEnv(t)
 	g := e.useGrants()

@@ -23,10 +23,8 @@ var (
 	ErrNotReady  = errors.New("rebuild in progress")
 )
 
-// errInvalidArgument is a malformed request body, header or parameter.
 var errInvalidArgument = queue.ErrInvalidArgument
 
-// errTooLargeBody is a request body over its route's limit.
 var errTooLargeBody = journal.ErrTooLarge
 
 // Error codes of Session Store §7.2.
@@ -59,15 +57,6 @@ type rule struct {
 	retryAfter bool
 }
 
-// errorTable is the one place errors from the journal, queue, authn and
-// session packages become §7.2 codes. The first matching row wins, so a row
-// for a specific error sits above rows for the errors it may wrap.
-//
-// Choices the spec leaves open: session.ErrIntegrity on a write is
-// StoreUnavailable (the session refuses writes until an operator looks at
-// it, and nothing was stored); queue.ErrBudget is QuotaExceeded although v1
-// cannot raise it over the network; a cancelled or timed-out call is
-// StoreUnavailable.
 var errorTable = []rule{
 	{target: ErrNotLeader, code: CodeNotLeader, status: http.StatusServiceUnavailable, retryable: true, retryAfter: true},
 	{target: journal.ErrLostLeadership, code: CodeNotLeader, status: http.StatusServiceUnavailable, retryable: true, retryAfter: true},
@@ -119,9 +108,6 @@ type errorDetail struct {
 
 const maxMessageBytes = 300
 
-// message is what the caller is told. An error a request can cause carries its
-// reason, a code or an identifier and never a record or a token, by the rules
-// of the packages that make it. A server-side failure gets only its code.
 func message(r rule, err error) string {
 	if r.status >= 500 && r.code != CodeNotLeader && r.code != CodeNotReady {
 		return r.code
@@ -152,8 +138,6 @@ func notFoundBody() errorBody {
 	return errorBody{Error: errorDetail{Code: CodeNotFound, Message: "not found"}}
 }
 
-// retryAfterSeconds is the Retry-After value: what the error says when it
-// knows how long to wait, one second otherwise.
 func retryAfterSeconds(err error) string {
 	var w interface{ RetryAfter() time.Duration }
 	if errors.As(err, &w) {

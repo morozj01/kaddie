@@ -65,8 +65,6 @@ func (z *Authorizer) Allow(ctx context.Context, id Identity, verb string) error 
 	return nil
 }
 
-// review returns the cached or fresh decision for one set of attributes.
-// Errors are never cached, and never become an allow.
 func (z *Authorizer) review(ctx context.Context, id Identity, attrs authzv1.ResourceAttributes) (bool, error) {
 	key, err := cacheKey(id, attrs)
 	if err != nil {
@@ -114,8 +112,6 @@ func (z *Authorizer) unavailable(reason string) error {
 	return e
 }
 
-// cacheKey hashes the full identity and the attributes, so a group change or a
-// different user never reuses another entry.
 func cacheKey(id Identity, attrs authzv1.ResourceAttributes) ([32]byte, error) {
 	b, err := canonicaljson.Marshal(struct {
 		Identity Identity

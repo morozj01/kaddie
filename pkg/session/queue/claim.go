@@ -24,7 +24,6 @@ func newToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// hashToken is the form of a lease token that memory and run_claimed keep.
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return "sha256:" + hex.EncodeToString(sum[:])
@@ -138,9 +137,6 @@ func (s *Scheduler) removeWaiter(ch chan struct{}) {
 	s.mu.Unlock()
 }
 
-// claimRun appends run_claimed for a run the caller has reserved. retry is
-// true when the session's records show the run is no longer Queued, so the
-// caller should pick again.
 func (s *Scheduler) claimRun(ctx context.Context, r *run, threadID string) (c *Claim, retry bool, err error) {
 	token, err := newToken()
 	if err != nil {

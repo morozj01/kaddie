@@ -54,7 +54,6 @@ func (s *Server) notReady(ctx context.Context) string {
 	return ""
 }
 
-// storePing checks the store at most once per pingTTL.
 func (s *Server) storePing(ctx context.Context) error {
 	if s.Ping == nil {
 		return nil

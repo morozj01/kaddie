@@ -553,8 +553,6 @@ func TestReadStopsAtTheCommittedLastSeqWhileAnAppendIsUnconfirmed(t *testing.T) 
 	}
 }
 
-// After a break the line content is unverified, so paging must follow store
-// positions: here position 4 holds a copy of seq 2.
 func TestReadPagesPastADuplicatedLineByStorePosition(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
@@ -605,9 +603,6 @@ func TestReadPagesPastADuplicatedLineByStorePosition(t *testing.T) {
 	}
 }
 
-// After an append whose outcome is unknown, a second append in the same
-// transaction would be sealed on the old tail; if the first landed, the store
-// would report a conflict and the journal would fence itself.
 func TestASecondAppendAfterAnUnknownOutcomeIsRefusedWithoutFencing(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
@@ -817,7 +812,7 @@ func (r *rig) listed(j *journal.Journal) []string {
 
 func TestACreatedSessionIsListedAfterACrashRightAfterTheCreate(t *testing.T) {
 	r := newRig(t)
-	r.j.Close() // no background summary writer: only what Do itself made durable survives
+	r.j.Close()
 	r.create("ses_a")
 
 	after := r.newJournal(journaltest.OpenFS(t, r.dir))

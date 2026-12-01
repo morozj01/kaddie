@@ -52,7 +52,6 @@ func Code(err error) string {
 	return ""
 }
 
-// reject wraps a typed error with a reason code, never with request content.
 func reject(kind error, reason string) error {
 	return fmt.Errorf("%w: %s", kind, reason)
 }
@@ -141,8 +140,7 @@ func (m *Metrics) Register(r prometheus.Registerer) error {
 	return nil
 }
 
-// Count increments auth_total. The server uses it for MethodTrigger, which
-// counts trigger operations that arrived over the network.
+// Count increments auth_total.
 func (m *Metrics) Count(method, outcome string) { m.Auth.WithLabelValues(method, outcome).Inc() }
 
 type audit struct{ log *slog.Logger }

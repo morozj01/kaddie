@@ -31,13 +31,6 @@ func peekPrev(line []byte) string {
 	return h.Prev
 }
 
-// scan reads the lines at store positions fromSeq..through and verifies the
-// chain. A page starting after seq 1 reads the line before it to anchor the
-// chain (§11.4). visit gets each line's position, which is its seq unless the
-// transcript is broken. After a break the remaining lines are still visited,
-// decoded without verification (a line that does not decode is visited as a
-// zero Record), and the first break is returned. visit returns false to stop.
-// The returned tip is the last line read, the anchor included.
 func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, visit func(pos uint64, r session.Record, line []byte) bool) (tip, error) {
 	fromSeq = max(fromSeq, 1)
 	anchored := fromSeq >= 2
@@ -99,7 +92,6 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 	return last, broke
 }
 
-// tip is a line a scan read: its store position and the hash it carries.
 type tip struct {
 	pos  uint64
 	hash string
@@ -216,10 +208,6 @@ func (j *Journal) markIntegrityLocked(e *entry, cause error) {
 	e.publishLocked(j, true)
 }
 
-// catchUp folds the transcript lines past the summary into it (§13 step 4).
-// It reads from lastSeq-1 so the summary's last line anchors the chain. A
-// transcript that does not verify, or that the store reports corrupt, marks
-// the session IntegrityFailed and refuses further writes to it.
 func (j *Journal) catchUp(ctx context.Context, e *entry) error {
 	last := e.sum.LastSeq
 	var from uint64

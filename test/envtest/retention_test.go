@@ -61,10 +61,6 @@ func cleanRetentionProposals(t *testing.T, names ...string) {
 	})
 }
 
-// TestRetention_T46_DeletesClosedKeepsOpen runs the retention pass against a
-// real 1.28 kube-apiserver: a proposal dismissed through the status
-// subresource past retention is deleted, a recently dismissed one and an open
-// one that patches a Secret stay.
 func TestRetention_T46_DeletesClosedKeepsOpen(t *testing.T) {
 	names := []string{"ret-old-dismissed", "ret-new-dismissed", "ret-open-high-risk"}
 	cleanRetentionProposals(t, names...)
@@ -103,9 +99,6 @@ func TestRetention_T46_DeletesClosedKeepsOpen(t *testing.T) {
 	}
 }
 
-// TestRetention_T46_ReplacedProposalSurvivesUIDPrecondition replaces a closed
-// proposal with a new one of the same name between the pass's list and its
-// delete. The API server must reject the delete on the old UID.
 func TestRetention_T46_ReplacedProposalSurvivesUIDPrecondition(t *testing.T) {
 	const name = "ret-replaced"
 	cleanRetentionProposals(t, name)

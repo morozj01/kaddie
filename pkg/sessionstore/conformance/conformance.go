@@ -90,7 +90,6 @@ func dial(t *testing.T, inst Instance) *grpcstore.Client {
 	return client
 }
 
-// fresh starts a driver on an empty backend and returns a connected client.
 func fresh(t *testing.T, h Harness) *grpcstore.Client {
 	t.Helper()
 	inst := h.NewBackend(t).Start(t, "")
@@ -114,7 +113,6 @@ func readAll(t *testing.T, s sessionstore.Store, id sessionstore.SessionID, from
 	return out
 }
 
-// readAllErr is readAll for goroutines other than the test's.
 func readAllErr(c context.Context, s sessionstore.Store, id sessionstore.SessionID, from uint64) ([][]byte, error) {
 	var out [][]byte
 	err := forEachLine(c, s, id, from, func(_ uint64, line []byte) error {
@@ -124,8 +122,6 @@ func readAllErr(c context.Context, s sessionstore.Store, id sessionstore.Session
 	return out, err
 }
 
-// forEachLine calls fn with each line after from and its seq, and stops at the
-// first error.
 func forEachLine(c context.Context, s sessionstore.Store, id sessionstore.SessionID, from uint64, fn func(seq uint64, line []byte) error) error {
 	it, err := s.Read(c, id, from)
 	if err != nil {
@@ -142,8 +138,6 @@ func forEachLine(c context.Context, s sessionstore.Store, id sessionstore.Sessio
 	return it.Err()
 }
 
-// gen is a deterministic byte stream, so a line of any size can be recomputed
-// instead of stored.
 type gen uint64
 
 func (g *gen) next() uint64 {
@@ -154,8 +148,6 @@ func (g *gen) next() uint64 {
 	return z ^ (z >> 31)
 }
 
-// makeLine returns size bytes that depend only on (id, seq, size). The bytes
-// are arbitrary, not JSON: drivers must not care.
 func makeLine(id sessionstore.SessionID, seq uint64, size int) []byte {
 	g := gen(seq * 0x100000001b3)
 	for _, b := range []byte(id) {

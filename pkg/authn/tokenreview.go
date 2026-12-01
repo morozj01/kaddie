@@ -49,7 +49,7 @@ type Authenticator struct {
 
 type tokenVerdict struct {
 	caller Caller
-	reason string // set for a rejection
+	reason string
 	kind   error
 }
 
@@ -152,8 +152,6 @@ func classify(st TokenStatus) tokenVerdict {
 
 var queryCredentials = []string{"access_token", "token", "bearer_token", "id_token"}
 
-// bearerToken returns the single bearer token of r, or the reason r does not
-// carry exactly one credential.
 func bearerToken(r *http.Request) (token, reason string) {
 	for _, h := range []string{"Proxy-Authorization", "Cookie"} {
 		if len(r.Header.Values(h)) > 0 {
@@ -184,9 +182,6 @@ func bearerToken(r *http.Request) (token, reason string) {
 	return tok, ""
 }
 
-// remainingLife reads the exp claim of a JWT without verifying anything: it
-// only bounds how long a review the API server already accepted is cached. A
-// token with no readable exp is not cached.
 func remainingLife(token string, now time.Time) time.Duration {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {

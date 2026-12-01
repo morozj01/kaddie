@@ -14,22 +14,17 @@ import (
 )
 
 const (
-	frameHeaderBytes = 8 // payload length, then CRC-32C of the payload
+	frameHeaderBytes = 8
 	linePrefixBytes  = 4
 )
 
 var crcTable = crc32.MakeTable(crc32.Castagnoli)
 
-// lineRef locates one stored line: off is the file offset of its bytes, which
-// are preceded by a 4-byte length.
 type lineRef struct {
 	off int64
 	n   uint32
 }
 
-// encodeFrame builds one batch frame. Its payload is a line count followed by
-// each line behind its length. refs gives the line offsets for a frame
-// written at file offset base.
 func encodeFrame(base int64, lines [][]byte) (frame []byte, refs []lineRef) {
 	payload := 4
 	for _, l := range lines {
@@ -51,8 +46,6 @@ func encodeFrame(base int64, lines [][]byte) (frame []byte, refs []lineRef) {
 	return frame, refs
 }
 
-// parsePayload validates a frame payload and returns its line locations for a
-// payload starting at file offset base.
 func parsePayload(base int64, payload []byte) ([]lineRef, bool) {
 	if len(payload) < 4 {
 		return nil, false
@@ -81,10 +74,6 @@ type recovered struct {
 	size  int64
 }
 
-// recoverLog scans a transcript file and returns its committed lines. A torn
-// tail, the partial or zero-filled remains of an append that crashed, is cut
-// off, so the file ends at a frame boundary. A bad frame with intact data
-// after it is corruption, not a torn tail, and is an error: nothing is cut.
 func recoverLog(path string) (recovered, error) {
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if errors.Is(err, os.ErrNotExist) {

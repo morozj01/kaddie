@@ -32,8 +32,6 @@ func (g *idGen) next(prefix string) string {
 	return prefix + "_" + string(rune('a'+g.n/26)) + string(rune('a'+g.n%26))
 }
 
-// store wraps the journaltest store and refuses or fails deletes per session,
-// as an Immutable driver does before its retention date.
 type store struct {
 	*journaltest.Store
 	mu      sync.Mutex
@@ -385,8 +383,6 @@ func TestRetention_ASessionDeletedMeanwhileIsNotAnError(t *testing.T) {
 	}
 }
 
-// postDuringPass is a SessionSource whose snapshot is taken just before a
-// human posts to sid, as when a message lands while a long pass runs.
 type postDuringPass struct {
 	w   *world
 	sid string

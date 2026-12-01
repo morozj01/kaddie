@@ -18,8 +18,7 @@ var errInvalidAssertion = errors.New("invalid assertion")
 var assertionFields = []string{"username", "uid", "groups", "extra"}
 
 // EncodeAssertion returns the Kaddie-Assertion value for id: base64url, without
-// padding, of its RFC 8785 canonical JSON. kaddie-ui and kaddie-sessions share
-// it so the byte format can't drift.
+// padding, of its RFC 8785 canonical JSON.
 func EncodeAssertion(id Identity) (string, error) {
 	if id.Username == "" {
 		return "", fmt.Errorf("%w: empty username", errInvalidAssertion)

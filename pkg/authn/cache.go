@@ -12,9 +12,6 @@ type cacheEntry[V any] struct {
 	expires time.Time
 }
 
-// ttlCache holds entries until their own expiry. When full it drops expired
-// entries, then everything, so memory stays bounded under a flood of distinct
-// keys.
 type ttlCache[V any] struct {
 	mu sync.Mutex
 	m  map[[32]byte]cacheEntry[V]

@@ -37,13 +37,6 @@ import (
 	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
 )
 
-// The sessions images are built and loaded into the kind cluster by the
-// caller (make image COMPONENT=kaddie-sessions, make image
-// COMPONENT=kaddie-store-fs, make kind-load for both). The chart refuses tags,
-// so the test needs each image's repository and sha256 digest:
-//
-//	KADDIE_SESSIONS_IMAGE=ghcr.io/morozj01/kaddie-sessions@sha256:...
-//	KADDIE_STORE_FS_IMAGE=ghcr.io/morozj01/kaddie-store-fs@sha256:...
 const (
 	sessionsImageEnv = "KADDIE_SESSIONS_IMAGE"
 	storeFSImageEnv  = "KADDIE_STORE_FS_IMAGE"
@@ -52,13 +45,6 @@ const (
 	sessionsDNS      = "kaddie-sessions.kaddie-system.svc"
 )
 
-// TestSessions_agent_api installs the chart with the real kaddie-sessions and
-// store images, and drives the agent API over TLS with ServiceAccount tokens
-// bound to the kaddie-sessions audience: authentication and caller class, the
-// claim long-poll, the lease fence, the trigger routes, probes, metrics and
-// audit events. Starting a session needs the human API (T4.6), so runs are
-// not created here; the transcript paths are covered in process by
-// pkg/sessions/server.
 func TestSessions_agent_api(t *testing.T) {
 	sessionsRepo, sessionsDigest := splitImage(t, sessionsImageEnv)
 	storeRepo, storeDigest := splitImage(t, storeFSImageEnv)
@@ -189,10 +175,6 @@ func splitImage(t *testing.T, env string) (repo, digest string) {
 	return repo, digest
 }
 
-// installSessions installs the chart with the sessions images, supplies the
-// kaddie-sessions-tls Secret the chart expects the installer to bring, and
-// waits for the Deployment. It returns a pool that trusts the Secret's
-// certificate.
 func installSessions(t *testing.T, extra ...string) *x509.CertPool {
 	t.Helper()
 	if err := waitNamespaceGone(); err != nil {
@@ -277,8 +259,6 @@ func ensureEnabledSREConfig(t *testing.T) {
 	}
 }
 
-// audienceToken requests a ten-minute token of a kaddie-system ServiceAccount
-// bound to one audience, as a projected volume would.
 func audienceToken(t *testing.T, sa, audience string) string {
 	t.Helper()
 	exp := int64(600)
@@ -293,8 +273,6 @@ func audienceToken(t *testing.T, sa, audience string) string {
 
 var forwarding = regexp.MustCompile(`Forwarding from 127\.0\.0\.1:(\d+)`)
 
-// portForward forwards a local port to target in kaddie-system and returns its
-// address. The forward ends with the test.
 func portForward(t *testing.T, target string, port int) string {
 	t.Helper()
 	cmdCtx, cancel := context.WithCancel(ctx)

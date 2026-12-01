@@ -26,7 +26,6 @@ func newAuthzFixture(decide func(authzv1.SubjectAccessReviewSpec) (bool, error))
 	return f
 }
 
-// rbac models RBAC for the virtual resource: user -> sresessions verbs.
 func rbac(grants map[string][]string) func(authzv1.SubjectAccessReviewSpec) (bool, error) {
 	return func(s authzv1.SubjectAccessReviewSpec) (bool, error) {
 		a := s.ResourceAttributes
@@ -189,7 +188,6 @@ func TestAuthorizer_CacheExpiresAndNeverExceedsSixtySeconds(t *testing.T) {
 	}
 }
 
-// podsLog models "get pods/log" grants: user -> namespaces, where "*" is cluster-wide.
 func podsLog(grants map[string][]string) func(authzv1.SubjectAccessReviewSpec) (bool, error) {
 	return func(s authzv1.SubjectAccessReviewSpec) (bool, error) {
 		a := s.ResourceAttributes

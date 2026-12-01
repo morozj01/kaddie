@@ -35,12 +35,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
 )
 
-// The harness is shared by every test in this package, including the route
-// files added after this one. env is the world around the instances: the
-// store as a real sidecar (the fs driver behind grpcstore.Serve on a socket),
-// the authn fakes and a clock. An instance is one kaddie-sessions process
-// without leader election: journal, scheduler, server, TLS listener.
-
 const (
 	agentToken = "agent-token"
 	uiToken    = "ui-token"
@@ -54,7 +48,6 @@ type env struct {
 	review *authn.FakeTokenReviewer
 	access *authn.FakeAccessReviewer
 
-	// leaseFail makes every Lease update fail, as an unreachable apiserver does.
 	leaseFail atomic.Bool
 	kubeOnce  sync.Once
 	control   client.WithWatch
@@ -103,7 +96,6 @@ func (e *env) startStore() {
 	})
 }
 
-// syncBuffer is a log sink the test can read while the server writes.
 type syncBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -121,7 +113,6 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// events returns the audit events logged so far.
 func (s *syncBuffer) events() []map[string]any {
 	var out []map[string]any
 	for _, line := range strings.Split(s.String(), "\n") {
@@ -148,7 +139,6 @@ func (g *ids) next(prefix string) string {
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
-// instance is one process.
 type instance struct {
 	t        testing.TB
 	env      *env
@@ -165,8 +155,6 @@ type instance struct {
 	conflict chan error
 	client   *grpcstore.Client
 
-	// base and http are where requests go: an httptest server for an
-	// instance, the TLS listener of an app.
 	base string
 	http *http.Client
 }
@@ -234,7 +222,6 @@ func (e *env) newInstance(opts ...func(*instanceOpts)) *instance {
 	return in
 }
 
-// resp is one HTTP answer.
 type resp struct {
 	Status int
 	Header http.Header
@@ -278,8 +265,6 @@ func (in *instance) do(r req) resp {
 	return res
 }
 
-// tryDo is do for callers that expect the connection to fail, as a client
-// does when the process it talks to has exited.
 func (in *instance) tryDo(r req) (resp, error) {
 	var body io.Reader
 	switch {
@@ -314,7 +299,6 @@ func (in *instance) tryDo(r req) (resp, error) {
 	return resp{Status: res.StatusCode, Header: res.Header, Body: b}, nil
 }
 
-// claimed is a run an agent holds.
 type claimed struct {
 	RunID         string `json:"runId"`
 	SessionID     string `json:"sessionId"`
@@ -336,8 +320,6 @@ func (in *instance) claim(thread string, wait int) (resp, *claimed) {
 	return r, &c
 }
 
-// startAndClaim starts a human session through the scheduler (the human API
-// belongs to another route file) and has the agent claim its run.
 func (in *instance) startAndClaim(text string) *claimed {
 	in.t.Helper()
 	if _, err := in.S.StartSession(context.Background(), queue.StartInput{Input: queue.Input{Source: session.SourceHuman, User: "ann", Text: text}}); err != nil {
@@ -360,7 +342,6 @@ func note(text string) map[string]any {
 	return map[string]any{"type": "llm_turn", "data": map[string]any{"text": text}}
 }
 
-// transcript returns the stored lines of a session, verified.
 func (e *env) transcript(sid string) []session.Record {
 	e.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

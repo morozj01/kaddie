@@ -58,7 +58,7 @@ func TestHT6_RacingWritersAgainstOneStoreNeverLeaveAGapOrADuplicate(t *testing.T
 				r, err := in.tryDo(req{method: "POST", path: "/v1/agent/runs/" + c.RunID + "/records", token: agentToken, lease: c.LeaseToken,
 					body: map[string]any{"batchSeq": batch, "records": []map[string]any{note("a" + strconv.FormatUint(batch, 10)), note("b")}}})
 				if err != nil || r.Status != http.StatusOK {
-					return // the loser has stopped and closed its listener
+					return
 				}
 				var res struct{ FirstSeq, LastSeq uint64 }
 				r.json(t, &res)
@@ -112,8 +112,6 @@ func TestHS3_ASecondInstanceForcedToLeadGetsConflictStopsAndStoresNothing(t *tes
 	}
 	before := len(e.transcript(c.SessionID))
 
-	// The process is exiting, so the client sees NotLeader or a reset
-	// connection, whichever wins the race with the listener closing.
 	r, err := b.tryDo(req{method: "POST", path: "/v1/agent/runs/" + c.RunID + "/records", token: agentToken, lease: c.LeaseToken,
 		body: map[string]any{"batchSeq": 1, "records": []map[string]any{note("by the impostor")}}})
 	if err == nil && (r.Status != http.StatusServiceUnavailable || r.code(t) != "NotLeader") {
@@ -219,7 +217,6 @@ func TestHS4_KillingTheLeaderAfterAMidRunMessageQueuesExactlyOneFollowUp(t *test
 	}
 }
 
-// gate blocks ListSummaries, the first step of the rebuild, until released.
 type gate struct {
 	sessionstore.Store
 	release chan struct{}
@@ -464,8 +461,6 @@ func TestMetrics_EveryCollectorOfSessionStoreSection16IsServed(t *testing.T) {
 	}
 }
 
-// pingFails makes ListSummaries, which /readyz uses as the driver ping, fail
-// once switched on.
 type pingFails struct {
 	sessionstore.Store
 	fail *atomic.Bool
@@ -492,8 +487,6 @@ func TestReadyz_LeaderIsNotReadyWhileTheStoreAnswersNothing(t *testing.T) {
 	}
 }
 
-// connTracker keeps the raw connections its listener accepts, so a test can
-// close them all at once, as the kernel does when the process exits.
 type connTracker struct {
 	net.Listener
 	mu    sync.Mutex
@@ -518,9 +511,6 @@ func (l *connTracker) closeAll() {
 	}
 }
 
-// The production exit hook is os.Exit: whatever a follow stream has not been
-// sent when it runs is never sent. The hook here drops every API connection
-// the same way, so the stream sees LeaderLost only if it was sent first.
 func TestApp_FatalEndsFollowStreamsWithLeaderLostBeforeTheExitHook(t *testing.T) {
 	e := newEnv(t)
 	var api *connTracker

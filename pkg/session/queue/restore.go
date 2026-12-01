@@ -33,12 +33,6 @@ func (s *Scheduler) Restore(ctx context.Context) error {
 	return s.restoreAll(ctx, ids, halted, today)
 }
 
-// restoreAll visits the sessions on restoreWorkers goroutines: each visit
-// waits on a store read to catch the session up, and the queue's order does
-// not depend on the order sessions are added. A session whose transcript does
-// not verify is IntegrityFailed and refuses writes; it is skipped, and only a
-// failure beyond one session, such as the store being down, fails the
-// restore.
 func (s *Scheduler) restoreAll(ctx context.Context, ids []string, halted bool, today string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

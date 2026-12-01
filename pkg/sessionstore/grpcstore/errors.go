@@ -11,10 +11,8 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
-// errorDomain is the ErrorInfo domain of every error a driver returns.
 const errorDomain = "kaddie.sessionstore.v1"
 
-// sentinels is the one table behind both directions of the error mapping.
 var sentinels = []struct {
 	err    error
 	code   codes.Code
@@ -28,8 +26,6 @@ var sentinels = []struct {
 	{sessionstore.ErrCorrupt, codes.DataLoss, "CORRUPT"},
 }
 
-// toStatus turns a driver error into a gRPC status. Sentinels keep a stable
-// reason; context errors keep their canonical codes; anything else is Unknown.
 func toStatus(err error) error {
 	if err == nil {
 		return nil
@@ -63,8 +59,6 @@ type wireError struct {
 func (e *wireError) Error() string { return e.msg }
 func (e *wireError) Unwrap() error { return e.sentinel }
 
-// fromStatus is the inverse of toStatus: a status carrying one of the stable
-// reasons becomes an error that satisfies errors.Is for the sentinel.
 func fromStatus(err error) error {
 	if err == nil {
 		return nil

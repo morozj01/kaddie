@@ -20,11 +20,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/index"
 )
 
-// Human read operations (Session Store §8.4 and §8.5): GetSession,
-// FollowSession (follow.go) and ListSessions. Every answer comes from the
-// journal; nothing here keeps a copy of a summary. None of them is Guarded, so
-// they work in every mode, Halted included.
-
 const (
 	defaultGetLimit = 1000
 	defaultPageSize = 50
@@ -58,7 +53,6 @@ func (c ReadConfig) withDefaults() ReadConfig {
 	return c
 }
 
-// readAPI is the state of the read routes: their limits and the followers.
 type readAPI struct {
 	s   *Server
 	cfg ReadConfig
@@ -85,13 +79,10 @@ func (a *readAPI) allow(verb string) func(context.Context, authn.Principal, *htt
 	}
 }
 
-// visible is the visibility check of §9.4 for one session as summarised.
 func (a *readAPI) visible(ctx context.Context, p authn.Principal, sum session.Summary) error {
 	return a.s.Authz.Visible(ctx, *p.Human, sum.ID, sum.Namespaces, sum.ClusterWide)
 }
 
-// redact removes what a human never needs from a summary before it is served:
-// the hash of the current claim's lease token.
 func redact(sum session.Summary) session.Summary {
 	if sum.CurrentRun != nil {
 		sum.CurrentRun.LeaseTokenHash = ""
@@ -99,7 +90,6 @@ func redact(sum session.Summary) session.Summary {
 	return sum
 }
 
-// uintParam reads an optional positive-or-zero integer parameter.
 func uintParam(q url.Values, name string, def uint64) (uint64, error) {
 	v := q.Get(name)
 	if v == "" {
@@ -121,11 +111,6 @@ type getResponse struct {
 	More    bool   `json:"more"`
 }
 
-// getSession serves one page of a session: the summary and the stored lines
-// after fromSeq (exclusive, default 0), at most limit records (default and
-// ceiling 1000) and 1 MiB. The journal verifies the chain while it reads; a
-// break shows as integrity IntegrityFailed in the summary and the data is
-// still returned.
 func (a *readAPI) getSession(w http.ResponseWriter, r *http.Request, p authn.Principal) error {
 	q := r.URL.Query()
 	fromSeq, err := uintParam(q, "fromSeq", 0)
@@ -170,8 +155,6 @@ func (a *readAPI) getSession(w http.ResponseWriter, r *http.Request, p authn.Pri
 	return nil
 }
 
-// scope is what visibility depends on: the namespaces a session touched and
-// whether it went cluster-wide.
 type scope struct {
 	namespaces  []string
 	clusterWide bool
@@ -181,7 +164,6 @@ func scopeOf(s session.Summary) scope {
 	return scope{namespaces: slices.Clone(s.Namespaces), clusterWide: s.ClusterWide}
 }
 
-// grew reports whether s reaches beyond what was checked.
 func grew(checked scope, s session.Summary) bool {
 	if s.ClusterWide && !checked.clusterWide {
 		return true
@@ -194,16 +176,12 @@ func grew(checked scope, s session.Summary) bool {
 	return false
 }
 
-// listFilterParams are the filter parameters of ListSessions. Any other
-// parameter is refused, because one that is silently ignored would widen what
-// the caller meant to narrow.
 var listFilterParams = []string{"source", "trigger", "triggerInstance", "requestedBy", "namespace", "object", "proposal", "from", "to"}
 
 type listQuery struct {
-	filter   index.Filter
-	pageSize int
-	after    *index.Cursor
-	// fingerprint ties a page token to the filters it was made under.
+	filter      index.Filter
+	pageSize    int
+	after       *index.Cursor
 	fingerprint string
 }
 
@@ -296,10 +274,6 @@ func fingerprint(q url.Values) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// pageToken is the position after the last session a page examined and the
-// filters it was made under. It carries a session id and a time that a caller
-// who cannot read the session may thereby learn; GetSession already tells
-// that caller the session exists (VisibilityDenied), so this adds nothing.
 type pageToken struct {
 	Cursor      index.Cursor `json:"c"`
 	Fingerprint string       `json:"f"`
@@ -330,11 +304,6 @@ type listResponse struct {
 	NextPageToken string            `json:"nextPageToken,omitempty"`
 }
 
-// listSessions walks the journal's summaries most recently active first and
-// applies the filters, then the visibility check of §9.4 to each match,
-// skipping the sessions that fail it. It stops at pageSize, or once the
-// request has made MaxAccessReviews uncached reviews, and returns a token that
-// resumes after the last session it examined.
 func (a *readAPI) listSessions(w http.ResponseWriter, r *http.Request, p authn.Principal) error {
 	lq, err := a.parseList(r.URL.Query())
 	if err != nil {

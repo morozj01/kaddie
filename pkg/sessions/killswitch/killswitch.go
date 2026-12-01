@@ -25,8 +25,7 @@ const DefaultMaxAge = 5 * time.Second
 
 const (
 	watchBackoff = time.Second
-	// readTimeout bounds the shared live GET, which no caller's context can cut short.
-	readTimeout = 5 * time.Second
+	readTimeout  = 5 * time.Second
 )
 
 // Config configures a Switch.
@@ -37,7 +36,6 @@ type Config struct {
 	// MaxAge defaults to DefaultMaxAge.
 	MaxAge time.Duration
 	// OnChange is called after the effective mode changes, outside any lock.
-	// The scheduler's Wake belongs here.
 	OnChange func()
 	Mode     *prometheus.GaugeVec
 	Logger   *slog.Logger
@@ -85,8 +83,6 @@ func New(cfg Config) *Switch {
 	return s
 }
 
-// effective maps what was read to what the system obeys: only Enabled and
-// ExecutionPaused are not Halted.
 func effective(cfg *v1alpha1.SREConfig) v1alpha1.Mode {
 	if cfg == nil {
 		return v1alpha1.ModeHalted
@@ -168,8 +164,6 @@ func (s *Switch) read(ctx context.Context) error {
 	return err
 }
 
-// observe records what was read. confirmed is false for a failed read, which
-// leaves the object unconfirmed and the mode Halted.
 func (s *Switch) observe(cfg *v1alpha1.SREConfig, confirmed bool) {
 	s.mu.Lock()
 	if confirmed {
