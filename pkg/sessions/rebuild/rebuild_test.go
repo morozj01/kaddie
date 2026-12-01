@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -161,14 +160,8 @@ func TestHS4_RebuildOfAThousandSessionsWithRunsInProgressIsReadyWithinTenSeconds
 	}
 	took := time.Since(start)
 	t.Logf("rebuilt 1000 sessions in %v", took)
-	// The target is for Linux. NTFS opens files about an order of magnitude
-	// slower, so on Windows the budget is only a guard against a regression.
-	budget := 10 * time.Second
-	if runtime.GOOS == "windows" {
-		budget = 60 * time.Second
-	}
-	if took > budget {
-		t.Fatalf("rebuild took %v, budget %v", took, budget)
+	if took > 10*time.Second {
+		t.Fatalf("rebuild took %v, want within 10s (HS4)", took)
 	}
 	if n := len(j2.Snapshot()); n != 1000 {
 		t.Fatalf("%d sessions restored", n)
