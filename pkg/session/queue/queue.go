@@ -411,25 +411,26 @@ func (s *Scheduler) rollTriggerDayLocked() {
 	}
 }
 
-func (s *Scheduler) reserveTrigger() error {
+func (s *Scheduler) reserveTrigger(source session.Source) (release func(counted bool), err error) {
+	if source != session.SourceTrigger {
+		return func(bool) {}, nil
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rollTriggerDayLocked()
 	if s.cfg.MaxTriggerRunsPerDay > 0 && s.trigCount+s.trigWait >= s.cfg.MaxTriggerRunsPerDay {
-		return fmt.Errorf("%w: %d trigger runs today", ErrBudget, s.trigCount)
+		return nil, fmt.Errorf("%w: %d trigger runs today", ErrBudget, s.trigCount)
 	}
 	s.trigWait++
-	return nil
-}
-
-func (s *Scheduler) releaseTrigger(counted bool) {
-	s.mu.Lock()
-	s.trigWait--
-	if counted {
-		s.rollTriggerDayLocked()
-		s.trigCount++
-	}
-	s.mu.Unlock()
+	return func(counted bool) {
+		s.mu.Lock()
+		s.trigWait--
+		if counted {
+			s.rollTriggerDayLocked()
+			s.trigCount++
+		}
+		s.mu.Unlock()
+	}, nil
 }
 
 func (s *Scheduler) prune(now time.Time) {
@@ -473,17 +474,12 @@ func (s *Scheduler) StartSession(ctx context.Context, in StartInput) (StartResul
 		done.Replayed = true
 		return *done, nil
 	}
-	if in.Source == session.SourceTrigger {
-		if err := s.reserveTrigger(); err != nil {
-			return StartResult{}, err
-		}
+	release, err := s.reserveTrigger(in.Source)
+	if err != nil {
+		return StartResult{}, err
 	}
 	counted := false
-	defer func() {
-		if in.Source == session.SourceTrigger {
-			s.releaseTrigger(counted)
-		}
-	}()
+	defer func() { release(counted) }()
 
 	drafts, err := startDrafts(in, memo.runID)
 	if err != nil {
@@ -646,12 +642,11 @@ func (s *Scheduler) PostInput(ctx context.Context, sid string, in Input) (PostRe
 		queueRun := sum.CurrentRun == nil
 		counted := false
 		if queueRun {
-			if in.Source == session.SourceTrigger {
-				if err := s.reserveTrigger(); err != nil {
-					return err
-				}
-				defer func() { s.releaseTrigger(counted) }()
+			release, err := s.reserveTrigger(in.Source)
+			if err != nil {
+				return err
 			}
+			defer func() { release(counted) }()
 			q, err := queuedDraft(newRun, session.RunQueued{
 				Attempt: 1, QueuedBy: in.queuedBy(), Reason: in.reason(), InputThroughSeq: sum.LastSeq + 1,
 			})
