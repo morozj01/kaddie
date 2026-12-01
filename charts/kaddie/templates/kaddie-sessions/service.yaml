@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kaddie-sessions
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.sessions.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "kaddie.sessions.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: api
+      port: {{ .Values.sessions.api.port }}
+      targetPort: api
+{{- if .Values.sessions.webhooks.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kaddie-sessions-webhooks
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.sessions.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "kaddie.sessions.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: webhooks
+      port: {{ .Values.sessions.webhooks.port }}
+      targetPort: webhooks
+{{- end }}

@@ -1,0 +1,146 @@
+{{- include "kaddie.sessions.validate" . -}}
+{{- $s := .Values.sessions -}}
+{{- $custom := eq $s.store.driver "custom" -}}
+{{- $restricted := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "runAsNonRoot" true "capabilities" (dict "drop" (list "ALL")) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaddie-sessions
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.sessions.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $s.replicas }}
+  strategy:
+    {{- if eq $s.store.driver "filesystem" }}
+    type: Recreate
+    {{- else }}
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+    {{- end }}
+  selector:
+    matchLabels:
+      {{- include "kaddie.sessions.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kaddie.sessions.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/kaddie-sessions/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: kaddie-sessions
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $s.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      {{- if ge (int $s.replicas) 2 }}
+      topologySpreadConstraints:
+        {{- range $key := list "kubernetes.io/hostname" "topology.kubernetes.io/zone" }}
+        - maxSkew: 1
+          topologyKey: {{ $key }}
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "kaddie.sessions.selectorLabels" $ | nindent 14 }}
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: kaddie-sessions
+          image: {{ include "kaddie.sessions.imageRef" (dict "name" "sessions.image" "image" $s.image) }}
+          imagePullPolicy: {{ $s.imagePullPolicy }}
+          args:
+            - --config=/etc/kaddie-sessions/config.yaml
+            - --leader-elect
+            - --lease-name=kaddie-sessions-leader
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+          ports:
+            - { name: api, containerPort: {{ $s.api.port }} }
+            {{- if $s.webhooks.enabled }}
+            - { name: webhooks, containerPort: {{ $s.webhooks.port }} }
+            {{- end }}
+            - { name: metrics, containerPort: 9090 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: metrics }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /livez, port: metrics }
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $s.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $restricted | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/kaddie-sessions, readOnly: true }
+            - { name: store-socket, mountPath: /var/run/kaddie/store }
+            - { name: sa-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+            {{- if $s.webhooks.enabled }}
+            {{- range $s.webhooks.secrets }}
+            - { name: {{ printf "webhook-%s" . | trunc 63 | trimSuffix "-" }}, mountPath: {{ printf "/var/run/secrets/kaddie/webhooks/%s" . }}, readOnly: true }
+            {{- end }}
+            {{- end }}
+            - { name: tls, mountPath: /var/run/secrets/kaddie/tls, readOnly: true }
+        - name: store-driver
+          {{- if $custom }}
+          image: {{ include "kaddie.sessions.imageRef" (dict "name" "sessions.store.custom.image" "image" $s.store.custom.image) }}
+          args:
+            - --socket={{ $s.store.socket }}
+            - --credentials=/var/run/secrets/kaddie/store
+          resources:
+            {{- toYaml $s.store.custom.resources | nindent 12 }}
+          {{- else }}
+          image: {{ include "kaddie.sessions.imageRef" (dict "name" "sessions.store.filesystem.image" "image" $s.store.filesystem.image) }}
+          args:
+            - --socket={{ $s.store.socket }}
+            - --root=/var/lib/kaddie/store
+          resources:
+            {{- toYaml $s.store.filesystem.resources | nindent 12 }}
+          {{- end }}
+          imagePullPolicy: {{ $s.imagePullPolicy }}
+          securityContext:
+            {{- toYaml $restricted | nindent 12 }}
+          volumeMounts:
+            - { name: store-socket, mountPath: {{ dir $s.store.socket }} }
+            {{- if $custom }}
+            - { name: store-credentials, mountPath: /var/run/secrets/kaddie/store, readOnly: true }
+            {{- else }}
+            - { name: store-data, mountPath: /var/lib/kaddie/store }
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: { name: kaddie-sessions }
+        - name: store-socket
+          emptyDir: { medium: Memory }
+        - name: sa-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3600 }
+              - configMap:
+                  name: kube-root-ca.crt
+                  items: [{ key: ca.crt, path: ca.crt }]
+              - downwardAPI:
+                  items:
+                    - { path: namespace, fieldRef: { fieldPath: metadata.namespace } }
+        {{- if $custom }}
+        - name: store-credentials
+          secret: { secretName: {{ $s.store.custom.secretName }} }
+        {{- else }}
+        - name: store-data
+          persistentVolumeClaim: { claimName: kaddie-sessions-store }
+        {{- end }}
+        {{- if $s.webhooks.enabled }}
+        {{- range $s.webhooks.secrets }}
+        - name: {{ printf "webhook-%s" . | trunc 63 | trimSuffix "-" }}
+          secret: { secretName: {{ . }} }
+        {{- end }}
+        {{- end }}
+        - name: tls
+          secret: { secretName: {{ $s.tls.secretName }} }

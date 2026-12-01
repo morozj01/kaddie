@@ -1,0 +1,19 @@
+{{- if eq .Values.sessions.store.driver "filesystem" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kaddie-sessions-store
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.sessions.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.sessions.store.filesystem.size }}
+  {{- with .Values.sessions.store.filesystem.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,14 @@
+{{- if and .Values.sessions.pdb.enabled (ge (int .Values.sessions.replicas) 2) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kaddie-sessions
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.sessions.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "kaddie.sessions.selectorLabels" . | nindent 6 }}
+{{- end }}
