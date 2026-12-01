@@ -138,7 +138,7 @@ func (e *env) startApp(opts ...func(*appOpts)) *appInstance {
 		e.t.Fatal(err)
 	}
 	a := &appInstance{instance: in, probeURL: "http://" + probeL.Addr().String(), finished: make(chan struct{}), exits: make(chan error, 4)}
-	var control client.WithWatch = e.control
+	control := e.control
 	if o.wrapControl != nil {
 		control = o.wrapControl(control)
 	}
