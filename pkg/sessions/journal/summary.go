@@ -28,8 +28,10 @@ func (e *entry) publishLocked(j *Journal, flush bool) {
 	}
 	delay := time.Until(e.lastPut.Add(j.cfg.SummaryInterval))
 	e.sumMu.Unlock()
-	if start {
-		go j.flushLoop(e, delay)
+	if start && !j.startFlush(e, delay) {
+		e.sumMu.Lock()
+		e.flushing = false
+		e.sumMu.Unlock()
 	}
 }
 
@@ -98,7 +100,7 @@ func (j *Journal) putOnce(ctx context.Context, e *entry) error {
 	return err
 }
 
-// Flush writes every pending summary now. Use it at shutdown and in tests.
+// Flush writes every pending summary now and waits for writes in flight. Use it at shutdown and in tests.
 func (j *Journal) Flush(ctx context.Context) error {
 	j.mu.Lock()
 	es := make([]*entry, 0, len(j.entries))
@@ -107,12 +109,6 @@ func (j *Journal) Flush(ctx context.Context) error {
 	}
 	j.mu.Unlock()
 	for _, e := range es {
-		e.sumMu.Lock()
-		dirty := e.dirty
-		e.sumMu.Unlock()
-		if !dirty {
-			continue
-		}
 		if err := j.putOnce(ctx, e); err != nil {
 			e.sumMu.Lock()
 			e.dirty = true

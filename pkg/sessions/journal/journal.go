@@ -121,8 +121,11 @@ type Journal struct {
 
 	conflict sync.Once
 	fenced   atomic.Bool
-	done     chan struct{}
-	closing  sync.Once
+
+	flushMu sync.Mutex
+	closed  bool
+	flushes sync.WaitGroup
+	done    chan struct{}
 }
 
 func New(cfg Config) *Journal {
@@ -142,9 +145,34 @@ func New(cfg Config) *Journal {
 	return &Journal{cfg: cfg, store: cfg.Store, log: log, entries: map[string]*entry{}, done: make(chan struct{})}
 }
 
-// Close stops the background summary writers. Call Flush first to push
-// pending summaries.
-func (j *Journal) Close() { j.closing.Do(func() { close(j.done) }) }
+// Close stops the background summary writers and waits for them. Call Flush
+// first to push pending summaries.
+func (j *Journal) Close() {
+	j.flushMu.Lock()
+	if j.closed {
+		j.flushMu.Unlock()
+		return
+	}
+	j.closed = true
+	close(j.done)
+	j.flushMu.Unlock()
+	j.flushes.Wait()
+}
+
+// startFlush runs the summary writer for e unless the journal is closed.
+func (j *Journal) startFlush(e *entry, delay time.Duration) bool {
+	j.flushMu.Lock()
+	defer j.flushMu.Unlock()
+	if j.closed {
+		return false
+	}
+	j.flushes.Add(1)
+	go func() {
+		defer j.flushes.Done()
+		j.flushLoop(e, delay)
+	}()
+	return true
+}
 
 func isReserved(id string) bool {
 	return strings.HasPrefix(id, reservedTrigger) || strings.HasPrefix(id, reservedUser)
