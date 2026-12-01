@@ -52,6 +52,12 @@ PKG ?= ./...
 K8S          ?= 1.28
 KIND_CLUSTER ?= kaddie-e2e
 
+# Component images: one Dockerfile builds any cmd/ binary.
+IMAGE_REPO ?= ghcr.io/morozj01
+IMAGE_TAG  ?= $(VERSION)
+COMPONENT  ?=
+IMAGE      = $(IMAGE_REPO)/$(COMPONENT):$(IMAGE_TAG)
+
 ##@ General
 
 .PHONY: help
@@ -134,6 +140,17 @@ kind-up: ## Create the e2e kind cluster (K8S=1.28 or K8S=latest), with OIDC and 
 .PHONY: kind-down
 kind-down: ## Delete the e2e kind cluster and the mock OIDC issuer.
 	bash test/infra/kind-down.sh "$(KIND_CLUSTER)"
+
+.PHONY: image
+image: ## Build a component image. COMPONENT=kaddie-sessions (a cmd/ directory name).
+	@test -n "$(COMPONENT)" || { echo "COMPONENT is required, e.g. make image COMPONENT=kaddie-sessions" >&2; exit 2; }
+	docker build -f build/Dockerfile --build-arg COMPONENT=$(COMPONENT) \
+	  --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE) .
+
+.PHONY: kind-load
+kind-load: ## Load a built component image into the e2e kind cluster. COMPONENT=kaddie-sessions.
+	@test -n "$(COMPONENT)" || { echo "COMPONENT is required, e.g. make kind-load COMPONENT=kaddie-sessions" >&2; exit 2; }
+	kind load docker-image $(IMAGE) --name $(KIND_CLUSTER)
 
 ##@ Tools
 

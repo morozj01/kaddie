@@ -1,0 +1,6 @@
+bin
+dist
+.git
+.worktrees
+web
+test
