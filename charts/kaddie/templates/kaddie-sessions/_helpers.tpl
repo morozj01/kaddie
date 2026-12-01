@@ -45,6 +45,23 @@ app.kubernetes.io/name: kaddie-sessions
 {{- if lt (int $s.budgets.run.leaseSeconds) 30 -}}
 {{- fail (printf "sessions.budgets.run.leaseSeconds is %v: it must be at least 30, because the agent heartbeats at least every 20 s" $s.budgets.run.leaseSeconds) -}}
 {{- end -}}
+{{- $sockDir := dir $s.store.socket -}}
+{{- range $volume, $path := include "kaddie.sessions.mountPaths" . | fromJson -}}
+{{- if or (hasPrefix (printf "%s/" $path) (printf "%s/" $sockDir)) (hasPrefix (printf "%s/" $sockDir) (printf "%s/" $path)) -}}
+{{- fail (printf "sessions.store.socket is %q: both containers mount its directory %s, which overlaps the %s volume mounted at %s; put the socket in a directory of its own, such as the default /var/run/kaddie/store" $s.store.socket $sockDir $volume $path) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* The mount path of every volume of the pod but store-socket. */}}
+{{- define "kaddie.sessions.mountPaths" -}}
+{{- $paths := dict "config" "/etc/kaddie-sessions" "sa-token" "/var/run/secrets/kubernetes.io/serviceaccount" "tls" "/var/run/secrets/kaddie/tls" -}}
+{{- if eq .Values.sessions.store.driver "custom" -}}
+{{- $_ := set $paths "store-credentials" "/var/run/secrets/kaddie/store" -}}
+{{- else -}}
+{{- $_ := set $paths "store-data" "/var/lib/kaddie/store" -}}
+{{- end -}}
+{{- toJson $paths -}}
 {{- end -}}
 
 {{/* config.yaml, in the shape of Session Store §4. */}}

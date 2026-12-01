@@ -359,6 +359,56 @@ func TestSessionsStoreSocketIsSharedAtItsDirectory(t *testing.T) {
 	}
 }
 
+// Both containers mount the socket directory, so a directory equal to,
+// inside, or containing another mount would render a pod the API server
+// rejects or that shadows one of its volumes.
+func TestSessionsStoreSocketDirectoryOverlapsNoOtherMount(t *testing.T) {
+	for _, tc := range []struct {
+		socket, volume string
+		args           []string
+	}{
+		{"/etc/kaddie-sessions/s.sock", "config", nil},
+		{"/etc/kaddie-sessions/sub/s.sock", "config", nil},
+		{"/var/run/secrets/kubernetes.io/serviceaccount/s.sock", "sa-token", nil},
+		{"/var/run/secrets/kaddie/tls/s.sock", "tls", nil},
+		{"/var/lib/kaddie/store/s.sock", "store-data", nil},
+		{"/var/lib/kaddie/store/sub/s.sock", "store-data", nil},
+		{"/var/lib/kaddie/s.sock", "store-data", nil},
+		{"/var/run/secrets/kaddie/store/s.sock", "store-credentials", customImageArgs},
+		{"/var/run/secrets/kaddie/s.sock", "store-credentials", customImageArgs},
+	} {
+		t.Run(tc.socket, func(t *testing.T) {
+			_, err := helmTemplate(chartDir, append([]string{"--set", "sessions.store.socket=" + tc.socket}, tc.args...)...)
+			if err == nil {
+				t.Fatal("rendered, want a refusal")
+			}
+			for _, want := range []string{"sessions.store.socket", tc.volume} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q doesn't contain %q", err, want)
+				}
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		socket string
+		args   []string
+	}{
+		{"", nil},
+		{"/etc/kaddie-sessions-store/s.sock", nil},
+		{"/var/run/secrets/kaddie/store/s.sock", nil},
+		{"/var/lib/kaddie/store/s.sock", customImageArgs},
+	} {
+		args := tc.args
+		if tc.socket != "" {
+			args = append([]string{"--set", "sessions.store.socket=" + tc.socket}, args...)
+		}
+		if _, err := helmTemplate(chartDir, args...); err != nil {
+			t.Errorf("socket %q %v refused: %v", tc.socket, tc.args, err)
+		}
+	}
+}
+
 func TestSessionsArgsPortsAndProbes(t *testing.T) {
 	spec := podSpec(t, sessionsDeployment(t))
 	sess := containerNamed(t, spec, "kaddie-sessions")
