@@ -1,0 +1,239 @@
+package journal
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/morozj01/kaddie/pkg/sessionstore"
+)
+
+// Page is one verified page of a session's records.
+type Page struct {
+	Records []session.Record
+	// Lines are the stored lines of Records, byte for byte.
+	Lines [][]byte
+	// NextSeq is the seq to ask for next.
+	NextSeq   uint64
+	More      bool
+	Integrity session.Integrity
+}
+
+func peekPrev(line []byte) string {
+	var h struct {
+		Prev string `json:"prev"`
+	}
+	_ = json.Unmarshal(line, &h)
+	return h.Prev
+}
+
+// scan reads the lines with seq >= fromSeq and verifies the chain. A page
+// starting after seq 1 reads the line before it to anchor the chain (§11.4).
+// After a break the remaining lines are still visited, decoded without
+// verification (a line that does not decode is visited as a zero Record), and
+// the first break is returned. visit returns false to stop.
+func (j *Journal) scan(ctx context.Context, id string, fromSeq uint64, visit func(session.Record, []byte) bool) error {
+	fromSeq = max(fromSeq, 1)
+	anchored := fromSeq >= 2
+	var readFrom uint64
+	if anchored {
+		readFrom = fromSeq - 2
+	}
+	var broke error
+	err := j.timed("read", func() error {
+		it, err := j.store.Read(ctx, sessionstore.SessionID(id), readFrom)
+		if err != nil {
+			return err
+		}
+		defer it.Close()
+		var v *session.Verifier
+		for i := 0; it.Next(); i++ {
+			line := it.Line()
+			isAnchor := anchored && i == 0
+			var rec session.Record
+			if broke == nil {
+				if v == nil {
+					if anchored {
+						v = session.NewVerifier(id, readFrom, peekPrev(line))
+					} else {
+						v = session.NewVerifier(id, 0, "")
+					}
+				}
+				r, verr := v.Next(line)
+				if verr == nil {
+					if !isAnchor && !visit(r, line) {
+						return nil
+					}
+					continue
+				}
+				broke = verr
+			}
+			if err := json.Unmarshal(line, &rec); err != nil {
+				rec = session.Record{}
+			}
+			if !isAnchor && !visit(rec, line) {
+				return nil
+			}
+		}
+		return it.Err()
+	})
+	if err != nil {
+		return fmt.Errorf("%w: read: %w", ErrStoreUnavailable, err)
+	}
+	return broke
+}
+
+// Read returns one page of a session's records starting at fromSeq: at most
+// maxRecords and maxBytes (zero means no limit) but always at least one
+// record when any is left. The chain is verified; on a break the session is
+// marked IntegrityFailed and the data is still returned.
+func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecords, maxBytes int) (Page, error) {
+	e := j.lookup(sid)
+	if e == nil {
+		return Page{}, ErrNotFound
+	}
+	fromSeq = max(fromSeq, 1)
+	page := Page{NextSeq: fromSeq}
+	size := 0
+	broke := j.scan(ctx, sid, fromSeq, func(r session.Record, line []byte) bool {
+		if r.Seq == 0 {
+			return true
+		}
+		if len(page.Records) > 0 && ((maxRecords > 0 && len(page.Records) >= maxRecords) || (maxBytes > 0 && size+len(line) > maxBytes)) {
+			page.More = true
+			return false
+		}
+		page.Records = append(page.Records, r)
+		page.Lines = append(page.Lines, bytes.Clone(line))
+		size += len(line)
+		page.NextSeq = r.Seq + 1
+		return true
+	})
+	if broke != nil && !errors.Is(broke, ErrStoreUnavailable) {
+		j.markIntegrity(e, broke)
+	} else if broke != nil {
+		return Page{}, broke
+	}
+	e.sumMu.Lock()
+	page.Integrity = e.view.Integrity
+	e.sumMu.Unlock()
+	return page, nil
+}
+
+func (j *Journal) lookup(sid string) *entry {
+	j.mu.Lock()
+	e := j.entries[sid]
+	j.mu.Unlock()
+	if e == nil {
+		return nil
+	}
+	e.sumMu.Lock()
+	defer e.sumMu.Unlock()
+	if !e.viewOK || e.deleted || e.view.LastSeq == 0 {
+		return nil
+	}
+	return e
+}
+
+func (j *Journal) markIntegrity(e *entry, cause error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.gone {
+		return
+	}
+	j.markIntegrityLocked(e, cause)
+}
+
+func (j *Journal) markIntegrityLocked(e *entry, cause error) {
+	if e.sum.Integrity == session.IntegrityFailed {
+		return
+	}
+	e.sum.Integrity = session.IntegrityFailed
+	j.cfg.Metrics.integrity()
+	var ie *session.IntegrityError
+	if errors.As(cause, &ie) {
+		j.log.Error("journal: integrity failure", "session", e.id, "kind", ie.Kind.String(), "seq", ie.Seq)
+	} else {
+		j.log.Error("journal: integrity failure", "session", e.id)
+	}
+	e.publishLocked(j, true)
+}
+
+// catchUp folds the transcript lines past the summary into it (§13 step 4).
+// It reads from lastSeq-1 so the summary's last line anchors the chain. A
+// transcript that does not verify marks the session IntegrityFailed and
+// refuses further writes to it.
+func (j *Journal) catchUp(ctx context.Context, e *entry) error {
+	last := e.sum.LastSeq
+	var from uint64
+	if last >= 1 {
+		from = last - 1
+	}
+	trial := cloneSummary(e.sum)
+	tail := e.tail
+	var broke error
+	seen, extra := 0, 0
+	err := j.timed("read", func() error {
+		it, err := j.store.Read(ctx, sessionstore.SessionID(e.id), from)
+		if err != nil {
+			return err
+		}
+		defer it.Close()
+		var v *session.Verifier
+		for it.Next() {
+			line := it.Line()
+			if v == nil {
+				if last >= 1 {
+					v = session.NewVerifier(e.id, last-1, peekPrev(line))
+				} else {
+					v = session.NewVerifier(e.id, 0, "")
+				}
+			}
+			rec, verr := v.Next(line)
+			if verr != nil {
+				broke = verr
+				return nil
+			}
+			seen++
+			if last >= 1 && seen == 1 {
+				if rec.Hash != e.sum.LastHash {
+					broke = fmt.Errorf("%w: summary lastHash does not match the transcript", session.ErrIntegrity)
+					return nil
+				}
+				continue
+			}
+			if aerr := trial.Apply(rec, len(line)); aerr != nil {
+				broke = aerr
+				return nil
+			}
+			t, terr := rec.Tail()
+			if terr != nil {
+				broke = terr
+				return nil
+			}
+			tail = t
+			extra++
+		}
+		return it.Err()
+	})
+	if err != nil {
+		return fmt.Errorf("%w: catch up: %w", ErrStoreUnavailable, err)
+	}
+	if broke == nil && last >= 1 && seen == 0 {
+		broke = fmt.Errorf("%w: transcript is shorter than the summary", session.ErrIntegrity)
+	}
+	e.caughtUp = true
+	if broke != nil {
+		e.stuck = true
+		j.markIntegrityLocked(e, broke)
+		return nil
+	}
+	if extra > 0 {
+		e.sum, e.tail = trial, tail
+		e.publishLocked(j, true)
+	}
+	return nil
+}
