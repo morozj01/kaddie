@@ -263,3 +263,55 @@ func TestRestore_SkipsReservedDocumentsAndFinishedSessions(t *testing.T) {
 		t.Fatal("unexpected state")
 	}
 }
+
+func TestRestore_DoesNotScanTheRunsRecords(t *testing.T) {
+	e := newEnv(t)
+	res := e.start("x")
+	c := e.mustClaim()
+	e.post(res.SessionID, "mid-run")
+	for i := range 20 {
+		if _, err := e.s.Append(context.Background(), c.RunID, c.LeaseToken, uint64(i+1), []session.Draft{agentDraft("llm_turn", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r := e.restart()
+	r.restore()
+	sum := r.summary(res.SessionID)
+	for _, from := range r.store.ReadFromSeqs() {
+		if from+1 < sum.LastSeq {
+			t.Fatalf("Restore read the transcript from seq %d, before the tail anchor %d", from, sum.LastSeq)
+		}
+	}
+	if _, err := r.s.Heartbeat(context.Background(), c.RunID, c.LeaseToken); err != nil {
+		t.Fatalf("the old token after a restart: %v", err)
+	}
+}
+
+func TestRestore_RebuildsAThousandRunningSessionsOnTheFilesystemDriverWithinTenSeconds(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds 1000 sessions on disk")
+	}
+	const n = 1000
+	e := newEnv(t, func(c *queue.Config) { c.MaxConcurrentRuns = n })
+	claims := make([]*queue.Claim, 0, n)
+	for range n {
+		res := e.start("investigate")
+		claims = append(claims, e.mustClaim())
+		e.post(res.SessionID, "mid-run")
+	}
+
+	r := e.restart()
+	began := time.Now()
+	r.restore()
+	took := time.Since(began)
+	t.Logf("Load and Restore of %d sessions with a claimed run: %s", n, took)
+	if took > 10*time.Second {
+		t.Fatalf("rebuild took %s, want under 10s", took)
+	}
+	for _, c := range claims {
+		if _, err := r.s.Heartbeat(context.Background(), c.RunID, c.LeaseToken); err != nil {
+			t.Fatalf("token of %s after the rebuild: %v", c.SessionID, err)
+		}
+	}
+}

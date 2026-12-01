@@ -51,8 +51,10 @@ func (b *sessionBuilder) queue(run string, attempt int, by session.QueuedBy, rea
 	b.add(run, "kaddie-sessions", "run_queued", session.RunQueued{Attempt: attempt, QueuedBy: by, Reason: reason, InputThroughSeq: b.live.LastInputSeq})
 }
 
+func leaseHash(run string, attempt int) string { return fmt.Sprintf("sha256:%s/%d", run, attempt) }
+
 func (b *sessionBuilder) claim(run string, attempt int) {
-	b.add(run, "kaddie-sessions", "run_claimed", session.RunClaimed{Attempt: attempt, LeaseSeconds: 60, LeaseTokenHash: "sha256:abc"})
+	b.add(run, "kaddie-sessions", "run_claimed", session.RunClaimed{Attempt: attempt, LeaseSeconds: 60, LeaseTokenHash: leaseHash(run, attempt)})
 }
 
 func (b *sessionBuilder) end(run string, outcome session.Outcome, reason string, attempt int) {
@@ -100,10 +102,16 @@ func TestSummaryRebuildEqualsIncremental(t *testing.T) {
 	if cr := b.live.CurrentRun; cr.State != session.RunStateClaimed || cr.FirstClaimSeq != claimSeq {
 		t.Fatalf("current run after claim: %+v", cr)
 	}
+	if cr := b.live.CurrentRun; cr.LeaseTokenHash != leaseHash("run_1", 1) || cr.HumanInput {
+		t.Fatalf("lease hash or human input after claim: %+v", cr)
+	}
 
 	b.add("", "human:ann", "message", session.Message{Text: "also check the db"})
 	if !b.live.FollowUpPending || b.live.LastInputSeq != b.live.LastSeq {
 		t.Fatalf("mid-run message: pending=%v lastInputSeq=%d", b.live.FollowUpPending, b.live.LastInputSeq)
+	}
+	if !b.live.CurrentRun.HumanInput {
+		t.Fatal("a human message after the first claim must set humanInput")
 	}
 
 	b.add("run_1", "kaddie-agent", "tool_call", map[string]any{
@@ -154,12 +162,18 @@ func TestSummaryRebuildEqualsIncremental(t *testing.T) {
 	if cr := b.live.CurrentRun; cr.State != session.RunStateQueued || cr.Attempt != 2 || cr.QueuedAt != run2QueuedAt || cr.FirstClaimSeq != secondClaim {
 		t.Fatalf("requeue: %+v (queuedAt must stay %s)", cr, run2QueuedAt)
 	}
+	if b.live.CurrentRun.LeaseTokenHash != "" {
+		t.Fatalf("a requeued run keeps the lease hash %q", b.live.CurrentRun.LeaseTokenHash)
+	}
 	if b.live.Counts.Runs != 2 {
 		t.Fatalf("a requeue counted as a new run: %d", b.live.Counts.Runs)
 	}
 	b.claim("run_2", 2)
 	if cr := b.live.CurrentRun; cr.Attempt != 2 || cr.FirstClaimSeq != secondClaim {
 		t.Fatalf("second claim: %+v", cr)
+	}
+	if cr := b.live.CurrentRun; cr.LeaseTokenHash != leaseHash("run_2", 2) || cr.HumanInput {
+		t.Fatalf("second claim lease hash or human input: %+v", cr)
 	}
 
 	b.add("", "human:ann", "message", session.Message{Text: "one more thing"})

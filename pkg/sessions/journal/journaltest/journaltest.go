@@ -6,6 +6,7 @@ package journaltest
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -77,6 +78,7 @@ type Store struct {
 	appends []Fault
 	puts    int
 	reads   int
+	readAt  []uint64
 	nAppend int
 	nPut    int
 	caps    *sessionstore.Capabilities
@@ -179,6 +181,7 @@ func (s *Store) PutSummary(ctx context.Context, id sessionstore.SessionID, summa
 
 func (s *Store) Read(ctx context.Context, id sessionstore.SessionID, fromSeq uint64) (sessionstore.LineIterator, error) {
 	s.mu.Lock()
+	s.readAt = append(s.readAt, fromSeq)
 	fail := s.reads > 0
 	if fail {
 		s.reads--
@@ -188,4 +191,12 @@ func (s *Store) Read(ctx context.Context, id sessionstore.SessionID, fromSeq uin
 		return nil, ErrInjected
 	}
 	return s.Store.Read(ctx, id, fromSeq)
+}
+
+// ReadFromSeqs lists the fromSeq of every Read call so far, failed ones
+// included.
+func (s *Store) ReadFromSeqs() []uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.readAt)
 }

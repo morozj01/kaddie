@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 const (
@@ -60,6 +61,11 @@ type CurrentRun struct {
 	QueuedBy      QueuedBy `json:"queuedBy"`
 	QueuedAt      string   `json:"queuedAt"`
 	FirstClaimSeq uint64   `json:"firstClaimSeq"`
+	// LeaseTokenHash is the hash of the current claim's lease token, empty
+	// while the run is queued.
+	LeaseTokenHash string `json:"leaseTokenHash,omitempty"`
+	// HumanInput is set when a human message arrived after the first claim.
+	HumanInput bool `json:"humanInput,omitempty"`
 }
 
 type LastRun struct {
@@ -154,6 +160,9 @@ func (s *Summary) fold(r Record) error {
 			return err
 		}
 		s.noteInput(r)
+		if s.CurrentRun != nil && s.CurrentRun.FirstClaimSeq > 0 && strings.HasPrefix(r.Actor, "human:") {
+			s.CurrentRun.HumanInput = true
+		}
 		if !slices.Contains(s.Participants, r.Actor) {
 			s.Participants = append(s.Participants, r.Actor)
 		}
@@ -198,6 +207,7 @@ func (s *Summary) fold(r Record) error {
 		}
 		s.CurrentRun.State = RunStateClaimed
 		s.CurrentRun.Attempt = d.Attempt
+		s.CurrentRun.LeaseTokenHash = d.LeaseTokenHash
 		if s.CurrentRun.FirstClaimSeq == 0 {
 			s.CurrentRun.FirstClaimSeq = r.Seq
 		}
@@ -262,6 +272,7 @@ func (s *Summary) queueRun(r Record, d RunQueued) error {
 		}
 		s.CurrentRun.State = RunStateQueued
 		s.CurrentRun.Attempt = d.Attempt
+		s.CurrentRun.LeaseTokenHash = ""
 		return nil
 	}
 	if r.Run == "" {
