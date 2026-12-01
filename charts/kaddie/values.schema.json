@@ -408,12 +408,6 @@
                 "type": "string",
                 "minLength": 1
               }
-            },
-            "from": {
-              "type": "array",
-              "items": {
-                "type": "object"
-              }
             }
           }
         },

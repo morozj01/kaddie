@@ -31,18 +31,6 @@ spec:
             {{- toYaml $s.networkPolicy.metricsNamespaceSelector | nindent 12 }}
       ports:
         - { protocol: TCP, port: 9090 }
-{{- if $s.webhooks.enabled }}
-    - from:
-        - {{ toYaml $sessionsPods | nindent 10 | trim }}
-      ports:
-        - { protocol: TCP, port: {{ $s.webhooks.port }} }
-{{- if $s.webhooks.from }}
-    - from:
-        {{- toYaml $s.webhooks.from | nindent 8 }}
-      ports:
-        - { protocol: TCP, port: {{ $s.webhooks.port }} }
-{{- end }}
-{{- end }}
   egress:
     - to:
         {{- range $s.networkPolicy.kubeAPIServer.cidrs }}
@@ -66,9 +54,6 @@ spec:
         - {{ toYaml $sessionsPods | nindent 10 | trim }}
       ports:
         - { protocol: TCP, port: {{ $s.api.port }} }
-        {{- if $s.webhooks.enabled }}
-        - { protocol: TCP, port: {{ $s.webhooks.port }} }
-        {{- end }}
 {{- if eq $s.store.driver "custom" }}
 {{- with $s.store.custom.egress }}
     {{- toYaml . | nindent 4 }}

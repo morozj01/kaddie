@@ -188,38 +188,21 @@ func sessionsPorts(t *testing.T, np *unstructured.Unstructured, dir string) []in
 }
 
 // TestHS12_NetworkPolicySessionsToSessions: kaddie-sessions pods reach each
-// other on the API port only, plus the webhook port when webhooks are enabled.
+// other on the API port only. Webhooks are refused in v1, so 9443 is never open.
 func TestHS12_NetworkPolicySessionsToSessions(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		args     []string
-		want     []int64
-		webhooks bool
-	}{
-		{"webhooks off", nil, []int64{8443}, false},
-		{"webhooks on", []string{"--set", "sessions.webhooks.enabled=true"}, []int64{8443, 9443}, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			np := find(render(t, chartDir, tc.args...), "NetworkPolicy", "kaddie-sessions")
-			if np == nil {
-				t.Fatal("no kaddie-sessions NetworkPolicy")
+	np := find(render(t, chartDir), "NetworkPolicy", "kaddie-sessions")
+	if np == nil {
+		t.Fatal("no kaddie-sessions NetworkPolicy")
+	}
+	for _, dir := range []string{"ingress", "egress"} {
+		if got := sessionsPorts(t, np, dir); !reflect.DeepEqual(got, []int64{8443}) {
+			t.Errorf("%s with kaddie-sessions pods on ports %v, want [8443]", dir, got)
+		}
+		for _, r := range policyRules(t, np, dir) {
+			if slices.Contains(r.ports, 9443) {
+				t.Errorf("%s rule opens 9443", dir)
 			}
-			for _, dir := range []string{"ingress", "egress"} {
-				if got := sessionsPorts(t, np, dir); !reflect.DeepEqual(got, tc.want) {
-					t.Errorf("%s with kaddie-sessions pods on ports %v, want %v", dir, got, tc.want)
-				}
-				if tc.webhooks {
-					continue
-				}
-				for _, r := range policyRules(t, np, dir) {
-					for _, p := range r.ports {
-						if p == 9443 {
-							t.Errorf("%s rule opens 9443 with webhooks disabled", dir)
-						}
-					}
-				}
-			}
-		})
+		}
 	}
 }
 
@@ -363,19 +346,12 @@ func TestSessionsArgsPortsAndProbes(t *testing.T) {
 			t.Errorf("%s = %v, want %s on the metrics port", probe, hg, path)
 		}
 	}
-	ports := func(args ...string) string {
-		c := containerNamed(t, podSpec(t, sessionsDeployment(t, args...)), "kaddie-sessions")
-		var names []string
-		for _, p := range c["ports"].([]any) {
-			names = append(names, p.(map[string]any)["name"].(string))
-		}
-		return fmt.Sprint(names)
+	var portNames []string
+	for _, p := range sess["ports"].([]any) {
+		portNames = append(portNames, p.(map[string]any)["name"].(string))
 	}
-	if got := ports(); got != "[api metrics]" {
+	if got := fmt.Sprint(portNames); got != "[api metrics]" {
 		t.Errorf("ports = %s, want api and metrics", got)
-	}
-	if got := ports("--set", "sessions.webhooks.enabled=true"); got != "[api webhooks metrics]" {
-		t.Errorf("ports with webhooks = %s", got)
 	}
 	d := sessionsDeployment(t, "--set", "sessions.terminationGracePeriodSeconds=60")
 	if g := nestedInt(d.Object, "spec", "template", "spec", "terminationGracePeriodSeconds"); g != 60 {
@@ -383,28 +359,18 @@ func TestSessionsArgsPortsAndProbes(t *testing.T) {
 	}
 }
 
-func TestSessionsTLSAndWebhookSecrets(t *testing.T) {
+func TestSessionsTLSSecretAndNoWebhookObjects(t *testing.T) {
 	spec := podSpec(t, sessionsDeployment(t, "--set", "sessions.tls.secretName=my-tls"))
 	tls := volumeNamed(spec, "tls")["secret"].(map[string]any)
 	if tls["secretName"] != "my-tls" {
 		t.Errorf("tls secret = %v", tls)
 	}
 	if volumeNamed(spec, "webhook-kaddie-webhook-alertmanager") != nil {
-		t.Error("webhook Secret mounted with webhooks disabled")
-	}
-	spec = podSpec(t, sessionsDeployment(t, "--set", "sessions.webhooks.enabled=true"))
-	if volumeNamed(spec, "webhook-kaddie-webhook-alertmanager") == nil {
-		t.Error("alertmanager webhook Secret not a volume with webhooks enabled")
-	}
-	if !contains(mountedVolumes(containerNamed(t, spec, "kaddie-sessions")), "webhook-kaddie-webhook-alertmanager") {
-		t.Error("kaddie-sessions doesn't mount the webhook Secret")
+		t.Error("a webhook Secret is mounted")
 	}
 	objs := render(t, chartDir)
 	if find(objs, "Service", "kaddie-sessions-webhooks") != nil {
-		t.Error("webhooks Service rendered with webhooks disabled")
-	}
-	if find(render(t, chartDir, "--set", "sessions.webhooks.enabled=true"), "Service", "kaddie-sessions-webhooks") == nil {
-		t.Error("no webhooks Service with webhooks enabled")
+		t.Error("a webhooks Service is rendered")
 	}
 	svc := find(objs, "Service", "kaddie-sessions")
 	ports, _, _ := unstructured.NestedSlice(svc.Object, "spec", "ports")
@@ -450,6 +416,7 @@ func TestHS12_ChartRefusals(t *testing.T) {
 		{"retentionDays 0", []string{"--set=sessions.retentionDays=0"}, []string{"sessions.retentionDays", "1 and 3650"}},
 		{"retentionDays 3651", []string{"--set=sessions.retentionDays=3651"}, []string{"sessions.retentionDays", "1 and 3650"}},
 		{"leaseSeconds 29", []string{"--set=sessions.budgets.run.leaseSeconds=29"}, []string{"sessions.budgets.run.leaseSeconds", "at least 30"}},
+		{"webhooks enabled", []string{"--set=sessions.webhooks.enabled=true"}, []string{"sessions.webhooks.enabled", "T8.4 (v1.1)"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := helmTemplate(chartDir, tc.args...)

@@ -34,6 +34,9 @@ app.kubernetes.io/name: kaddie-sessions
 {{- if ne (int $s.replicas) 1 -}}
 {{- fail (printf "sessions.replicas is %d: it must be 1, because v1 has no standby forwarding and a second replica would answer every request NotLeader; several replicas arrive with T11.8 (v1.2)" (int $s.replicas)) -}}
 {{- end -}}
+{{- if $s.webhooks.enabled -}}
+{{- fail "sessions.webhooks.enabled is true, but the v1 kaddie-sessions binary has no webhook listener: webhooks arrive with T8.4 (v1.1)" -}}
+{{- end -}}
 {{- if not (kindIs "invalid" $s.retentionDays) -}}
 {{- if or (lt (int $s.retentionDays) 1) (gt (int $s.retentionDays) 3650) -}}
 {{- fail (printf "sessions.retentionDays is %v: set it between 1 and 3650, or null to keep sessions forever" $s.retentionDays) -}}

@@ -47,9 +47,6 @@ spec:
               valueFrom: { fieldRef: { fieldPath: status.podIP } }
           ports:
             - { name: api, containerPort: {{ $s.api.port }} }
-            {{- if $s.webhooks.enabled }}
-            - { name: webhooks, containerPort: {{ $s.webhooks.port }} }
-            {{- end }}
             - { name: metrics, containerPort: 9090 }
           readinessProbe:
             httpGet: { path: /readyz, port: metrics }
@@ -66,11 +63,6 @@ spec:
             - { name: config, mountPath: /etc/kaddie-sessions, readOnly: true }
             - { name: store-socket, mountPath: /var/run/kaddie/store }
             - { name: sa-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
-            {{- if $s.webhooks.enabled }}
-            {{- range $s.webhooks.secrets }}
-            - { name: {{ printf "webhook-%s" . | trunc 63 | trimSuffix "-" }}, mountPath: {{ printf "/var/run/secrets/kaddie/webhooks/%s" . }}, readOnly: true }
-            {{- end }}
-            {{- end }}
             - { name: tls, mountPath: /var/run/secrets/kaddie/tls, readOnly: true }
         - name: store-driver
           {{- if $custom }}
@@ -119,12 +111,6 @@ spec:
         {{- else }}
         - name: store-data
           persistentVolumeClaim: { claimName: kaddie-sessions-store }
-        {{- end }}
-        {{- if $s.webhooks.enabled }}
-        {{- range $s.webhooks.secrets }}
-        - name: {{ printf "webhook-%s" . | trunc 63 | trimSuffix "-" }}
-          secret: { secretName: {{ . }} }
-        {{- end }}
         {{- end }}
         - name: tls
           secret: { secretName: {{ $s.tls.secretName }} }

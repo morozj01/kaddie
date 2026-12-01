@@ -119,15 +119,12 @@ sessions:
       triggered: { maxRunsPerDay: 200 }
   quotas:
     human: { startsPerHour: 20 }
+  # Must stay disabled: webhooks arrive with T8.4 (v1.1).
   webhooks:
     enabled: false
     port: 9443
     rateLimitPerMinute: 60
-    # Secrets mounted into kaddie-sessions, one per webhook trigger auth block.
     secrets: [kaddie-webhook-alertmanager]
-    # NetworkPolicy peers allowed to reach the webhook port (the deployer's
-    # ingress controller). Empty admits no outside sender.
-    from: []
   proposalRetention:
     interval: 15m
     retention: 720h
