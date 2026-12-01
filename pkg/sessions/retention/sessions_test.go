@@ -134,7 +134,7 @@ func newWorld(t testing.TB, mut ...func(*queue.Config)) *world {
 
 func (w *world) pass(days int) *retention.Sessions {
 	return &retention.Sessions{
-		Source: w.j, Delete: w.s.DeleteSession, Days: days, Now: w.clock.Now,
+		Source: w.j, Delete: w.s.DeleteSessionIf, Days: days, Now: w.clock.Now,
 		Log: slog.New(slog.NewJSONHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
 }
@@ -373,14 +373,42 @@ func TestRetention_ASessionDeletedMeanwhileIsNotAnError(t *testing.T) {
 	sid := w.start("x")
 	w.clock.Advance(40 * day)
 	p := w.pass(30)
-	p.Delete = func(ctx context.Context, id string) error {
+	p.Delete = func(ctx context.Context, id string, cond func(session.Summary) bool) (bool, error) {
 		if err := w.s.DeleteSession(ctx, id); err != nil {
-			return err
+			return false, err
 		}
-		return w.s.DeleteSession(ctx, id)
+		return w.s.DeleteSessionIf(ctx, id, cond)
 	}
 	res, err := p.Run(context.Background())
 	if err != nil || res.AlreadyGone != 1 || w.has(sid) {
 		t.Fatalf("res=%+v err=%v", res, err)
+	}
+}
+
+// postDuringPass is a SessionSource whose snapshot is taken just before a
+// human posts to sid, as when a message lands while a long pass runs.
+type postDuringPass struct {
+	w   *world
+	sid string
+}
+
+func (p postDuringPass) Snapshot() []session.Summary {
+	snap := p.w.j.Snapshot()
+	p.w.post(p.sid, "back again")
+	return snap
+}
+
+func TestHT11_ActivityAfterTheSnapshotKeepsTheSession(t *testing.T) {
+	w := newWorld(t)
+	sid := w.start("x")
+	w.clock.Advance(31 * day)
+	p := w.pass(30)
+	p.Source = postDuringPass{w: w, sid: sid}
+
+	if res := w.run(p); res.Deleted != 0 || !w.has(sid) {
+		t.Fatalf("a session active since the snapshot was deleted: %+v present=%v", res, w.has(sid))
+	}
+	if got := w.store.deletes(); len(got) != 0 {
+		t.Fatalf("store deletes = %v", got)
 	}
 }

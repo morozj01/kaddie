@@ -99,7 +99,10 @@ func TestLoop_OnceRunsBothPassesAndRecordsTheCompletionTime(t *testing.T) {
 	loop := &retention.Loop{
 		Sessions: &retention.Sessions{
 			Source: src, Days: 1, Now: func() time.Time { return now },
-			Delete: func(_ context.Context, id string) error { gone = append(gone, id); return nil },
+			Delete: func(_ context.Context, id string, _ func(session.Summary) bool) (bool, error) {
+				gone = append(gone, id)
+				return true, nil
+			},
 		},
 		Proposals: &retention.Proposals{Client: c, Deleted: retention.NewDeletedCounter(), Now: func() time.Time { return now }},
 		LastRun:   gauge, Now: func() time.Time { return now },
@@ -129,7 +132,7 @@ func TestLoop_AFailingPassLeavesTheTimestampStaleAndDoesNotStopTheOtherPass(t *t
 	loop := &retention.Loop{
 		Sessions: &retention.Sessions{
 			Source: src, Days: 1, Now: func() time.Time { return now },
-			Delete: func(context.Context, string) error { return boom },
+			Delete: func(context.Context, string, func(session.Summary) bool) (bool, error) { return false, boom },
 		},
 		Proposals: &retention.Proposals{Client: c, Deleted: retention.NewDeletedCounter(), Now: func() time.Time { return now }},
 		LastRun:   gauge, Now: func() time.Time { return now },
@@ -151,7 +154,7 @@ func TestLoop_RunPassesOnTheIntervalUntilTheContextEnds(t *testing.T) {
 	gauge := retention.NewLastRunGauge()
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	loop := &retention.Loop{
-		Sessions: &retention.Sessions{Source: src, Days: 1, Delete: func(context.Context, string) error { return nil }, Now: func() time.Time { return now }},
+		Sessions: &retention.Sessions{Source: src, Days: 1, Delete: func(context.Context, string, func(session.Summary) bool) (bool, error) { return true, nil }, Now: func() time.Time { return now }},
 		Interval: 10 * time.Millisecond, LastRun: gauge, Now: func() time.Time { return now },
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -185,10 +188,10 @@ func TestLoop_RunWaitsForThePassInProgressBeforeReturning(t *testing.T) {
 	src := &countingSource{items: []session.Summary{{ID: "ses_old", LastActivityAt: "2020-01-01T00:00:00Z"}}}
 	started, release := make(chan struct{}), make(chan struct{})
 	loop := &retention.Loop{
-		Sessions: &retention.Sessions{Source: src, Days: 1, Delete: func(context.Context, string) error {
+		Sessions: &retention.Sessions{Source: src, Days: 1, Delete: func(context.Context, string, func(session.Summary) bool) (bool, error) {
 			close(started)
 			<-release
-			return nil
+			return true, nil
 		}},
 		Interval: time.Hour,
 	}

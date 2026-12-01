@@ -26,10 +26,12 @@ type SessionSource interface {
 // Sessions is one retention pass over the sessions.
 type Sessions struct {
 	Source SessionSource
-	// Delete removes one session as an operator's DeleteSession does: it
+	// Delete removes one session as an operator's DeleteSession does (it
 	// aborts a non-terminal run, frees its slot and ends follow streams with
-	// Deleted. Scheduler.DeleteSession.
-	Delete func(ctx context.Context, id string) error
+	// Deleted), but only when cond holds for the session's summary at the
+	// moment of the delete, and reports whether it deleted.
+	// Scheduler.DeleteSessionIf.
+	Delete func(ctx context.Context, id string, cond func(session.Summary) bool) (bool, error)
 	// Days is retentionDays. Zero or less keeps sessions forever.
 	Days int
 	// Now is the clock; nil means time.Now.
@@ -49,7 +51,8 @@ type SessionResult struct {
 	Immutable int
 }
 
-// Run deletes every session whose lastActivityAt plus Days has passed.
+// Run deletes every session whose lastActivityAt plus Days has passed, judged
+// again at the delete so that activity since the snapshot keeps it.
 // ErrImmutable from the store is not an error: the session is tried again on
 // the next pass. Other delete failures don't stop the pass; Run returns them
 // joined.
@@ -75,21 +78,35 @@ func (s *Sessions) Run(ctx context.Context) (SessionResult, error) {
 	}
 	now := nowFn()
 	keep := time.Duration(s.Days) * 24 * time.Hour
+	expired := func(sum session.Summary) (bool, error) {
+		last, err := time.Parse(time.RFC3339Nano, sum.LastActivityAt)
+		if err != nil {
+			return false, fmt.Errorf("session %s: lastActivityAt %q: %w", sum.ID, sum.LastActivityAt, err)
+		}
+		return !last.Add(keep).After(now), nil
+	}
+	stillExpired := func(sum session.Summary) bool {
+		ok, _ := expired(sum)
+		return ok
+	}
 
 	var errs []error
 	for _, sum := range s.Source.Snapshot() {
 		if err := ctx.Err(); err != nil {
 			return res, errors.Join(append(errs, err)...)
 		}
-		last, err := time.Parse(time.RFC3339Nano, sum.LastActivityAt)
+		ok, err := expired(sum)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("session %s: lastActivityAt %q: %w", sum.ID, sum.LastActivityAt, err))
+			errs = append(errs, err)
 			continue
 		}
-		if last.Add(keep).After(now) {
+		if !ok {
 			continue
 		}
-		switch err := s.Delete(ctx, sum.ID); {
+		deleted, err := s.Delete(ctx, sum.ID, stillExpired)
+		switch {
+		case err == nil && !deleted:
+			log.Debug("retention: session active since the snapshot, kept", "session", sum.ID)
 		case err == nil:
 			res.Deleted++
 			log.Info("session.deleted", "audit", true, "event", "session.deleted",

@@ -718,10 +718,23 @@ func outcomeOf(state session.RunState) session.Outcome {
 // DeleteSession removes a session and forgets its run, so the agent's next
 // call gets StaleLease. DeleteSession in the server calls it.
 func (s *Scheduler) DeleteSession(ctx context.Context, sid string) error {
-	return s.j.Do(ctx, sid, journal.MustExist, func(tx *journal.Tx) error {
+	_, err := s.DeleteSessionIf(ctx, sid, func(session.Summary) bool { return true })
+	return err
+}
+
+// DeleteSessionIf is DeleteSession when cond holds for the session's current
+// summary, checked under the session's write mutex so that no write lands
+// between the check and the delete. It reports whether it deleted.
+func (s *Scheduler) DeleteSessionIf(ctx context.Context, sid string, cond func(session.Summary) bool) (bool, error) {
+	deleted := false
+	err := s.j.Do(ctx, sid, journal.MustExist, func(tx *journal.Tx) error {
+		if !cond(tx.Summary()) {
+			return nil
+		}
 		if err := tx.Delete(ctx); err != nil {
 			return err
 		}
+		deleted = true
 		s.mu.Lock()
 		if r := s.bySession[sid]; r != nil {
 			s.dropLocked(r)
@@ -730,4 +743,5 @@ func (s *Scheduler) DeleteSession(ctx context.Context, sid string) error {
 		s.mu.Unlock()
 		return nil
 	})
+	return deleted, err
 }

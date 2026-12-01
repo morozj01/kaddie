@@ -177,7 +177,7 @@ func NewApp(cfg AppConfig, d Deps) (*App, error) {
 	}, a.journal)
 
 	a.cleanup = &retention.Loop{
-		Sessions: &retention.Sessions{Source: a.journal, Delete: a.sched.DeleteSession, Days: cfg.RetentionDays, Now: d.Now, Log: d.Log},
+		Sessions: &retention.Sessions{Source: a.journal, Delete: a.sched.DeleteSessionIf, Days: cfg.RetentionDays, Now: d.Now, Log: d.Log},
 		Proposals: &retention.Proposals{
 			Client: d.Control, Retention: cfg.ProposalRetention, Expiry: cfg.ProposalExpiry, Deleted: deleted, Now: d.Now,
 		},
