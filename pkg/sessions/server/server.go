@@ -16,6 +16,8 @@ import (
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session/queue"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
+	"github.com/morozj01/kaddie/pkg/sessions/quota"
+	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
 // Config is what the routes need. Authn and Authz are the shared pkg/authn
@@ -34,6 +36,10 @@ type Config struct {
 	// Ping checks the store for /readyz on the leader; nil means healthy.
 	Ping func(context.Context) error
 	Now  func() time.Time
+	// Quota is the per-human startsPerHour limit; nil means the default of 20.
+	Quota *quota.Limiter
+	// Store serves DeleteSession of a usr_ document; nil means there is none.
+	Store sessionstore.Store
 }
 
 // Server routes /v1 requests. Route files read its Config through the
@@ -57,6 +63,9 @@ func New(cfg Config) *Server {
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Quota == nil {
+		cfg.Quota = quota.New(0, cfg.Now)
 	}
 	s := &Server{Config: cfg}
 	mux := http.NewServeMux()

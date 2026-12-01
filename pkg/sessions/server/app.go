@@ -20,6 +20,7 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/ha"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 	"github.com/morozj01/kaddie/pkg/sessions/killswitch"
+	"github.com/morozj01/kaddie/pkg/sessions/quota"
 	"github.com/morozj01/kaddie/pkg/sessions/rebuild"
 	"github.com/morozj01/kaddie/pkg/sessions/retention"
 	"github.com/morozj01/kaddie/pkg/sessionstore"
@@ -50,6 +51,8 @@ type AppConfig struct {
 	// proposals.expirySeconds (zero: proposals never expire).
 	RetentionDays                                        int
 	RetentionInterval, ProposalRetention, ProposalExpiry time.Duration
+	// StartsPerHour is quotas.human.startsPerHour; zero means 20.
+	StartsPerHour int
 
 	// AppendTimeout and SummaryInterval take the journal defaults when zero.
 	AppendTimeout, SummaryInterval time.Duration
@@ -95,6 +98,7 @@ type App struct {
 	journal *journal.Journal
 	sched   *queue.Scheduler
 	mode    *killswitch.Switch
+	quota   *quota.Limiter
 	srv     *Server
 	life    *Lifecycle
 	runner  ha.Runner
@@ -177,7 +181,9 @@ func NewApp(cfg AppConfig, d Deps) (*App, error) {
 		Interval: cfg.RetentionInterval, LastRun: lastRun, Now: d.Now, Log: d.Log,
 	}
 
+	a.quota = quota.New(cfg.StartsPerHour, d.Now)
 	a.srv = New(Config{
+		Quota: a.quota, Store: d.Store,
 		Journal: a.journal, Sched: a.sched, Mode: a.mode, Life: a.life, Metrics: am, Log: d.Log, AuthnMetrics: authnMetrics,
 		Authn: authn.NewAuthenticator(authn.AuthenticatorConfig{Reviewer: d.TokenReviewer, TTL: cfg.TokenReviewTTL, Now: d.Now, Metrics: authnMetrics, Log: d.Log}),
 		Authz: authn.NewAuthorizer(authn.AuthorizerConfig{Reviewer: d.AccessReviewer, TTL: cfg.AccessReviewTTL, Now: d.Now, Metrics: authnMetrics, Log: d.Log}),
@@ -238,6 +244,7 @@ func (a *App) lead(ctx context.Context) {
 		}
 		return
 	}
+	a.quota.Load(a.journal.Snapshot())
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.stopping {

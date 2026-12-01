@@ -4,12 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/session/queue"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
+	"github.com/morozj01/kaddie/pkg/sessions/quota"
 )
 
 // ErrNotLeader and ErrNotReady are what the lifecycle gate answers: this
@@ -81,6 +85,7 @@ var errorTable = []rule{
 	{target: journal.ErrSessionTooLarge, code: CodeSessionTooLarge, status: http.StatusRequestEntityTooLarge},
 	{target: journal.ErrTooLarge, code: CodeTooLarge, status: http.StatusRequestEntityTooLarge},
 	{target: session.ErrInvalidRecord, code: CodeInvalidRecord, status: http.StatusUnprocessableEntity},
+	{target: quota.ErrExceeded, code: CodeQuotaExceeded, status: http.StatusTooManyRequests, retryAfter: true},
 	{target: queue.ErrBudget, code: CodeQuotaExceeded, status: http.StatusTooManyRequests, retryAfter: true},
 	{target: journal.ErrStoreUnavailable, code: CodeStoreUnavailable, status: http.StatusServiceUnavailable, retryable: true},
 	{target: session.ErrIntegrity, code: CodeStoreUnavailable, status: http.StatusServiceUnavailable, retryable: true},
@@ -131,7 +136,7 @@ func message(r rule, err error) string {
 func writeError(w http.ResponseWriter, err error) rule {
 	r := classify(err)
 	if r.retryAfter {
-		w.Header().Set("Retry-After", "1")
+		w.Header().Set("Retry-After", retryAfterSeconds(err))
 	}
 	writeJSON(w, r.status, errorBody{Error: errorDetail{Code: r.code, Message: message(r, err), Retryable: r.retryable}})
 	return r
@@ -145,4 +150,14 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func notFoundBody() errorBody {
 	return errorBody{Error: errorDetail{Code: CodeNotFound, Message: "not found"}}
+}
+
+// retryAfterSeconds is the Retry-After value: what the error says when it
+// knows how long to wait, one second otherwise.
+func retryAfterSeconds(err error) string {
+	var w interface{ RetryAfter() time.Duration }
+	if errors.As(err, &w) {
+		return strconv.Itoa(max(1, int(math.Ceil(w.RetryAfter().Seconds()))))
+	}
+	return "1"
 }
