@@ -23,7 +23,11 @@ import (
 // re-reads the object (Session Store §12.1).
 const DefaultMaxAge = 5 * time.Second
 
-const watchBackoff = time.Second
+const (
+	watchBackoff = time.Second
+	// readTimeout bounds the shared live GET, which no caller's context can cut short.
+	readTimeout = 5 * time.Second
+)
 
 // Config configures a Switch.
 type Config struct {
@@ -95,18 +99,21 @@ func effective(cfg *v1alpha1.SREConfig) v1alpha1.Mode {
 }
 
 // Mode returns the effective mode, re-reading the object first when the last
-// confirmation is older than MaxAge. A read that fails leaves Halted.
+// confirmation is older than MaxAge. A read that fails leaves Halted. A
+// caller whose ctx ends while it waits gets Halted with ctx's error, and the
+// shared read goes on for everyone else.
 func (s *Switch) Mode(ctx context.Context) (v1alpha1.Mode, error) {
 	s.mu.Lock()
 	fresh := s.known && s.cfg.Now().Sub(s.confirmedAt) <= s.cfg.MaxAge
 	s.mu.Unlock()
-	var err error
 	if !fresh {
-		err = s.Refresh(ctx)
+		if err := s.Refresh(ctx); err != nil {
+			return v1alpha1.ModeHalted, err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.mode, err
+	return s.mode, nil
 }
 
 // Halted implements queue.ModeSource. The error says the live read failed;
@@ -116,29 +123,34 @@ func (s *Switch) Halted(ctx context.Context) (bool, error) {
 	return m == v1alpha1.ModeHalted, err
 }
 
-// Refresh reads SREConfig/default now. Concurrent callers share one GET.
+// Refresh reads SREConfig/default now. Concurrent callers share one GET,
+// which runs detached from all of them under its own timeout: each caller
+// stops waiting when its ctx ends, and that never decides the GET's result.
 func (s *Switch) Refresh(ctx context.Context) error {
 	s.mu.Lock()
-	if f := s.flight; f != nil {
-		s.mu.Unlock()
-		select {
-		case <-f.done:
-			return f.err
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+	f := s.flight
+	if f == nil {
+		f = &flight{done: make(chan struct{})}
+		s.flight = f
+		go s.fly(context.WithoutCancel(ctx), f)
 	}
-	f := &flight{done: make(chan struct{})}
-	s.flight = f
 	s.mu.Unlock()
+	select {
+	case <-f.done:
+		return f.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
 
+func (s *Switch) fly(ctx context.Context, f *flight) {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
 	f.err = s.read(ctx)
-
 	s.mu.Lock()
 	s.flight = nil
 	s.mu.Unlock()
 	close(f.done)
-	return f.err
 }
 
 func (s *Switch) read(ctx context.Context) error {

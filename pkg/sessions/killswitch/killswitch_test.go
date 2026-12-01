@@ -61,7 +61,11 @@ func newRig(t *testing.T, mode v1alpha1.Mode) *rig {
 		Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
 			r.gets.Add(1)
 			if r.block != nil {
-				<-r.block
+				select {
+				case <-r.block:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
 			}
 			if r.fail.Load() {
 				return errors.New("apiserver unreachable")
@@ -186,6 +190,50 @@ func TestHalted_StaleCallersShareOneGet(t *testing.T) {
 	}
 	if n := r.gets.Load() - base; n != 1 {
 		t.Fatalf("%d GETs for 20 concurrent stale callers, want 1", n)
+	}
+}
+
+// A request whose client goes away while it waits on the shared GET must not
+// make the switch read Halted for a concurrent caller such as the sweeper.
+func TestHalted_ACancelledCallerLeavesTheSharedGetToTheOthers(t *testing.T) {
+	r := newRig(t, v1alpha1.ModeEnabled)
+	halted(t, r)
+	r.clock.Advance(6 * time.Second)
+	base := r.gets.Load()
+	r.block = make(chan struct{})
+
+	type answer struct {
+		halted bool
+		err    error
+	}
+	ask := func(ctx context.Context) <-chan answer {
+		c := make(chan answer, 1)
+		go func() { h, err := r.sw.Halted(ctx); c <- answer{h, err} }()
+		return c
+	}
+	reqCtx, cancelReq := context.WithCancel(context.Background())
+	request := ask(reqCtx)
+	for r.gets.Load() == base {
+		time.Sleep(time.Millisecond)
+	}
+	sweep := ask(context.Background())
+	time.Sleep(50 * time.Millisecond)
+
+	cancelReq()
+	select {
+	case a := <-request:
+		if !a.halted || !errors.Is(a.err, context.Canceled) {
+			t.Fatalf("cancelled caller: halted %v, err %v", a.halted, a.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled caller kept waiting for the GET")
+	}
+	close(r.block)
+	if a := <-sweep; a.halted || a.err != nil {
+		t.Fatalf("the other caller saw halted %v, err %v; SREConfig says Enabled", a.halted, a.err)
+	}
+	if halted(t, r) || r.gets.Load() != base+1 {
+		t.Fatalf("after the shared GET: gets %d, want %d", r.gets.Load(), base+1)
 	}
 }
 
