@@ -23,6 +23,12 @@ const (
 	tlsDir    = "/var/run/secrets/kaddie/tls"
 )
 
+const (
+	exitOK        = 0
+	exitFailure   = 1
+	exitBadConfig = 2
+)
+
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 
 type flags struct {
@@ -40,17 +46,17 @@ func run(args []string, stderr io.Writer) int {
 	fs.StringVar(&f.leaseName, "lease-name", "kaddie-sessions-leader", "name of the Lease in kaddie-system")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
-		return 2
+		return exitBadConfig
 	}
 	if *showVersion {
 		fmt.Println(version.String("kaddie-sessions"))
-		return 0
+		return exitOK
 	}
 
 	st, err := loadSettings(f.config)
 	if err != nil {
 		fmt.Fprintln(stderr, "kaddie-sessions:", err)
-		return 2
+		return exitBadConfig
 	}
 	log := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{
 		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
@@ -64,9 +70,9 @@ func run(args []string, stderr io.Writer) int {
 	defer stop()
 	if err := serve(ctx, st, f, log); err != nil {
 		log.Error("kaddie-sessions stopped", "error", err.Error())
-		return 1
+		return exitFailure
 	}
-	return 0
+	return exitOK
 }
 
 func serve(ctx context.Context, st *settings, f flags, log *slog.Logger) error {
@@ -83,7 +89,7 @@ func serve(ctx context.Context, st *settings, f flags, log *slog.Logger) error {
 		return err
 	}
 	defer closeDeps()
-	deps.Exit = func(error) { os.Exit(1) }
+	deps.Exit = func(error) { os.Exit(exitFailure) }
 
 	app, err := server.NewApp(server.AppConfig{
 		ElectLeader: f.leaderElect, LeaseName: f.leaseName, Identity: identity,
