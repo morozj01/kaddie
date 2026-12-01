@@ -37,7 +37,8 @@ func peekPrev(line []byte) string {
 // transcript is broken. After a break the remaining lines are still visited,
 // decoded without verification (a line that does not decode is visited as a
 // zero Record), and the first break is returned. visit returns false to stop.
-func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, visit func(pos uint64, r session.Record, line []byte) bool) error {
+// The returned tip is the last line read, the anchor included.
+func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, visit func(pos uint64, r session.Record, line []byte) bool) (tip, error) {
 	fromSeq = max(fromSeq, 1)
 	anchored := fromSeq >= 2
 	var readFrom uint64
@@ -45,6 +46,7 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 		readFrom = fromSeq - 2
 	}
 	var broke error
+	var last tip
 	err := j.timed("read", func() error {
 		it, err := j.store.Read(ctx, sessionstore.SessionID(id), readFrom)
 		if err != nil {
@@ -70,6 +72,7 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 				}
 				r, verr := v.Next(line)
 				if verr == nil {
+					last = tip{pos: pos, hash: r.Hash}
 					if !isAnchor && !visit(pos, r, line) {
 						return nil
 					}
@@ -80,6 +83,7 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 			if err := json.Unmarshal(line, &rec); err != nil {
 				rec = session.Record{}
 			}
+			last = tip{pos: pos, hash: rec.Hash}
 			if !isAnchor && !visit(pos, rec, line) {
 				return nil
 			}
@@ -87,17 +91,25 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 		return it.Err()
 	})
 	if err != nil {
-		return fmt.Errorf("%w: read: %w", ErrStoreUnavailable, err)
+		return tip{}, fmt.Errorf("%w: read: %w", ErrStoreUnavailable, err)
 	}
-	return broke
+	return last, broke
+}
+
+// tip is a line a scan read: its store position and the hash it carries.
+type tip struct {
+	pos  uint64
+	hash string
 }
 
 // Read returns one page of a session's records starting at fromSeq: at most
 // maxRecords and maxBytes (zero means no limit) but always at least one
 // record when any is left. It never returns a record past the committed
 // lastSeq: a line whose append is still unconfirmed (§11.1 step 6) is not
-// part of the session yet. The chain is verified; on a break the session is
-// marked IntegrityFailed and the data is still returned.
+// part of the session yet. The chain is verified, and a read that reaches the
+// committed lastSeq checks that the line there exists and carries the
+// summary's lastHash, so a truncated tail is a break too. On a break the
+// session is marked IntegrityFailed and the data is still returned.
 func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecords, maxBytes int) (Page, error) {
 	e := j.lookup(sid)
 	if e == nil {
@@ -105,11 +117,11 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 	}
 	fromSeq = max(fromSeq, 1)
 	e.sumMu.Lock()
-	through := e.view.LastSeq
+	through, lastHash := e.view.LastSeq, e.view.LastHash
 	e.sumMu.Unlock()
 	page := Page{NextSeq: fromSeq}
 	size := 0
-	broke := j.scan(ctx, sid, fromSeq, through, func(pos uint64, r session.Record, line []byte) bool {
+	end, broke := j.scan(ctx, sid, fromSeq, through, func(pos uint64, r session.Record, line []byte) bool {
 		if r.Seq == 0 {
 			page.NextSeq = pos + 1
 			return true
@@ -124,6 +136,14 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 		page.NextSeq = pos + 1
 		return true
 	})
+	if broke == nil && !page.More && fromSeq-1 <= through {
+		switch {
+		case end.pos < through:
+			broke = fmt.Errorf("%w: transcript ends at seq %d, before the committed lastSeq %d", session.ErrIntegrity, end.pos, through)
+		case end.hash != lastHash:
+			broke = fmt.Errorf("%w: the line at lastSeq %d does not carry the summary's lastHash", session.ErrIntegrity, through)
+		}
+	}
 	if broke != nil && !errors.Is(broke, ErrStoreUnavailable) {
 		j.markIntegrity(e, broke)
 	} else if broke != nil {

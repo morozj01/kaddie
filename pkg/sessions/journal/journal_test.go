@@ -677,6 +677,53 @@ func TestIntegrityBreakMarksTheSummaryAndStillReturnsTheRecords(t *testing.T) {
 	}
 }
 
+func TestReadReportsATranscriptThatDoesNotReachTheSummaryAsIntegrityFailed(t *testing.T) {
+	for name, stored := range map[string]func(lines, other [][]byte) [][]byte{
+		"tail removed":         func(lines, _ [][]byte) [][]byte { return lines[:3] },
+		"tail replaced intact": func(_, other [][]byte) [][]byte { return other },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			ctx := context.Background()
+			seal := func(text string) [][]byte {
+				drafts := append(startDrafts(t, "run_1"), draft(t, "run_1", "kaddie-agent", "llm_turn", map[string]string{"text": text}))
+				_, lines, _, err := session.Seal("ses_t", session.Tail{}, r.clock.Now(), drafts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return lines
+			}
+			lines, other := seal("summarised"), seal("swapped in")
+			sum, err := session.Rebuild("ses_t", lines)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := r.inner.Append(ctx, "ses_t", 0, stored(lines, other)); err != nil {
+				t.Fatal(err)
+			}
+			doc, _ := json.Marshal(sum)
+			if err := r.inner.PutSummary(ctx, "ses_t", doc); err != nil {
+				t.Fatal(err)
+			}
+			j := r.newJournal(r.inner)
+			if err := j.Load(ctx); err != nil {
+				t.Fatal(err)
+			}
+
+			page, err := j.Read(ctx, "ses_t", 1, 0, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if page.Integrity != session.IntegrityFailed || testutil.ToFloat64(r.m.IntegrityFailures) != 1 {
+				t.Fatalf("integrity %s, failures %v", page.Integrity, testutil.ToFloat64(r.m.IntegrityFailures))
+			}
+			if s, _ := j.Summary("ses_t"); s.Integrity != session.IntegrityFailed {
+				t.Fatalf("summary integrity %s", s.Integrity)
+			}
+		})
+	}
+}
+
 func TestChainBreakPastTheSummaryRefusesWritesToThatSession(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
