@@ -80,7 +80,7 @@ func (j *Journal) storeOwedSummary(ctx context.Context, e *entry) error {
 	if !need {
 		return nil
 	}
-	if err := j.putSummary(context.WithoutCancel(ctx), e, true); err != nil {
+	if err := j.putOwedSummary(context.WithoutCancel(ctx), e); err != nil {
 		e.sumMu.Lock()
 		e.dirty = true
 		e.sumMu.Unlock()
@@ -90,22 +90,41 @@ func (j *Journal) storeOwedSummary(ctx context.Context, e *entry) error {
 }
 
 func (j *Journal) putOnce(ctx context.Context, e *entry) error {
-	return j.putSummary(ctx, e, false)
+	return j.putDirtySummary(ctx, e)
 }
 
-func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
+func (j *Journal) putOwedSummary(ctx context.Context, e *entry) error {
+	return j.putSummary(ctx, e, func() bool {
+		if e.owed <= e.stored {
+			return false
+		}
+		if e.deleted || !e.viewOK {
+			e.dirty = false
+			return false
+		}
+		return true
+	})
+}
+
+func (j *Journal) putDirtySummary(ctx context.Context, e *entry) error {
+	return j.putSummary(ctx, e, func() bool {
+		if e.deleted || !e.dirty || !e.viewOK {
+			e.dirty = false
+			return false
+		}
+		return true
+	})
+}
+
+// putSummary writes e's summary when due reports it should, which it decides holding e.sumMu.
+func (j *Journal) putSummary(ctx context.Context, e *entry, due func() bool) error {
 	e.putMu.Lock()
 	defer e.putMu.Unlock()
 	if j.fenced.Load() {
 		return ErrLostLeadership
 	}
 	e.sumMu.Lock()
-	if force && e.owed <= e.stored {
-		e.sumMu.Unlock()
-		return nil
-	}
-	if e.deleted || (!e.dirty && !force) || !e.viewOK {
-		e.dirty = false
+	if !due() {
 		e.sumMu.Unlock()
 		return nil
 	}
