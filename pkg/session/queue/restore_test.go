@@ -251,6 +251,69 @@ func TestRestore_SkipsASessionThatFailsVerificationAndRestoresTheRest(t *testing
 	}
 }
 
+func appendBrokenLine(e *env, sid string) {
+	e.t.Helper()
+	ctx := context.Background()
+	if err := e.j.Flush(ctx); err != nil {
+		e.t.Fatal(err)
+	}
+	last := e.summary(sid).LastSeq
+	d, err := session.NewDraft("", "human:ann", session.TypeMessage, session.Message{Text: "x"})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	_, bad, _, err := session.Seal(sid, session.Tail{Seq: last, Hash: "sha256:00", TS: e.clock.Now()}, e.clock.Now(), []session.Draft{d})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.inner.Append(ctx, sessionstore.SessionID(sid), last, bad); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// A write to a skipped broken session fails, and the run its summary still
+// shows never enters the scheduler: claims go to the healthy sessions.
+func TestRestore_APostToABrokenSessionLeavesItsQueuedRunOutOfTheQueue(t *testing.T) {
+	e := newEnv(t)
+	broken := e.start("broken")
+	healthy := e.start("healthy")
+	appendBrokenLine(e, broken.SessionID)
+
+	r := e.restart()
+	r.restore()
+	if _, err := r.signal(broken.SessionID); !errors.Is(err, session.ErrIntegrity) {
+		t.Fatalf("post to the broken session: %v", err)
+	}
+	if got := r.claim(); got == nil || got.SessionID != healthy.SessionID {
+		t.Fatalf("claim %+v, want the healthy session's run", got)
+	}
+	if got := r.claim(); got != nil {
+		t.Fatalf("claim %+v, want nothing", got)
+	}
+}
+
+// A broken session's Running run takes no concurrency slot.
+func TestRestore_APostToABrokenSessionDoesNotTakeASlotForItsRunningRun(t *testing.T) {
+	e := newEnv(t, func(c *queue.Config) { c.MaxConcurrentRuns = 1 })
+	broken := e.start("broken")
+	e.heartbeat(e.mustClaim())
+	healthy := e.start("healthy")
+	appendBrokenLine(e, broken.SessionID)
+
+	r := e.restart()
+	r.restore()
+	if _, err := r.signal(broken.SessionID); !errors.Is(err, session.ErrIntegrity) {
+		t.Fatalf("post to the broken session: %v", err)
+	}
+	if got := r.claim(); got == nil || got.SessionID != healthy.SessionID {
+		t.Fatalf("claim %+v, want the healthy session's run", got)
+	}
+	if v := gaugeValue(t, r.qm.RunsActive); v != 1 {
+		t.Fatalf("active runs %v, want 1", v)
+	}
+}
+
+// A store that cannot be read is not one session's problem: the restore fails.
 func TestRestore_FailsWhenTheStoreCannotBeRead(t *testing.T) {
 	e := newEnv(t)
 	e.start("x")

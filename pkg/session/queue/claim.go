@@ -148,11 +148,11 @@ func (s *Scheduler) claimRun(ctx context.Context, r *run, threadID string) (c *C
 	err = s.j.Do(ctx, r.session, journal.MustExist, func(tx *journal.Tx) error {
 		sum := tx.Summary()
 		cur := sum.CurrentRun
-		if cur == nil || cur.ID != r.id || cur.State != session.RunStateQueued {
+		if tx.Broken() != nil || cur == nil || cur.ID != r.id || cur.State != session.RunStateQueued {
 			s.mu.Lock()
 			r.reserved = false
 			s.active--
-			s.reconcileLocked(sum)
+			s.reconcileLocked(tx)
 			s.wakeLocked()
 			s.mu.Unlock()
 			retry = true

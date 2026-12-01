@@ -105,7 +105,7 @@ func (s *Scheduler) restoreSession(ctx context.Context, tx *journal.Tx, halted b
 			return err
 		}
 		s.mu.Lock()
-		s.reconcileLocked(tx.Summary())
+		s.reconcileLocked(tx)
 		if by == session.QueuedByTrigger {
 			s.trigCount++
 		}
@@ -121,18 +121,18 @@ func (s *Scheduler) restoreSession(ctx context.Context, tx *journal.Tx, halted b
 			return err
 		}
 		s.mu.Lock()
-		s.reconcileLocked(tx.Summary())
+		s.reconcileLocked(tx)
 		s.cfg.Metrics.run(session.OutcomeAborted, session.ReasonHalted)
 		s.mu.Unlock()
 
 	case cur.State == session.RunStateQueued:
 		s.mu.Lock()
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		s.mu.Unlock()
 
 	default:
 		s.mu.Lock()
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		if r := s.bySession[sum.ID]; r != nil {
 			r.leaseHash, r.humanInput = cur.LeaseTokenHash, cur.HumanInput
 		}

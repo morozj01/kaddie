@@ -101,9 +101,8 @@ func (s *Scheduler) Append(ctx context.Context, runID, token string, batchSeq ui
 
 	var out journal.Result
 	err = s.j.Do(ctx, sid, journal.MustExist, func(tx *journal.Tx) error {
-		sum := tx.Summary()
 		s.mu.Lock()
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		r, err := s.heldLocked(runID, token)
 		if err != nil {
 			s.mu.Unlock()
@@ -191,14 +190,14 @@ func (s *Scheduler) EndRun(ctx context.Context, runID, token string, end End) er
 			return err
 		}
 		if _, ok := tx.Result(endKey); ok {
-			s.reconcileLocked(sum)
+			s.reconcileLocked(tx)
 			s.cfg.Metrics.run(end.Outcome, end.Reason)
 			s.rememberEndLocked(runID, hash, end.Outcome)
 			s.wakeLocked()
 			s.mu.Unlock()
 			return nil
 		}
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		if s.runs[runID] != r {
 			s.mu.Unlock()
 			return ErrStaleLease
@@ -225,7 +224,7 @@ func (s *Scheduler) EndRun(ctx context.Context, runID, token string, end End) er
 			return err
 		}
 		r.fenced = false
-		s.reconcileLocked(tx.Summary())
+		s.reconcileLocked(tx)
 		s.cfg.Metrics.run(end.Outcome, tr.Reason)
 		s.rememberEndLocked(runID, hash, end.Outcome)
 		if owed && followBy == session.QueuedByTrigger {
@@ -291,7 +290,7 @@ func (s *Scheduler) expire(ctx context.Context, r *run, halted bool) {
 	err := s.j.Do(ctx, r.session, journal.MustExist, func(tx *journal.Tx) error {
 		sum := tx.Summary()
 		s.mu.Lock()
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		if s.runs[r.id] != r || r.reserved || !r.held() || r.leaseExpiry.After(s.cfg.Now()) {
 			s.wakeLocked()
 			s.mu.Unlock()
@@ -329,7 +328,7 @@ func (s *Scheduler) expire(ctx context.Context, r *run, halted bool) {
 		if err != nil {
 			return err
 		}
-		s.reconcileLocked(tx.Summary())
+		s.reconcileLocked(tx)
 		if tr.Record == session.TypeRunEnded {
 			s.cfg.Metrics.run(outcomeOf(tr.To), tr.Reason)
 		}
@@ -349,7 +348,7 @@ func (s *Scheduler) abortQueued(ctx context.Context, r *run) {
 	err := s.j.Do(ctx, r.session, journal.MustExist, func(tx *journal.Tx) error {
 		sum := tx.Summary()
 		s.mu.Lock()
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		if s.runs[r.id] != r || r.reserved || r.state != session.RunStateQueued {
 			s.mu.Unlock()
 			return nil
@@ -369,7 +368,7 @@ func (s *Scheduler) abortQueued(ctx context.Context, r *run) {
 			return err
 		}
 		s.mu.Lock()
-		s.reconcileLocked(tx.Summary())
+		s.reconcileLocked(tx)
 		s.cfg.Metrics.run(outcomeOf(tr.To), tr.Reason)
 		s.wakeLocked()
 		s.mu.Unlock()

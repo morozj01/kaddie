@@ -327,12 +327,16 @@ func parseTime(text string) time.Time {
 	return t
 }
 
-func (s *Scheduler) reconcileLocked(sum session.Summary) {
+func (s *Scheduler) reconcileLocked(tx *journal.Tx) {
+	sum := tx.Summary()
 	r := s.bySession[sum.ID]
 	if r != nil && r.reserved {
 		return
 	}
 	cur := sum.CurrentRun
+	if tx.Broken() != nil {
+		cur = nil
+	}
 	if r != nil && (cur == nil || cur.ID != r.id) {
 		s.dropLocked(r)
 		r = nil
@@ -497,7 +501,7 @@ func (s *Scheduler) StartSession(ctx context.Context, in StartInput) (StartResul
 		}
 		counted = !ok || retry
 		s.mu.Lock()
-		s.reconcileLocked(tx.Summary())
+		s.reconcileLocked(tx)
 		s.wakeLocked()
 		s.mu.Unlock()
 		out = StartResult{SessionID: memo.sessionID, RunID: memo.runID, Seq: res.FirstSeq + 1, Replayed: res.Replayed}
@@ -629,7 +633,7 @@ func (s *Scheduler) PostInput(ctx context.Context, sid string, in Input) (PostRe
 	err = s.j.Do(ctx, sid, journal.MustExist, func(tx *journal.Tx) error {
 		sum := tx.Summary()
 		s.mu.Lock()
-		s.reconcileLocked(sum)
+		s.reconcileLocked(tx)
 		s.mu.Unlock()
 
 		if res, ok := tx.Result(key); ok && key != "" {
@@ -666,7 +670,7 @@ func (s *Scheduler) PostInput(ctx context.Context, sid string, in Input) (PostRe
 		counted = queueRun
 		after := tx.Summary()
 		s.mu.Lock()
-		s.reconcileLocked(after)
+		s.reconcileLocked(tx)
 		if r := s.bySession[sid]; r != nil && after.FollowUpPending && in.Source == session.SourceHuman {
 			r.humanInput = true
 		}
