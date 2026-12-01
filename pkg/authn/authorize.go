@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	authzv1 "k8s.io/api/authorization/v1"
@@ -75,6 +76,9 @@ func (z *Authorizer) review(ctx context.Context, id Identity, attrs authzv1.Reso
 	if allowed, ok := z.cache.get(key, now); ok {
 		return allowed, nil
 	}
+	if n, ok := ctx.Value(reviewCountKey{}).(*atomic.Int64); ok {
+		n.Add(1)
+	}
 	extra := make(map[string]authzv1.ExtraValue, len(id.Extra))
 	for k, v := range id.Extra {
 		extra[k] = authzv1.ExtraValue(v)
@@ -91,6 +95,16 @@ func (z *Authorizer) review(ctx context.Context, id Identity, attrs authzv1.Reso
 	}
 	z.cache.put(key, allowed, z.cfg.TTL, now)
 	return allowed, nil
+}
+
+type reviewCountKey struct{}
+
+// CountReviews returns a context under which every review that misses the
+// cache and reaches the AccessReviewer is counted, and a function that reads
+// the count. A list walk uses it to bound the reviews one request makes.
+func CountReviews(ctx context.Context) (context.Context, func() int) {
+	n := new(atomic.Int64)
+	return context.WithValue(ctx, reviewCountKey{}, n), func() int { return int(n.Load()) }
 }
 
 func (z *Authorizer) unavailable(reason string) error {

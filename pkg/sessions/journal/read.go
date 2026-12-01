@@ -123,6 +123,20 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 	return page, nil
 }
 
+// Summary returns a copy of the session's summary as served to readers.
+func (j *Journal) Summary(sid string) (session.Summary, error) {
+	e := j.lookup(sid)
+	if e == nil {
+		return session.Summary{}, ErrNotFound
+	}
+	e.sumMu.Lock()
+	defer e.sumMu.Unlock()
+	if !e.viewOK || e.deleted {
+		return session.Summary{}, ErrNotFound
+	}
+	return cloneSummary(e.view), nil
+}
+
 func (j *Journal) lookup(sid string) *entry {
 	j.mu.Lock()
 	e := j.entries[sid]
