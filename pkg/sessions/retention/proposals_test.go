@@ -77,9 +77,9 @@ func TestT46_ClosedAt(t *testing.T) {
 	}{
 		{"open, no status", nil, 0, false, time.Time{}, ""},
 		{"open, expiry not reached", nil, 200 * time.Hour, false, time.Time{}, ""},
-		{"executed", execution("Executed", closedAt), 0, true, closedAt, ReasonExecuted},
+		{"Executed", execution("Executed", closedAt), 0, true, closedAt, ReasonExecuted},
 		{"partially executed", execution("PartiallyExecuted", closedAt), 0, true, closedAt, ReasonPartiallyExecuted},
-		{"failed", execution("Failed", closedAt), 0, true, closedAt, ReasonFailed},
+		{"Failed", execution("Failed", closedAt), 0, true, closedAt, ReasonFailed},
 		{"api dismissed", execution("Dismissed", closedAt), 0, true, closedAt, ReasonDismissed},
 		{"execution block without a phase is open", func(p *v1.SREProposal) {
 			p.Status.Execution = &v1.ExecutionStatus{ActedBy: "alice@example.com"}
@@ -108,7 +108,7 @@ func TestT46_ClosedAt(t *testing.T) {
 		{"push failure", func(p *v1.SREProposal) {
 			p.Status.PushFailure = &v1.PushFailure{Reason: "BaseTooOld", At: ts(closedAt)}
 		}, 0, true, closedAt, ReasonPushFailure},
-		{"expired", nil, expiry, true, created.Add(expiry), ReasonExpired},
+		{"Expired", nil, expiry, true, created.Add(expiry), ReasonExpired},
 		{"expiry exactly now", nil, t0.Sub(created), true, t0, ReasonExpired},
 		{"outcome before expiry wins", execution("Executed", closedAt), 100 * time.Hour, true, closedAt, ReasonExecuted},
 		{"expiry before a late outcome wins", execution("Executed", t0.Add(-time.Hour)), expiry, true, created.Add(expiry), ReasonExpired},
@@ -174,17 +174,17 @@ func TestT46_PassDeletesEveryClosureKindAfterRetention(t *testing.T) {
 	old := t0.Add(-1000 * time.Hour)
 	closed := t0.Add(-retention - time.Hour)
 	objs := []client.Object{
-		proposal("executed", old, execution("Executed", closed)),
+		proposal("Executed", old, execution("Executed", closed)),
 		proposal("partial", old, execution("PartiallyExecuted", closed)),
-		proposal("failed", old, execution("Failed", closed)),
-		proposal("dismissed", old, execution("Dismissed", closed)),
+		proposal("Failed", old, execution("Failed", closed)),
+		proposal("Dismissed", old, execution("Dismissed", closed)),
 		proposal("approval-dismissed", old, func(p *v1.SREProposal) {
 			p.Status.Approval = &v1.ApprovalStatus{Phase: v1.ApprovalPhaseDismissed, ActedAt: ts(closed)}
 		}),
 		proposal("push-failure", old, func(p *v1.SREProposal) {
 			p.Status.PushFailure = &v1.PushFailure{At: ts(closed)}
 		}),
-		proposal("expired", t0.Add(-retention-expiry-time.Hour), nil),
+		proposal("Expired", t0.Add(-retention-expiry-time.Hour), nil),
 	}
 	r := pass(fakeClient(t, interceptor.Funcs{}, objs...), t0, retention, expiry)
 	res, err := r.Run(context.Background())

@@ -29,14 +29,14 @@ const listPageSize = 500
 type Reason string
 
 const (
-	ReasonExecuted          Reason = "executed"
-	ReasonPartiallyExecuted Reason = "partially_executed"
-	ReasonFailed            Reason = "failed"
-	ReasonDismissed         Reason = "dismissed"
-	ReasonPRMerged          Reason = "pr_merged"
-	ReasonPRClosed          Reason = "pr_closed"
-	ReasonPushFailure       Reason = "push_failure"
-	ReasonExpired           Reason = "expired"
+	ReasonExecuted          Reason = "Executed"
+	ReasonPartiallyExecuted Reason = "PartiallyExecuted"
+	ReasonFailed            Reason = "Failed"
+	ReasonDismissed         Reason = "Dismissed"
+	ReasonPRMerged          Reason = "PRMerged"
+	ReasonPRClosed          Reason = "PRClosed"
+	ReasonPushFailure       Reason = "PushFailure"
+	ReasonExpired           Reason = "Expired"
 )
 
 // Reasons lists every Reason, for pre-creating metric series.
