@@ -417,7 +417,7 @@ func (tx *Tx) Append(ctx context.Context, key string, drafts ...session.Draft) (
 // wrapping session.ErrIntegrity.
 func (tx *Tx) ReadFrom(ctx context.Context, fromSeq uint64, visit func(session.Record) bool) error {
 	tx.live()
-	return tx.j.scan(ctx, tx.e.id, fromSeq, tx.e.sum.LastSeq, func(r session.Record, _ []byte) bool { return visit(r) })
+	return tx.j.scan(ctx, tx.e.id, fromSeq, tx.e.sum.LastSeq, func(_ uint64, r session.Record, _ []byte) bool { return visit(r) })
 }
 
 // Delete removes the session from the store and from memory.

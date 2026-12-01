@@ -292,8 +292,8 @@ func (a *readAPI) followSession(w http.ResponseWriter, r *http.Request, p authn.
 			if write("id: %d\nevent: record\ndata: %s\n\n", rec.Seq, page.Lines[i]) != nil {
 				return nil
 			}
-			last = rec.Seq
 		}
+		last = page.NextSeq - 1
 		if !page.More {
 			break
 		}

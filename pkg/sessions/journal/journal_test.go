@@ -523,6 +523,58 @@ func TestReadStopsAtTheCommittedLastSeqWhileAnAppendIsUnconfirmed(t *testing.T) 
 	}
 }
 
+// After a break the line content is unverified, so paging must follow store
+// positions: here position 4 holds a copy of seq 2.
+func TestReadPagesPastADuplicatedLineByStorePosition(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	drafts := startDrafts(t, "run_1")
+	for i := range 3 {
+		drafts = append(drafts, draft(t, "run_1", "kaddie-agent", "llm_turn", map[string]int{"i": i}))
+	}
+	_, lines, _, err := session.Seal("ses_d", session.Tail{}, r.clock.Now(), drafts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := session.Rebuild("ses_d", lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.inner.Append(ctx, "ses_d", 0, [][]byte{lines[0], lines[1], lines[2], lines[1], lines[4], lines[5]}); err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := json.Marshal(sum)
+	if err := r.inner.PutSummary(ctx, "ses_d", doc); err != nil {
+		t.Fatal(err)
+	}
+	j := r.newJournal(r.inner)
+	if err := j.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	read := 0
+	for from, pages := uint64(1), 0; ; pages++ {
+		if pages > len(lines) {
+			t.Fatal("paging does not reach the end")
+		}
+		page, err := j.Read(ctx, "ses_d", from, 2, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.NextSeq != from+uint64(len(page.Records)) {
+			t.Fatalf("page from %d with %d records says next %d", from, len(page.Records), page.NextSeq)
+		}
+		read += len(page.Records)
+		if !page.More {
+			break
+		}
+		from = page.NextSeq
+	}
+	if read != len(lines) {
+		t.Fatalf("read %d records, want %d", read, len(lines))
+	}
+}
+
 func TestObserversSeeCommitsInSeqOrder(t *testing.T) {
 	r := newRig(t)
 	var mu sync.Mutex

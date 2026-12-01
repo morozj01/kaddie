@@ -16,7 +16,8 @@ type Page struct {
 	Records []session.Record
 	// Lines are the stored lines of Records, byte for byte.
 	Lines [][]byte
-	// NextSeq is the seq to ask for next.
+	// NextSeq is the seq to ask for next: one past the store position of the
+	// last line read, which a broken transcript's line content cannot move.
 	NextSeq   uint64
 	More      bool
 	Integrity session.Integrity
@@ -30,13 +31,13 @@ func peekPrev(line []byte) string {
 	return h.Prev
 }
 
-// scan reads the lines with fromSeq <= seq <= through and verifies the chain.
-// A page starting after seq 1 reads the line before it to anchor the chain
-// (§11.4).
-// After a break the remaining lines are still visited, decoded without
-// verification (a line that does not decode is visited as a zero Record), and
-// the first break is returned. visit returns false to stop.
-func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, visit func(session.Record, []byte) bool) error {
+// scan reads the lines at store positions fromSeq..through and verifies the
+// chain. A page starting after seq 1 reads the line before it to anchor the
+// chain (§11.4). visit gets each line's position, which is its seq unless the
+// transcript is broken. After a break the remaining lines are still visited,
+// decoded without verification (a line that does not decode is visited as a
+// zero Record), and the first break is returned. visit returns false to stop.
+func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, visit func(pos uint64, r session.Record, line []byte) bool) error {
 	fromSeq = max(fromSeq, 1)
 	anchored := fromSeq >= 2
 	var readFrom uint64
@@ -52,7 +53,8 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 		defer it.Close()
 		var v *session.Verifier
 		for i := uint64(0); it.Next(); i++ {
-			if readFrom+i+1 > through {
+			pos := readFrom + i + 1
+			if pos > through {
 				return nil
 			}
 			line := it.Line()
@@ -68,7 +70,7 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 				}
 				r, verr := v.Next(line)
 				if verr == nil {
-					if !isAnchor && !visit(r, line) {
+					if !isAnchor && !visit(pos, r, line) {
 						return nil
 					}
 					continue
@@ -78,7 +80,7 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 			if err := json.Unmarshal(line, &rec); err != nil {
 				rec = session.Record{}
 			}
-			if !isAnchor && !visit(rec, line) {
+			if !isAnchor && !visit(pos, rec, line) {
 				return nil
 			}
 		}
@@ -107,8 +109,9 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 	e.sumMu.Unlock()
 	page := Page{NextSeq: fromSeq}
 	size := 0
-	broke := j.scan(ctx, sid, fromSeq, through, func(r session.Record, line []byte) bool {
+	broke := j.scan(ctx, sid, fromSeq, through, func(pos uint64, r session.Record, line []byte) bool {
 		if r.Seq == 0 {
+			page.NextSeq = pos + 1
 			return true
 		}
 		if len(page.Records) > 0 && ((maxRecords > 0 && len(page.Records) >= maxRecords) || (maxBytes > 0 && size+len(line) > maxBytes)) {
@@ -118,7 +121,7 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 		page.Records = append(page.Records, r)
 		page.Lines = append(page.Lines, bytes.Clone(line))
 		size += len(line)
-		page.NextSeq = r.Seq + 1
+		page.NextSeq = pos + 1
 		return true
 	})
 	if broke != nil && !errors.Is(broke, ErrStoreUnavailable) {

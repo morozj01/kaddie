@@ -115,8 +115,8 @@ func uintParam(q url.Values, name string, def uint64) (uint64, error) {
 type getResponse struct {
 	Summary session.Summary   `json:"summary"`
 	Records []json.RawMessage `json:"records"`
-	// NextSeq is the fromSeq of the next request: the seq of the last record
-	// in this page, or fromSeq itself when the page is empty.
+	// NextSeq is the fromSeq of the next request: the store position of the
+	// last line read, or fromSeq itself when nothing was read.
 	NextSeq uint64 `json:"nextSeq"`
 	More    bool   `json:"more"`
 }
@@ -162,12 +162,9 @@ func (a *readAPI) getSession(w http.ResponseWriter, r *http.Request, p authn.Pri
 			return err
 		}
 	}
-	resp := getResponse{Summary: redact(after), Records: make([]json.RawMessage, len(page.Lines)), NextSeq: fromSeq, More: page.More}
+	resp := getResponse{Summary: redact(after), Records: make([]json.RawMessage, len(page.Lines)), NextSeq: page.NextSeq - 1, More: page.More}
 	for i, l := range page.Lines {
 		resp.Records[i] = l
-	}
-	if n := len(page.Records); n > 0 {
-		resp.NextSeq = page.Records[n-1].Seq
 	}
 	writeJSON(w, http.StatusOK, resp)
 	return nil

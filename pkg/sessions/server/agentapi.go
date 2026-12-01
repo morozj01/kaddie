@@ -125,8 +125,8 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request, _ authn.Princ
 
 type readResponse struct {
 	Records []json.RawMessage `json:"records"`
-	// NextSeq is the fromSeq of the next request: the seq of the last record
-	// in this page, or fromSeq itself when the page is empty.
+	// NextSeq is the fromSeq of the next request: the store position of the
+	// last line read, or fromSeq itself when nothing was read.
 	NextSeq   uint64            `json:"nextSeq"`
 	More      bool              `json:"more"`
 	Integrity session.Integrity `json:"integrity"`
@@ -157,12 +157,9 @@ func (s *Server) readRun(w http.ResponseWriter, r *http.Request, _ authn.Princip
 	if _, err := s.Sched.Held(runID, token); err != nil {
 		return err
 	}
-	resp := readResponse{Records: make([]json.RawMessage, len(page.Lines)), NextSeq: fromSeq, More: page.More, Integrity: page.Integrity}
+	resp := readResponse{Records: make([]json.RawMessage, len(page.Lines)), NextSeq: page.NextSeq - 1, More: page.More, Integrity: page.Integrity}
 	for i, l := range page.Lines {
 		resp.Records[i] = l
-	}
-	if n := len(page.Records); n > 0 {
-		resp.NextSeq = page.Records[n-1].Seq
 	}
 	writeJSON(w, http.StatusOK, resp)
 	return nil
