@@ -8,8 +8,8 @@ import (
 
 // profile is step 2 for one kind: the built-in rules of base §10.3. It
 // replaces values in obj, marks kept fields with s.keep, and returns an error
-// (a stageParse failure) only when an embedded document it must parse, such
-// as Argo CD helm.values, doesn't parse.
+// (a stageParse failure) only when a parsed embedded document can't be
+// re-serialized.
 type profile func(s *run, obj map[string]any) error
 
 func gk(group, kind string) schema.GroupKind { return schema.GroupKind{Group: group, Kind: kind} }

@@ -149,7 +149,10 @@ func keepValue(s *run, v any, at path) (any, error) {
 
 // parseWalk is "parse the embedded YAML string, walk it, re-serialize". A
 // value that is already structured is walked as it is. The re-serialized
-// text drops comments, which can hold credentials too.
+// text drops comments, which can hold credentials too. A string that doesn't
+// parse (an ApplicationSet's unquoted {{name}} placeholder, tab indentation)
+// is replaced whole by one ClassUnparsed tag, and the rest of the object is
+// still returned.
 func parseWalk(s *run, v any, at path) (any, error) {
 	text, ok := v.(string)
 	if !ok {
@@ -160,7 +163,7 @@ func parseWalk(s *run, v any, at path) (any, error) {
 	}
 	var doc any
 	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
-		return nil, fail(stageParse)
+		return s.tag(ClassUnparsed, text), nil
 	}
 	if doc == nil {
 		return "", nil

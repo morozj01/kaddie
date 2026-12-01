@@ -38,6 +38,9 @@ const (
 	ClassWebhookURL Class = "webhook-url"
 	// ClassSchema: a custom resource field its CRD schema marks as a target.
 	ClassSchema Class = "schema"
+	// ClassUnparsed: an embedded YAML document a profile must parse that
+	// doesn't parse, replaced whole.
+	ClassUnparsed Class = "unparsed"
 )
 
 // tagPattern matches a whole tag. The walker leaves a tag alone, so a value a

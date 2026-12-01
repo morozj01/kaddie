@@ -355,29 +355,60 @@ func TestT32_OpenTelemetryConfigAsAMapIsWalked(t *testing.T) {
 	}
 }
 
-func TestT32_UnparsableEmbeddedYAMLFailsTheRead(t *testing.T) {
+func TestT32_UnparsableEmbeddedYAMLIsTaggedWhole(t *testing.T) {
 	for _, tc := range []struct {
-		gvk schema.GroupVersionKind
-		obj map[string]any
+		name, field, sibling string
+		gvk                  schema.GroupVersionKind
+		obj                  map[string]any
 	}{
 		{
+			"argocd-unclosed", "spec.source.helm.values", "spec.source.repoURL",
 			schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Application"},
-			map[string]any{"spec": map[string]any{"source": map[string]any{"helm": map[string]any{"values": "a: [unclosed planted-secret-value"}}}},
+			map[string]any{"spec": map[string]any{"source": map[string]any{
+				"repoURL": "https://charts.example.com",
+				"helm":    map[string]any{"values": "a: [unclosed planted-secret-value"},
+			}}},
 		},
 		{
+			"applicationset-placeholder", "spec.template.spec.source.helm.values", "spec.template.spec.source.repoURL",
+			schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "ApplicationSet"},
+			map[string]any{"spec": map[string]any{"template": map[string]any{"spec": map[string]any{"source": map[string]any{
+				"repoURL": "https://charts.example.com",
+				"helm":    map[string]any{"values": "cluster: {{name}}\npassword: planted-secret-value\n"},
+			}}}}},
+		},
+		{
+			"otel-config", "spec.config", "spec.mode",
 			schema.GroupVersionKind{Group: "opentelemetry.io", Version: "v1beta1", Kind: "OpenTelemetryCollector"},
-			map[string]any{"spec": map[string]any{"config": "key: value: planted-secret-value: x"}},
+			map[string]any{"spec": map[string]any{"mode": "deployment", "config": "key: value: planted-secret-value: x"}},
 		},
 		{
+			"flux-patch", "spec.postRenderers[0].kustomize.patches[0].patch", "spec.postRenderers[0].kustomize.patches[0].target.kind",
 			schema.GroupVersionKind{Group: "helm.toolkit.fluxcd.io", Version: "v2", Kind: "HelmRelease"},
 			map[string]any{"spec": map[string]any{"postRenderers": []any{map[string]any{"kustomize": map[string]any{
-				"patches": []any{map[string]any{"patch": "- op: [planted-secret-value"}},
+				"patches": []any{map[string]any{"patch": "- op: [planted-secret-value", "target": map[string]any{"kind": "Deployment"}}},
 			}}}}},
 		},
 	} {
-		r := newRedactor(t, noCRDs)
-		before := failures(t, r)
-		got, err := r.RedactObject(ctx, tc.gvk, tc.obj)
-		assertDropped(t, r, before, got, err)
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRedactor(t, noCRDs)
+			before := failures(t, r)
+			out, err := r.RedactObject(ctx, tc.gvk, tc.obj)
+			if err != nil {
+				t.Fatalf("RedactObject: %v", err)
+			}
+			if got := failures(t, r); got != before {
+				t.Errorf("failures = %v, want %v", got, before)
+			}
+			if got := toJSON(t, out); strings.Contains(got, "planted-secret-value") {
+				t.Errorf("the unparsable field leaked: %s", got)
+			}
+			if got, _ := mustLookup(t, out, tc.field).(string); !strings.HasPrefix(got, "<redacted:unparsed:") {
+				t.Errorf("%s = %q, want one unparsed tag", tc.field, got)
+			}
+			if got, want := mustLookup(t, out, tc.sibling), mustLookup(t, tc.obj, tc.sibling); got != want {
+				t.Errorf("%s = %v, want %v unchanged", tc.sibling, got, want)
+			}
+		})
 	}
 }
