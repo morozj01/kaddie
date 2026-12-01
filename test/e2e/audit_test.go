@@ -16,8 +16,10 @@ type auditEvent struct {
 	Stage   string `json:"stage"`
 	Verb    string `json:"verb"`
 	User    struct {
-		Username string   `json:"username"`
-		Groups   []string `json:"groups"`
+		Username string              `json:"username"`
+		UID      string              `json:"uid"`
+		Groups   []string            `json:"groups"`
+		Extra    map[string][]string `json:"extra"`
 	} `json:"user"`
 	ImpersonatedUser *struct {
 		Username string `json:"username"`
