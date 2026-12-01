@@ -330,6 +330,46 @@ func TestHS12_DriverSidecarIsolation(t *testing.T) {
 	}
 }
 
+func mountPath(t *testing.T, c map[string]any, volume string) string {
+	t.Helper()
+	ms, _ := c["volumeMounts"].([]any)
+	for _, m := range ms {
+		if mm := m.(map[string]any); mm["name"] == volume {
+			return mm["mountPath"].(string)
+		}
+	}
+	t.Fatalf("%s doesn't mount %s", c["name"], volume)
+	return ""
+}
+
+// TestSessionsStoreSocketIsSharedAtItsDirectory: both containers mount the
+// socket volume at the directory of sessions.store.socket, so kaddie-sessions
+// finds the socket the driver creates wherever the value puts it.
+func TestSessionsStoreSocketIsSharedAtItsDirectory(t *testing.T) {
+	for _, tc := range []struct{ socket, dir string }{
+		{"", "/var/run/kaddie/store"},
+		{"/run/kaddie-driver/s.sock", "/run/kaddie-driver"},
+	} {
+		t.Run(tc.dir, func(t *testing.T) {
+			var args []string
+			if tc.socket != "" {
+				args = []string{"--set", "sessions.store.socket=" + tc.socket}
+			}
+			spec := podSpec(t, sessionsDeployment(t, args...))
+			for _, name := range []string{"kaddie-sessions", "store-driver"} {
+				if got := mountPath(t, containerNamed(t, spec, name), "store-socket"); got != tc.dir {
+					t.Errorf("%s mounts store-socket at %s, want %s", name, got, tc.dir)
+				}
+			}
+		})
+	}
+	for _, socket := range []string{"store.sock", "/store.sock"} {
+		if _, err := helmTemplate(chartDir, "--set", "sessions.store.socket="+socket); err == nil || !strings.Contains(err.Error(), "/sessions/store/socket") {
+			t.Errorf("socket %q: %v, want a refusal naming sessions.store.socket", socket, err)
+		}
+	}
+}
+
 func TestSessionsArgsPortsAndProbes(t *testing.T) {
 	spec := podSpec(t, sessionsDeployment(t))
 	sess := containerNamed(t, spec, "kaddie-sessions")

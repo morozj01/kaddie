@@ -264,7 +264,8 @@
               ]
             },
             "socket": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^/[^/]+(/[^/]+)*/[^/]+$"
             },
             "filesystem": {
               "type": "object",

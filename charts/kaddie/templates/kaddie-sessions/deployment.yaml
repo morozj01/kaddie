@@ -61,7 +61,7 @@ spec:
             {{- toYaml $restricted | nindent 12 }}
           volumeMounts:
             - { name: config, mountPath: /etc/kaddie-sessions, readOnly: true }
-            - { name: store-socket, mountPath: /var/run/kaddie/store }
+            - { name: store-socket, mountPath: {{ dir $s.store.socket }} }
             - { name: sa-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
             - { name: tls, mountPath: /var/run/secrets/kaddie/tls, readOnly: true }
         - name: store-driver
