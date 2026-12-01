@@ -18,10 +18,13 @@ import (
 )
 
 // FollowSession (Session Store §8.4, §11.3). A stream replays the records
-// after fromSeq from the store, then follows the journal's commits. The stream
-// is registered with the hub before the replay reads, so a record committed
-// during the replay is queued and one the replay already sent is skipped by
-// seq: no gap and no duplicate across the switch.
+// after fromSeq from the store, then follows the journal's commits. The replay
+// reads only through the lastSeq of a summary that passed the visibility
+// check; to go further it re-reads the summary and checks it again whenever
+// the scope grew, as the live loop does with each queued summary. The stream
+// is registered with the hub before the first summary is read, so a record
+// committed during the replay is queued and one the replay already sent is
+// skipped by seq: no gap and no duplicate across the switch.
 
 // Reasons a stream ends, as the `end` event reports them.
 const (
@@ -268,6 +271,21 @@ func (a *readAPI) followSession(w http.ResponseWriter, r *http.Request, p authn.
 		return nil
 	}
 	end := func(reason string) { _ = write("event: end\ndata: {\"reason\":%q}\n\n", reason) }
+	// stillVisible re-runs the check on s when s reaches beyond what was
+	// checked, and ends the stream with VisibilityLost on a denial.
+	stillVisible := func(s session.Summary) bool {
+		if !grew(checked, s) {
+			return true
+		}
+		if err := a.visible(ctx, p, s); err != nil {
+			if ctx.Err() == nil {
+				end(EndVisibilityLost)
+			}
+			return false
+		}
+		checked = scopeOf(s)
+		return true
+	}
 	sendSummary := func(s session.Summary) error {
 		b, _ := json.Marshal(redact(s))
 		return write("event: summary\ndata: %s\n\n", b)
@@ -278,8 +296,9 @@ func (a *readAPI) followSession(w http.ResponseWriter, r *http.Request, p authn.
 	if sendSummary(sum) != nil {
 		return nil
 	}
+	through := sum.LastSeq
 	for {
-		page, err := a.s.Journal.Read(ctx, id, last+1, 0, readPageBytes)
+		page, err := a.s.Journal.Read(ctx, id, last+1, through, 0, readPageBytes)
 		switch {
 		case errors.Is(err, journal.ErrNotFound):
 			end(EndDeleted)
@@ -294,9 +313,21 @@ func (a *readAPI) followSession(w http.ResponseWriter, r *http.Request, p authn.
 			}
 		}
 		last = page.NextSeq - 1
-		if !page.More {
+		if page.More {
+			continue
+		}
+		cur, err := a.s.Journal.Summary(id)
+		if err != nil {
+			end(EndDeleted)
+			return nil
+		}
+		if cur.LastSeq <= through {
 			break
 		}
+		if !stillVisible(cur) {
+			return nil
+		}
+		through = cur.LastSeq
 	}
 	st.notify()
 
@@ -314,14 +345,8 @@ func (a *readAPI) followSession(w http.ResponseWriter, r *http.Request, p authn.
 		case <-st.wake:
 		}
 		recs, sum, reason := st.take()
-		if sum != nil && grew(checked, *sum) {
-			if err := a.visible(ctx, p, *sum); err != nil {
-				if ctx.Err() == nil {
-					end(EndVisibilityLost)
-				}
-				return nil
-			}
-			checked = scopeOf(*sum)
+		if sum != nil && !stillVisible(*sum) {
+			return nil
 		}
 		for _, rec := range recs {
 			if rec.Seq <= last {

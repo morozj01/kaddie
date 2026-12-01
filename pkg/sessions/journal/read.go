@@ -102,23 +102,28 @@ type tip struct {
 	hash string
 }
 
-// Read returns one page of a session's records starting at fromSeq: at most
-// maxRecords and maxBytes (zero means no limit) but always at least one
-// record when any is left. It never returns a record past the committed
-// lastSeq: a line whose append is still unconfirmed (§11.1 step 6) is not
-// part of the session yet. The chain is verified, and a read that reaches the
-// committed lastSeq checks that the line there exists and carries the
-// summary's lastHash, so a truncated tail is a break too. On a break the
+// Read returns one page of a session's records from fromSeq through
+// throughSeq: at most maxRecords and maxBytes (zero means no limit) but always
+// at least one record when any is left. It never returns a record past the
+// committed lastSeq, and a throughSeq of zero means that lastSeq: a line whose
+// append is still unconfirmed (§11.1 step 6) is not part of the session yet.
+// The chain is verified, and a read that reaches the committed lastSeq checks
+// that the line there exists and carries the summary's lastHash, so a
+// truncated tail is a break too. On a break the
 // session is marked IntegrityFailed and the data is still returned.
-func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecords, maxBytes int) (Page, error) {
+func (j *Journal) Read(ctx context.Context, sid string, fromSeq, throughSeq uint64, maxRecords, maxBytes int) (Page, error) {
 	e := j.lookup(sid)
 	if e == nil {
 		return Page{}, ErrNotFound
 	}
 	fromSeq = max(fromSeq, 1)
 	e.sumMu.Lock()
-	through, lastHash := e.view.LastSeq, e.view.LastHash
+	committed, lastHash := e.view.LastSeq, e.view.LastHash
 	e.sumMu.Unlock()
+	through := committed
+	if throughSeq > 0 {
+		through = min(throughSeq, committed)
+	}
 	page := Page{NextSeq: fromSeq}
 	size := 0
 	end, broke := j.scan(ctx, sid, fromSeq, through, func(pos uint64, r session.Record, line []byte) bool {
@@ -140,7 +145,7 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 		switch {
 		case end.pos < through:
 			broke = fmt.Errorf("%w: transcript ends at seq %d, before the committed lastSeq %d", session.ErrIntegrity, end.pos, through)
-		case end.hash != lastHash:
+		case through == committed && end.hash != lastHash:
 			broke = fmt.Errorf("%w: the line at lastSeq %d does not carry the summary's lastHash", session.ErrIntegrity, through)
 		}
 	}

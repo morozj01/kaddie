@@ -165,7 +165,7 @@ func (e *env) expire(c *queue.Claim) {
 
 func (e *env) records(sid string) []session.Record {
 	e.t.Helper()
-	page, err := e.j.Read(context.Background(), sid, 1, 0, 0)
+	page, err := e.j.Read(context.Background(), sid, 1, 0, 0, 0)
 	if err != nil {
 		e.t.Fatalf("read %s: %v", sid, err)
 	}

@@ -150,7 +150,7 @@ func (s *Server) readRun(w http.ResponseWriter, r *http.Request, _ authn.Princip
 	if err != nil {
 		return err
 	}
-	page, err := s.Journal.Read(r.Context(), sid, fromSeq+1, 0, readPageBytes)
+	page, err := s.Journal.Read(r.Context(), sid, fromSeq+1, 0, 0, readPageBytes)
 	if err != nil {
 		return err
 	}

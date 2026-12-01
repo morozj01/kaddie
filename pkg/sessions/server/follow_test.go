@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	authzv1 "k8s.io/api/authorization/v1"
 
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session"
@@ -486,6 +487,55 @@ func TestFollowSession_NamespaceGrowthPastTheViewersAccessEndsWithVisibilityLost
 			}
 		})
 	}
+}
+
+// A record committed while the stream checks visibility is past the summary
+// that check approved. Here it widens the session to a namespace the viewer
+// cannot read, so the replay must stop at the checked summary and the stream
+// end VisibilityLost without sending it.
+func TestFollowSession_ReplaySendsNothingCommittedAfterItsVisibilityCheck(t *testing.T) {
+	e := newEnv(t)
+	g := e.useGrants()
+	g.set("onlya", "a")
+	in := e.newInstance()
+	c := in.startAndClaim("hello")
+	if r := in.appendRecords(c, 1, toolCall([]string{"a"}, false)); r.Status != http.StatusOK {
+		t.Fatalf("append: %d %s", r.Status, r.Body)
+	}
+	checked := uint64(len(in.env.transcript(c.SessionID)))
+
+	checking, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	e.access.Decide = func(spec authzv1.SubjectAccessReviewSpec) (bool, error) {
+		if a := spec.ResourceAttributes; spec.User == "onlya" && a.Resource == "pods" && a.Namespace == "a" {
+			once.Do(func() {
+				close(checking)
+				<-release
+			})
+		}
+		return g.decide(spec)
+	}
+	opened := make(chan *sseStream, 1)
+	go func() { opened <- openFollow(t, in, "onlya", c.SessionID, nil) }()
+	select {
+	case <-checking:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the visibility check never ran")
+	}
+	if r := in.appendRecords(c, 2, toolCall([]string{"secret"}, false), note("SECRET-POD-LOG")); r.Status != http.StatusOK {
+		t.Fatalf("append: %d %s", r.Status, r.Body)
+	}
+	close(release)
+
+	s := <-opened
+	if s.status != http.StatusOK {
+		t.Fatalf("follow: %d %s", s.status, s.body)
+	}
+	reason, sent := s.end()
+	if reason != server.EndVisibilityLost {
+		t.Fatalf("stream ended with %q", reason)
+	}
+	contiguous(t, sent, 1, checked)
 }
 
 func TestFollowSession_DeleteEndsOpenStreamsWithDeleted(t *testing.T) {

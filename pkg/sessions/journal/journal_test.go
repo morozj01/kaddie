@@ -128,7 +128,7 @@ func TestAppendBuildsTheChainAndTheSummary(t *testing.T) {
 		t.Fatalf("res %+v err %v", res, err)
 	}
 
-	page, err := r.j.Read(context.Background(), "ses_a", 1, 0, 0)
+	page, err := r.j.Read(context.Background(), "ses_a", 1, 0, 0, 0)
 	if err != nil || len(page.Records) != 4 || page.More || page.Integrity != session.IntegrityOk {
 		t.Fatalf("page %+v err %v", page, err)
 	}
@@ -234,7 +234,7 @@ func TestAnUnsyncedSessionResyncsBeforeAnyOtherWrite(t *testing.T) {
 	if got := r.storedLines("ses_a"); got != 5 {
 		t.Fatalf("stored %d lines", got)
 	}
-	page, _ := r.j.Read(context.Background(), "ses_a", 1, 0, 0)
+	page, _ := r.j.Read(context.Background(), "ses_a", 1, 0, 0, 0)
 	if page.Integrity != session.IntegrityOk || len(page.Records) != 5 {
 		t.Fatalf("page %+v", page)
 	}
@@ -327,7 +327,7 @@ func (r *rig) create2(t *testing.T, sid string) {
 func TestSizeLimitsComeFromTheStore(t *testing.T) {
 	r := newRig(t)
 	r.create("ses_a")
-	page, _ := r.j.Read(context.Background(), "ses_a", 1, 0, 0)
+	page, _ := r.j.Read(context.Background(), "ses_a", 1, 0, 0, 0)
 	used := 0
 	for _, l := range page.Lines {
 		used += len(l)
@@ -462,7 +462,7 @@ func TestReadPagesAreAnchoredAndAlwaysMakeProgress(t *testing.T) {
 	var seen []uint64
 	next := uint64(1)
 	for {
-		page, err := r.j.Read(ctx, "ses_a", next, 4, 0)
+		page, err := r.j.Read(ctx, "ses_a", next, 0, 4, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -478,15 +478,15 @@ func TestReadPagesAreAnchoredAndAlwaysMakeProgress(t *testing.T) {
 		t.Fatalf("seen %v", seen)
 	}
 
-	page, err := r.j.Read(ctx, "ses_a", 5, 0, 1)
+	page, err := r.j.Read(ctx, "ses_a", 5, 0, 0, 1)
 	if err != nil || len(page.Records) != 1 || page.Records[0].Seq != 5 || !page.More || page.NextSeq != 6 {
 		t.Fatalf("byte limit still returns one record: %+v %v", page, err)
 	}
-	past, err := r.j.Read(ctx, "ses_a", 50, 0, 0)
+	past, err := r.j.Read(ctx, "ses_a", 50, 0, 0, 0)
 	if err != nil || len(past.Records) != 0 || past.More {
 		t.Fatalf("past the end: %+v %v", past, err)
 	}
-	if _, err := r.j.Read(ctx, "ses_zz", 1, 0, 0); !errors.Is(err, journal.ErrNotFound) {
+	if _, err := r.j.Read(ctx, "ses_zz", 1, 0, 0, 0); !errors.Is(err, journal.ErrNotFound) {
 		t.Fatalf("unknown session: %v", err)
 	}
 }
@@ -503,22 +503,22 @@ func TestReadStopsAtTheCommittedLastSeqWhileAnAppendIsUnconfirmed(t *testing.T) 
 		t.Fatalf("stored %d lines, want the unconfirmed one durable", got)
 	}
 
-	page, err := r.j.Read(ctx, "ses_a", 1, 0, 0)
+	page, err := r.j.Read(ctx, "ses_a", 1, 0, 0, 0)
 	if err != nil || len(page.Records) != 3 || page.More || page.NextSeq != 4 {
 		t.Fatalf("page %+v err %v", page, err)
 	}
-	page, err = r.j.Read(ctx, "ses_a", 3, 1, 0)
+	page, err = r.j.Read(ctx, "ses_a", 3, 0, 1, 0)
 	if err != nil || len(page.Records) != 1 || page.More || page.NextSeq != 4 {
 		t.Fatalf("a full page ending at the committed lastSeq says more: %+v %v", page, err)
 	}
-	if past, err := r.j.Read(ctx, "ses_a", 4, 0, 0); err != nil || len(past.Records) != 0 || past.More {
+	if past, err := r.j.Read(ctx, "ses_a", 4, 0, 0, 0); err != nil || len(past.Records) != 0 || past.More {
 		t.Fatalf("read from the unconfirmed seq: %+v %v", past, err)
 	}
 
 	if _, err := r.note("ses_a", "", "next"); err != nil {
 		t.Fatal(err)
 	}
-	if page, err := r.j.Read(ctx, "ses_a", 1, 0, 0); err != nil || len(page.Records) != 5 {
+	if page, err := r.j.Read(ctx, "ses_a", 1, 0, 0, 0); err != nil || len(page.Records) != 5 {
 		t.Fatalf("after the resync commits the line: %+v %v", page, err)
 	}
 }
@@ -557,7 +557,7 @@ func TestReadPagesPastADuplicatedLineByStorePosition(t *testing.T) {
 		if pages > len(lines) {
 			t.Fatal("paging does not reach the end")
 		}
-		page, err := j.Read(ctx, "ses_d", from, 2, 0)
+		page, err := j.Read(ctx, "ses_d", from, 0, 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -654,7 +654,7 @@ func TestIntegrityBreakMarksTheSummaryAndStillReturnsTheRecords(t *testing.T) {
 	if err := second.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	page, err := second.Read(ctx, "ses_t", 1, 0, 0)
+	page, err := second.Read(ctx, "ses_t", 1, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -672,7 +672,7 @@ func TestIntegrityBreakMarksTheSummaryAndStillReturnsTheRecords(t *testing.T) {
 	if err := json.Unmarshal(b, &stored); err != nil || stored.Integrity != session.IntegrityFailed {
 		t.Fatalf("stored summary %v %+v", err, stored)
 	}
-	if _, err := second.Read(ctx, "ses_t", 1, 0, 0); err != nil || testutil.ToFloat64(r.m.IntegrityFailures) != 1 {
+	if _, err := second.Read(ctx, "ses_t", 1, 0, 0, 0); err != nil || testutil.ToFloat64(r.m.IntegrityFailures) != 1 {
 		t.Fatal("a second read counted the same failure again")
 	}
 }
@@ -710,7 +710,7 @@ func TestReadReportsATranscriptThatDoesNotReachTheSummaryAsIntegrityFailed(t *te
 				t.Fatal(err)
 			}
 
-			page, err := j.Read(ctx, "ses_t", 1, 0, 0)
+			page, err := j.Read(ctx, "ses_t", 1, 0, 0, 0)
 			if err != nil {
 				t.Fatal(err)
 			}

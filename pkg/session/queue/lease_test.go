@@ -550,7 +550,7 @@ func TestConcurrentWritersKeepEveryChainIntactAndTheSummaryEqualToItsFold(t *tes
 		mustEnd(t, e, c, session.OutcomeCompleted, "Done")
 	}
 	for _, c := range claims {
-		page, err := e.j.Read(ctx, c.SessionID, 1, 0, 0)
+		page, err := e.j.Read(ctx, c.SessionID, 1, 0, 0, 0)
 		if err != nil || page.Integrity != session.IntegrityOk {
 			t.Fatalf("read %s: %v %s", c.SessionID, err, page.Integrity)
 		}

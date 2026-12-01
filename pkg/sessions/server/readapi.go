@@ -149,7 +149,7 @@ func (a *readAPI) getSession(w http.ResponseWriter, r *http.Request, p authn.Pri
 	if err := a.visible(r.Context(), p, sum); err != nil {
 		return err
 	}
-	page, err := a.s.Journal.Read(r.Context(), id, fromSeq+1, int(limit), readPageBytes)
+	page, err := a.s.Journal.Read(r.Context(), id, fromSeq+1, 0, int(limit), readPageBytes)
 	if err != nil {
 		return err
 	}
