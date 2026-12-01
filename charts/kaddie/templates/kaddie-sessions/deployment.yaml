@@ -12,12 +12,7 @@ metadata:
 spec:
   replicas: {{ $s.replicas }}
   strategy:
-    {{- if eq $s.store.driver "filesystem" }}
     type: Recreate
-    {{- else }}
-    type: RollingUpdate
-    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
-    {{- end }}
   selector:
     matchLabels:
       {{- include "kaddie.sessions.selectorLabels" . | nindent 6 }}
@@ -37,17 +32,6 @@ spec:
         runAsGroup: 65532
         fsGroup: 65532
         seccompProfile: { type: RuntimeDefault }
-      {{- if ge (int $s.replicas) 2 }}
-      topologySpreadConstraints:
-        {{- range $key := list "kubernetes.io/hostname" "topology.kubernetes.io/zone" }}
-        - maxSkew: 1
-          topologyKey: {{ $key }}
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              {{- include "kaddie.sessions.selectorLabels" $ | nindent 14 }}
-        {{- end }}
-      {{- end }}
       containers:
         - name: kaddie-sessions
           image: {{ include "kaddie.sessions.imageRef" (dict "name" "sessions.image" "image" $s.image) }}

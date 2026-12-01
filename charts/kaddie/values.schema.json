@@ -134,15 +134,6 @@
           "type": "integer",
           "minimum": 0
         },
-        "pdb": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            }
-          }
-        },
         "tls": {
           "type": "object",
           "additionalProperties": false,

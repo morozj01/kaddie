@@ -80,62 +80,52 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// TestHS12_SingleReplicaChart: at one replica the chart renders no PDB and
-// uses Recreate; two replicas with the filesystem driver are refused, and a
-// networked driver at two replicas gets the PDB, spreading and a rolling update.
+// TestHS12_SingleReplicaChart: v1 runs one replica (review decision R5). The
+// chart renders no PDB or spreading and uses Recreate with every driver, so a
+// rollout never has a Ready non-leader beside the leader, and it refuses any
+// other replica count.
 func TestHS12_SingleReplicaChart(t *testing.T) {
-	gitopsModes(t, func(t *testing.T, _ bool, args []string) {
-		objs := render(t, chartDir, args...)
-		if find(objs, "PodDisruptionBudget", "kaddie-sessions") != nil {
-			t.Error("a PodDisruptionBudget is rendered at replicas 1")
-		}
-		d := find(objs, "Deployment", "kaddie-sessions")
-		if d == nil {
-			t.Fatal("no kaddie-sessions Deployment")
-		}
-		if r := nestedInt(d.Object, "spec", "replicas"); r != 1 {
-			t.Errorf("replicas = %d, want 1", r)
-		}
-		if s, _, _ := unstructured.NestedString(d.Object, "spec", "strategy", "type"); s != "Recreate" {
-			t.Errorf("strategy = %q, want Recreate with the filesystem driver", s)
-		}
-		if _, found := podSpec(t, d)["topologySpreadConstraints"]; found {
-			t.Error("topologySpreadConstraints rendered at replicas 1")
-		}
-	})
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"filesystem", nil},
+		{"custom", customImageArgs},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gitopsModes(t, func(t *testing.T, _ bool, args []string) {
+				objs := render(t, chartDir, append(slices.Clone(args), tc.args...)...)
+				if find(objs, "PodDisruptionBudget", "kaddie-sessions") != nil {
+					t.Error("a PodDisruptionBudget is rendered")
+				}
+				d := find(objs, "Deployment", "kaddie-sessions")
+				if d == nil {
+					t.Fatal("no kaddie-sessions Deployment")
+				}
+				if r := nestedInt(d.Object, "spec", "replicas"); r != 1 {
+					t.Errorf("replicas = %d, want 1", r)
+				}
+				strategy, _, _ := unstructured.NestedMap(d.Object, "spec", "strategy")
+				if !reflect.DeepEqual(strategy, map[string]any{"type": "Recreate"}) {
+					t.Errorf("strategy = %v, want Recreate", strategy)
+				}
+				if _, found := podSpec(t, d)["topologySpreadConstraints"]; found {
+					t.Error("topologySpreadConstraints rendered")
+				}
+			})
 
-	_, err := helmTemplate(chartDir, "--set", "sessions.replicas=2")
-	if err == nil {
-		t.Fatal("replicas 2 with the filesystem driver rendered, want a refusal")
-	}
-	for _, want := range []string{"sessions.replicas", "filesystem", "must be 1"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("refusal %q doesn't contain %q", err, want)
-		}
-	}
-
-	args := append([]string{"--set", "sessions.replicas=2"}, customImageArgs...)
-	objs := render(t, chartDir, args...)
-	pdb := find(objs, "PodDisruptionBudget", "kaddie-sessions")
-	if pdb == nil {
-		t.Fatal("no PDB at replicas 2 with a networked driver")
-	}
-	if m := nestedInt(pdb.Object, "spec", "minAvailable"); m != 1 {
-		t.Errorf("minAvailable = %d, want 1", m)
-	}
-	d := find(objs, "Deployment", "kaddie-sessions")
-	if s, _, _ := unstructured.NestedString(d.Object, "spec", "strategy", "type"); s != "RollingUpdate" {
-		t.Errorf("strategy = %q, want RollingUpdate", s)
-	}
-	if mu := nestedInt(d.Object, "spec", "strategy", "rollingUpdate", "maxSurge"); mu != 1 {
-		t.Errorf("maxSurge = %d, want 1", mu)
-	}
-	if tsc, _ := podSpec(t, d)["topologySpreadConstraints"].([]any); len(tsc) != 2 {
-		t.Errorf("topologySpreadConstraints = %d, want hostname and zone", len(tsc))
-	}
-	off := append(slices.Clone(args), "--set", "sessions.pdb.enabled=false")
-	if find(render(t, chartDir, off...), "PodDisruptionBudget", "kaddie-sessions") != nil {
-		t.Error("PDB rendered with sessions.pdb.enabled=false")
+			for _, n := range []string{"2", "3"} {
+				_, err := helmTemplate(chartDir, append([]string{"--set", "sessions.replicas=" + n}, tc.args...)...)
+				if err == nil {
+					t.Fatalf("replicas %s rendered, want a refusal", n)
+				}
+				for _, want := range []string{"sessions.replicas", "must be 1", "T11.8 (v1.2)"} {
+					if !strings.Contains(err.Error(), want) {
+						t.Errorf("replicas %s: refusal %q doesn't contain %q", n, err, want)
+					}
+				}
+			}
+		})
 	}
 }
 

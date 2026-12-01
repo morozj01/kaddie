@@ -31,8 +31,8 @@ app.kubernetes.io/name: kaddie-sessions
 {{/* Session Store §3.5 and §4 chart refusals. Included from the Deployment. */}}
 {{- define "kaddie.sessions.validate" -}}
 {{- $s := .Values.sessions -}}
-{{- if and (eq $s.store.driver "filesystem") (gt (int $s.replicas) 1) -}}
-{{- fail (printf "sessions.replicas is %d but sessions.store.driver is filesystem: its ReadWriteOnce volume attaches to one pod, so replicas must be 1 (a networked driver arrives in v1.2)" (int $s.replicas)) -}}
+{{- if ne (int $s.replicas) 1 -}}
+{{- fail (printf "sessions.replicas is %d: it must be 1, because v1 has no standby forwarding and a second replica would answer every request NotLeader; several replicas arrive with T11.8 (v1.2)" (int $s.replicas)) -}}
 {{- end -}}
 {{- if not (kindIs "invalid" $s.retentionDays) -}}
 {{- if or (lt (int $s.retentionDays) 1) (gt (int $s.retentionDays) 3650) -}}

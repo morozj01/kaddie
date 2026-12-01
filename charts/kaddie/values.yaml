@@ -35,7 +35,8 @@ proposals:
   expirySeconds: 0
 
 sessions:
-  # 1 with the filesystem driver, the only v1 driver (Session Store §3.5).
+  # Must be 1: several replicas need standby forwarding, which arrives with
+  # T11.8 (v1.2).
   replicas: 1
   # Images are pinned by digest. The all-zero digest below is a placeholder
   # that renders but pulls nothing: set the real digest at install time.
@@ -47,9 +48,6 @@ sessions:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
   terminationGracePeriodSeconds: 45
-  pdb:
-    # Renders a PodDisruptionBudget (minAvailable 1) only at replicas >= 2.
-    enabled: true
   tls:
     # Installer-supplied kubernetes.io/tls Secret mounted at
     # /var/run/secrets/kaddie/tls.
