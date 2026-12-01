@@ -443,6 +443,9 @@ func (j *Journal) Delete(ctx context.Context, sid string) error {
 }
 
 func (j *Journal) deleteLocked(ctx context.Context, e *entry) error {
+	if j.fenced.Load() {
+		return ErrLostLeadership
+	}
 	e.sumMu.Lock()
 	e.deleted = true
 	e.sumMu.Unlock()

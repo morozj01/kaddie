@@ -3,6 +3,7 @@ package journal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -38,7 +39,7 @@ func (e *entry) publishLocked(j *Journal, flush bool) {
 
 // flushLoop keeps at most one PutSummary in flight per entry and at most one
 // per SummaryInterval, always writing the latest view, and retries failures
-// with backoff.
+// with backoff until the journal is fenced.
 func (j *Journal) flushLoop(e *entry, delay time.Duration) {
 	var backoff time.Duration
 	for {
@@ -58,6 +59,10 @@ func (j *Journal) flushLoop(e *entry, delay time.Duration) {
 		e.sumMu.Lock()
 		e.lastPut = time.Now()
 		switch {
+		case errors.Is(err, ErrLostLeadership):
+			e.flushing = false
+			e.sumMu.Unlock()
+			return
 		case err != nil:
 			e.dirty = true
 			backoff = min(max(backoff*2, j.cfg.SummaryInterval), maxSummaryBackoff)
@@ -107,6 +112,9 @@ func (j *Journal) putOnce(ctx context.Context, e *entry) error {
 func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
 	e.putMu.Lock()
 	defer e.putMu.Unlock()
+	if j.fenced.Load() {
+		return ErrLostLeadership
+	}
 	e.sumMu.Lock()
 	if force && e.owed <= e.stored {
 		e.sumMu.Unlock()

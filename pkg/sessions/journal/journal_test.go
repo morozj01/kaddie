@@ -313,6 +313,36 @@ func TestInjectedConflictFencesTheJournal(t *testing.T) {
 	r.create2(t, "ses_b")
 }
 
+func TestAFencedJournalStopsWritingSummariesAndDeletingSessions(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.create("ses_a")
+	if err := r.j.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r.store.FailPutSummaries(1 << 20)
+	if _, err := r.note("ses_a", "", "its summary write keeps failing"); err != nil {
+		t.Fatal(err)
+	}
+	r.store.FailAppends(journaltest.Conflict, 1)
+	if _, err := r.note("ses_a", "", "fenced"); !errors.Is(err, journal.ErrLostLeadership) {
+		t.Fatal(err)
+	}
+
+	time.Sleep(100 * time.Millisecond)
+	settled := r.store.PutSummaryCalls()
+	time.Sleep(400 * time.Millisecond)
+	if n := r.store.PutSummaryCalls() - settled; n != 0 {
+		t.Fatalf("%d summary writes after the journal was fenced", n)
+	}
+	if err := r.j.Delete(ctx, "ses_a"); !errors.Is(err, journal.ErrLostLeadership) {
+		t.Fatalf("delete on a fenced journal: %v", err)
+	}
+	if r.storedLines("ses_a") == 0 {
+		t.Fatal("a fenced journal deleted a session")
+	}
+}
+
 func (r *rig) create2(t *testing.T, sid string) {
 	t.Helper()
 	err := r.j.Do(context.Background(), sid, journal.MustCreate, func(tx *journal.Tx) error {
