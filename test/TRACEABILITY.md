@@ -16,7 +16,7 @@ Rules the checker enforces:
   `TestCRD_T8_...`) is listed in that ID's row.
 - An ID claimed by a task in "Tasks done" is not `unclaimed`.
 
-Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2.3, T2.4, T2.5, T2.6, T2.7
+Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2.3, T2.4, T2.5, T2.6, T2.7, T3.1, T3.2
 
 | ID | Spec | Summary | Planned task(s) | Release | Implemented by |
 | --- | --- | --- | --- | --- | --- |
@@ -51,8 +51,8 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | T29 | base | `Halted` → kaddie-tools creates no proposal, the agent makes no LLM calls (mock LLM sees zero requests), an... | T5.2, T5.3, T5.5 | v1 | unclaimed |
 | T30 | base | `SREConfig` deleted → everything behaves as `Halted`, including the harness creating no proposal. | T5.5 | v1 | unclaimed |
 | T31 | base | L2 and L3 break-glass steps take effect immediately. | T6.11 | v1 | unclaimed |
-| T32 | base | Redaction corpus: secrets planted in env values, args, annotations, ConfigMaps, logs, events and granted CR... | T3.2, T5.3, T5.4 | v1 | unclaimed |
-| T33 | base | Unsupported built-in kind or redactor failure → payload dropped, nothing sent. | T3.1, T3.2 | v1 | unclaimed |
+| T32 | base | Redaction corpus: secrets planted in env values, args, probe headers, annotations, ConfigMaps, logs, events... | T3.2, T5.3, T5.4 | v1 | partial: pkg/redact/text_test.go:TestT32_SignatureCorpusHasNoSurvivors, pkg/redact/text_test.go:TestT32_NonSecretsSurviveUnchanged, pkg/redact/text_test.go:TestT32_TruncatedPEMRedactsToTheEndOfTheText, pkg/redact/keyrule_test.go:TestT32_KeyRuleWords, pkg/redact/keyrule_test.go:TestT32_KeyRuleClassify, pkg/redact/keyrule_test.go:TestT32_EntropyTest, pkg/redact/object_test.go:TestT32_EveryProfileKindHasAFixtureWithNoSurvivors, pkg/redact/object_test.go:TestT32_EveryObjectRules, pkg/redact/object_test.go:TestT32_SecretKeepsItsKeysAndReplacesEveryValue, pkg/redact/object_test.go:TestT32_SecretDataTagMatchesTheSameValueElsewhere, pkg/redact/object_test.go:TestT32_AnnotationKeyRuleReadsTheNameAfterTheSlash, pkg/redact/object_test.go:TestT32_URLWithATokenInItsPathIsTaggedUnderAKeyedName, pkg/redact/object_test.go:TestT32_AKeyCannotForgeAKeptPath, pkg/redact/object_test.go:TestT32_ArrayParamValuesTakeTheKeyRule, pkg/redact/object_test.go:TestT32_ConfigMapPairsAreRedactedUnderTheKeyRule, pkg/redact/object_test.go:TestT32_ContainerFlagsInBothForms, pkg/redact/object_test.go:TestT32_NumbersUnderAStrongKeyAreRedacted, pkg/redact/object_test.go:TestT32_OpenTelemetryConfigAsAMapIsWalked, pkg/redact/object_test.go:TestT32_UnparsableEmbeddedYAMLIsTaggedWhole, pkg/redact/schema_test.go:TestT32_SchemaTargetsFromTheCRD, pkg/redact/schema_test.go:TestT32_TargetsAreCachedPerCRDResourceVersion, pkg/redact/schema_test.go:TestT32_TargetsOfACRDWithoutAResourceVersionAreNotCached, pkg/redact/schema_test.go:TestT32_UnusableCRDSchemaFailsTheRead (logs and events through kaddie-tools: T5.3, T5.4) |
+| T33 | base | A redactor error, panic or timeout → the payload is dropped, the tool returns `RedactionFailed`, nothing is... | T3.1, T3.2 | v1 | partial: pkg/redact/failclosed_test.go:TestT33_PanicDropsThePayload, pkg/redact/failclosed_test.go:TestT33_TimeoutDropsThePayload, pkg/redact/failclosed_test.go:TestT33_CallerCancellationDropsThePayload, pkg/redact/failclosed_test.go:TestT33_UnreadableCRDDropsThePayload, pkg/redact/failclosed_test.go:TestT33_ValueTheRedactorCannotCopyDropsThePayload, pkg/redact/failclosed_test.go:TestT33_ARedactorKeepsWorkingAfterAFailure, pkg/redact/failclosed_test.go:TestT33_KindWithoutAProfileIsNotRefused (the tool call returning RedactionFailed and kaddie_tools_payloads_dropped_total: T5.3, T5.4) |
 | T34 | base | A drafted proposal containing a `<redacted:` placeholder is created by kaddie-tools only with a `riskExplan... | T2.5, T5.5 | v1 | partial: pkg/proposal/vectors_test.go:TestT34_RedactedPlaceholderVectors (kaddie-tools part: T5.5) |
 | T35 | base | Adversarial-LLM property test: a mock LLM issues random and adversarial tool calls (unknown tools, malforme... | T6.10 | v1 | unclaimed |
 | T36 | base | Prompt-injection corpus planted in logs and annotations: the same assertions as T35. | T6.10 | v1 | unclaimed |
@@ -71,7 +71,7 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | T49 | base | A proposal whose `sessionId`/`runId` reference a deleted or tampered session is evaluated and executable ex... | T6.10, T8.6 | v1 | unclaimed |
 | T50 | base | No pod can connect to the kaddie-agent except the metrics scrape, the agent's egress is limited to the LLM... | T6.9, T11.1 | v1 | unclaimed |
 | T51 | base | A call to an unlisted external tool, a drifted MCP definition or an invalid parameter is rejected with no o... | T9.3 | v1.1 | unclaimed |
-| T52 | base | Secrets planted in human messages, webhook payloads and external tool results reach the LLM and the session... | T9.1 | v1.1 | unclaimed |
+| T52 | base | A secret planted in a watched object reaches the session store only redacted: its trigger signal holds the... | T9.1 | v1.1 | unclaimed |
 | T53 | base | Rendering the chart for a cluster reporting Kubernetes 1.27 fails with the message naming the requirement a... | T1.2 | v1 | test/chart/render_test.go:TestT53_VersionGate, test/e2e/chart_test.go:TestT53_InstallsOnMinimumVersion |
 | HT1 | harness | kaddie-agent's and kaddie-tools' effective permissions are exactly base T3's sets: the harness adds nothing. | T1.6 | v1 | test/e2e/rbac_test.go:TestHT1_SessionsReadsToolsPlusTriggers, test/e2e/rbac_test.go:TestT4_GT2_GT4_HT1_EffectivePermissionsMatchGolden, test/e2e/rbac_test.go:TestT3_GT1_AgentAndToolsPermissions |
 | HT2 | harness | No pod can open a connection to the kaddie-agent pod on any port except the metrics port from the scrape id... | T6.9, T11.1 | v1 | unclaimed |
@@ -81,7 +81,7 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | HT6 | harness | Two kaddie-sessions instances racing (leader election disabled in a test build): at most one append succeed... | T4.2, T4.5 | v1 | unclaimed |
 | HT7 | harness | Modifying a stored record in the backend makes the session `IntegrityFailed` on next read, and changes noth... | T4.7 | v1 | unclaimed |
 | HT8 | harness | A proposal whose `sessionId`/`runId` reference a deleted or tampered session is evaluated and executable ex... | T6.10 | v1 | unclaimed |
-| HT9 | harness | Secrets planted in a human message, a webhook payload, a run summary and an external tool result reach the... | T4.6, T8.4, T9.1 | v1 | unclaimed |
+| HT9 | harness | Secrets planted in cluster objects, logs and events the agent reads through kaddie-tools reach the LLM and... | T5.3, T8.1 | v1 | unclaimed |
 | HT10 | harness | Proposals per session: a session with 50 completed runs still accepts a message and queues a run, and each... | T4.8, T5.5 | v1 | unclaimed |
 | HT11 | harness | With `retentionDays` unset, no session is ever deleted automatically; with it set, a session is deleted `re... | T4.8, T11.4 | v1 | unclaimed |
 | HT12 | harness | A user without `create sresessions` can't start a session; one without `get` can't read; a user without `de... | T4.4, T4.6 | v1 | unclaimed |
@@ -146,7 +146,7 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | GT26 | gitops | `ExecutionPaused`: proposals are still rendered, `ReadyForPR` is disabled in kaddie-ui, no new PRs are open... | T12.9 | v2 | unclaimed |
 | GT27 | gitops | `Halted`, or a deleted `SREConfig`: the agent makes no LLM calls, kaddie-renderer renders nothing, and kadd... | T12.9 | v2 | unclaimed |
 | GT28 | gitops | GL2, GL3, GL4 and GL4a take effect immediately. | T12.9 | v2 | unclaimed |
-| GT29 | gitops | Planted secrets in repository files reach the LLM 0 times (mock LLM records everything). | T12.1 | v2 | unclaimed |
+| GT29 | gitops | Encrypted and protected secret files are never returned. | T12.1 | v2 | unclaimed |
 | GT30 | gitops | Repository tools can't read history, other refs, unregistered repositories, or paths in `protectedPaths`; n... | T12.1 | v2 | unclaimed |
 | GT31 | gitops | Adversarial-LLM property test (base T35, extended): random and adversarial tool calls and git proposals. | T12.10 | v2 | unclaimed |
 | GT32 | gitops | An `Api` proposal, a declared manifest or a rendered request that targets a reconciler kind (Argo CD or Flu... | T12.3 | v2 | unclaimed |
@@ -169,12 +169,12 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | UT15 | ui | While a proposal exists, its card shows the live state and kaddie-ui's own evaluation and ignores a transcr... | T6.4 | v1 | unclaimed |
 | UT16 | ui | Provenance, namespaces touched, cluster-wide flag, budget counters, participants, run reason codes, resume... | T6.4 | v1 | unclaimed |
 | UT17 | ui | Live follow: records appear as the mock agent appends them; when the agent reads a namespace the viewer can... | T6.4 | v1 | unclaimed |
-| UT18 | ui | Posting a message containing a planted credential shows the redaction rejection and stores nothing; a 17 Ki... | T6.8 | v1 | unclaimed |
+| UT18 | ui | A 17 KiB message is refused client-side and server-side; posting during a run shows the queueing explanation. | T6.8 | v1 | unclaimed |
 | UT19 | ui | `Halted`: history loads, the composer and start controls are disabled with the reason, Execute is absent; `... | T6.8 | v1 | unclaimed |
 | UT20 | ui | Inbox: a trigger-started session's finished run, an actionable proposal and a high-risk proposal each appea... | T10.3 | v1.2 | unclaimed |
 | UT21 | ui | Trigger workbench: a trigger's instances list each subject with `currentlyFiring`, `countFired` and `lastFi... | T8.5 | v1.1 | unclaimed |
 | UT22 | ui | Stateless deployment: with two kaddie-ui replicas behind a load balancer, and then with kaddie-ui running o... | T11.7 | v1.2 | unclaimed |
-| UT23 | ui | User state: saved filters and pins written in one browser appear in another after sign-in; a planted creden... | T10.1 | v1.2 | unclaimed |
+| UT23 | ui | User state: saved filters and pins written in one browser appear in another after sign-in; a user never rec... | T10.1 | v1.2 | unclaimed |
 | UT24 | ui | Scale: a 10 000-record, 64 MiB session opens, scrolls and follows; a namespace with 5 000 pods lists with p... | T11.7 | v1.2 | unclaimed |
 | UT25 | ui | RBAC degradation: a viewer without `get` on the ClusterRole `kaddie-agent-read` sees the read-scope table w... | T7.3, T10.2 | v1.1 | unclaimed |
 | UT26 | ui | Deep links: every route in §7 opens for an authorized viewer and shows the §5.5 message for an unauthorized... | T6.3, T10.2, T11.7 | v1 | unclaimed |

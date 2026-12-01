@@ -1,0 +1,11 @@
+# keep: spec.forProvider.region
+# keep: metadata.name
+apiVersion: s3.aws.crossplane.io/v1beta1
+kind: Bucket
+metadata:
+  name: assets
+spec:
+  forProvider:
+    region: us-east-1
+    credentials:
+      connectionString: "{{alnum:30}}"

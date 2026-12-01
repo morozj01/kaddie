@@ -1,0 +1,59 @@
+# keep: spec.arguments.parameters[1].value
+# keep: spec.templates[0].container.env[1].value
+# keep: spec.templates[0].container.args[1]
+# keep: spec.templates[0].inputs.parameters[1].value
+# keep: spec.templates[2].dag.tasks[0].arguments.parameters[1].value
+# keep: metadata.name
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: nightly
+spec:
+  arguments:
+    parameters:
+      - name: db-password
+        value: "{{alnum:20}}"
+      - name: region
+        value: us-east-1
+  templates:
+    - name: main
+      container:
+        image: alpine
+        env:
+          - name: API_TOKEN
+            value: "{{alnum:24}}"
+          - name: LOG_LEVEL
+            value: info
+        args: ["--token={{alnum:24}}", "--port=8080"]
+      inputs:
+        parameters:
+          - name: db-password
+            value: "{{alnum:20}}"
+          - name: region
+            value: us-east-1
+    - name: scripted
+      script:
+        image: python:3
+        command: [python]
+        source: print(1)
+        env:
+          - name: SECRET_KEY
+            value: "{{alnum:24}}"
+    - name: grouped
+      containerSet:
+        containers:
+          - name: c1
+            image: busybox
+            env:
+              - name: ACCESS_TOKEN
+                value: "{{alnum:24}}"
+      dag:
+        tasks:
+          - name: t
+            template: main
+            arguments:
+              parameters:
+                - name: api-token
+                  value: "{{alnum:24}}"
+                - name: mode
+                  value: fast

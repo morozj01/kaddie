@@ -1,0 +1,23 @@
+# keep: spec.interval
+# keep: spec.values.replicas
+# keep: metadata.name
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: checkout
+spec:
+  interval: 10m
+  values:
+    replicas: 2
+    db:
+      password: "{{alnum:20}}"
+  postRenderers:
+    - kustomize:
+        patches:
+          - patch: |
+              apiVersion: v1
+              kind: ConfigMap
+              metadata:
+                name: x
+              data:
+                password: "{{alnum:20}}"

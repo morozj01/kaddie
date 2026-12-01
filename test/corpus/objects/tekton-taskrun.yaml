@@ -1,0 +1,30 @@
+# keep: spec.params[1].value
+# keep: status.results[1].value
+# keep: spec.taskSpec.steps[0].env[1].value
+# keep: metadata.name
+apiVersion: tekton.dev/v1
+kind: TaskRun
+metadata:
+  name: build-1
+spec:
+  params:
+    - name: git-token
+      value: "{{alnum:24}}"
+    - name: revision
+      value: main
+  taskSpec:
+    steps:
+      - name: build
+        image: alpine
+        env:
+          - name: REGISTRY_TOKEN
+            value: "{{alnum:24}}"
+          - name: MODE
+            value: fast
+        args: ["--password={{alnum:20}}"]
+status:
+  results:
+    - name: api-token
+      value: "{{alnum:24}}"
+    - name: digest
+      value: ok

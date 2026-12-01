@@ -1,0 +1,26 @@
+# keep: spec.args[1].value
+# keep: spec.metrics[0].provider.web.url
+# keep: spec.metrics[0].provider.web.headers[2].value
+# keep: metadata.name
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterAnalysisTemplate
+metadata:
+  name: success-rate
+spec:
+  args:
+    - name: api-token
+      value: "{{alnum:24}}"
+    - name: service
+      value: checkout
+  metrics:
+    - name: probe
+      provider:
+        web:
+          url: http://checkout.prod.svc/health
+          headers:
+            - key: Authorization
+              value: "Bearer {{alnum:30}}"
+            - key: X-Api-Key
+              value: "{{alnum:30}}"
+            - key: Accept
+              value: application/json

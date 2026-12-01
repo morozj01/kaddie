@@ -1,0 +1,34 @@
+# keep: spec.template.spec.source.repoURL
+# keep: spec.template.spec.source.helm.parameters[1].value
+# keep: spec.template.spec.sources[0].repoURL
+# keep: metadata.name
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: checkout
+spec:
+  template:
+    spec:
+      source:
+        repoURL: https://git.example.com/org/repo.git
+        helm:
+          values: |
+            database:
+              password: "{{alnum:20}}"
+          valuesObject:
+            auth:
+              token: "{{alnum:24}}"
+          parameters:
+            - name: db.password
+              value: "{{alnum:20}}"
+            - name: image.tag
+              value: "1.2.3"
+        plugin:
+          env:
+            - name: API_TOKEN
+              value: "{{alnum:24}}"
+      sources:
+        - repoURL: https://git.example.com/org/other.git
+          helm:
+            values: |
+              secretKey: "{{alnum:24}}"

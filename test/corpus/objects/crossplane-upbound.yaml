@@ -1,0 +1,19 @@
+# keep: spec.forProvider.username
+# keep: spec.forProvider.region
+# keep: status.atProvider.endpoint
+# keep: metadata.name
+apiVersion: rds.aws.upbound.io/v1beta1
+kind: Instance
+metadata:
+  name: orders-db
+spec:
+  forProvider:
+    username: admin
+    region: us-east-1
+    masterPassword: "{{alnum:20}}"
+    settings:
+      - authKey: "{{b64url:32}}"
+status:
+  atProvider:
+    endpoint: orders.cluster-x.us-east-1.rds.amazonaws.com
+    accessToken: "{{alnum:30}}"

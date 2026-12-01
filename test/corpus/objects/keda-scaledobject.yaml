@@ -1,0 +1,18 @@
+# keep: spec.triggers[0].metadata.host
+# keep: spec.triggers[0].metadata.queueName
+# keep: spec.triggers[0].authenticationRef
+# keep: metadata.name
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+spec:
+  triggers:
+    - type: rabbitmq
+      metadata:
+        host: rabbit.prod.svc
+        queueName: jobs
+        password: "{{alnum:20}}"
+        apiKey: "{{alnum:30}}"
+      authenticationRef:
+        name: rabbit-auth

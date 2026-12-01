@@ -1,0 +1,36 @@
+# keep: spec.name
+# keep: spec.replicas
+# keep: spec.credentialsSecretRef
+# keep: spec.passwordSecretName
+# keep: spec.free.host
+# keep: spec.free.deep[0].path
+# keep: metadata.name
+apiVersion: widgets.example.com/v1
+kind: Widget
+metadata:
+  name: w1
+spec:
+  name: widget
+  replicas: 2
+  dbconn: "{{alnum:30}}"
+  payload: "{{b64:32}}"
+  adminPassword: "{{alnum:20}}"
+  credentials:
+    user1: "{{alnum:20}}"
+    user2: "{{alnum:20}}"
+  apiKey:
+    - "{{alnum:24}}"
+    - "{{alnum:24}}"
+  credentialsSecretRef:
+    name: widget-creds
+    key: creds
+  passwordSecretName: widget-pw
+  free:
+    host: widget.example.com
+    inner:
+      password: "{{alnum:20}}"
+    deep:
+      - path: /x
+        apiToken: "{{alnum:24}}"
+status:
+  sessionToken: "{{alnum:30}}"
