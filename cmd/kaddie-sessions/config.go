@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"k8s.io/client-go/tools/leaderelection"
 	"sigs.k8s.io/yaml"
 
 	"github.com/morozj01/kaddie/pkg/sessions/server"
@@ -212,8 +213,8 @@ func (c *config) resolve() (*settings, error) {
 	if s.RenewDeadline >= s.LeaseDuration {
 		return nil, bad("leaderElection.renewDeadline", "%s must be less than leaseDuration %s", s.RenewDeadline, s.LeaseDuration)
 	}
-	if time.Duration(1.2*float64(s.RetryPeriod)) >= s.RenewDeadline {
-		return nil, bad("leaderElection.retryPeriod", "%s x 1.2 must be less than renewDeadline %s", s.RetryPeriod, s.RenewDeadline)
+	if time.Duration(leaderelection.JitterFactor*float64(s.RetryPeriod)) >= s.RenewDeadline {
+		return nil, bad("leaderElection.retryPeriod", "%s x %g must be less than renewDeadline %s", s.RetryPeriod, leaderelection.JitterFactor, s.RenewDeadline)
 	}
 
 	s.ProposalExpiry = time.Duration(c.Proposals.ExpirySeconds) * time.Second
