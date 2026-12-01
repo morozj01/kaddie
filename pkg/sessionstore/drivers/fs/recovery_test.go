@@ -134,6 +134,35 @@ func TestCorruptionBeforeValidDataFailsLoudly(t *testing.T) {
 	}
 }
 
+func TestDeleteInterruptedAfterTheFirstRemovalLeavesNoListedSummary(t *testing.T) {
+	root, id, logFile := seeded(t)
+	ctx := context.Background()
+	s, err := Open(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutSummary(ctx, id, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(logFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(logFile, "blocker"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Delete(ctx, id); err == nil {
+		t.Fatal("delete succeeded although the transcript could not be removed")
+	}
+	if _, err := s.GetSummary(ctx, id); !errors.Is(err, sessionstore.ErrNotFound) {
+		t.Fatalf("summary after the interrupted delete: %v", err)
+	}
+	page, err := s.ListSummaries(ctx, sessionstore.PageRequest{})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("listed %d summaries, err %v", len(page.Items), err)
+	}
+}
+
 func TestFilesAreNamedByHashOfID(t *testing.T) {
 	root := t.TempDir()
 	s, err := Open(root, Options{})

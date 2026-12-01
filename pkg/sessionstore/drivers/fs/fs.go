@@ -425,7 +425,9 @@ func (s *Store) Delete(ctx context.Context, id sessionstore.SessionID) error {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	removed := false
-	for _, p := range []string{s.logPath(key), s.sumPath(key)} {
+	// The summary goes first: an interrupted Delete may leave a transcript no
+	// summary lists, never a listed summary without its transcript.
+	for _, p := range []string{s.sumPath(key), s.logPath(key)} {
 		err := os.Remove(p)
 		if err == nil {
 			removed = true
