@@ -40,6 +40,11 @@ linters:
         linters: [gosec, unparam]
       - path: ^test/
         linters: [gosec]
+      # Offsets and lengths in the driver and wire code are bounded by the
+      # driver's size limits; paths are built from a hash and the operator's root.
+      - path: ^pkg/sessionstore/
+        linters: [gosec]
+        text: G115|G304
       # Developer tools: every path comes from the command line or the repo.
       - path: ^hack/
         linters: [gosec]

@@ -43,7 +43,7 @@ func Dial(ctx context.Context, socketPath string) (*Client, error) {
 	c := &Client{conn: conn, rpc: storepb.NewStoreClient(conn)}
 	resp, err := c.rpc.Capabilities(ctx, &storepb.CapabilitiesRequest{}, grpc.WaitForReady(true))
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("fetch store capabilities: %w", fromStatus(err))
 	}
 	c.caps = sessionstore.Capabilities{
