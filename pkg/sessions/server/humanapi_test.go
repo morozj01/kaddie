@@ -424,6 +424,30 @@ func TestQuota_TheTwentyFirstStartInAnHourIsQuotaExceededForThatUserOnly(t *test
 	}
 }
 
+func TestQuota_AStartRetriedAtTheLimitGetsTheFirstResponse(t *testing.T) {
+	e := newEnv(t)
+	in := e.newInstance()
+	for i := range 19 {
+		in.hwStart("ann", "start "+strconv.Itoa(i))
+	}
+	body := map[string]any{"message": "the 20th", "clientRequestId": "6f1c3a52-0003-4b6e-9a77-aaaaaaaaaaaa"}
+	first := in.hw("ann", "POST", "/v1/sessions", body)
+	if first.Status != http.StatusCreated {
+		t.Fatalf("20th start: %d %s", first.Status, first.Body)
+	}
+	retry := in.hw("ann", "POST", "/v1/sessions", body)
+	if retry.Status != http.StatusCreated {
+		t.Fatalf("retry at the limit: %d %s, want the first response", retry.Status, retry.Body)
+	}
+	var a, b hwStarted
+	first.json(t, &a)
+	retry.json(t, &b)
+	if a != b || in.sessionCount() != 20 {
+		t.Fatalf("retry answered %+v, first %+v; %d sessions", b, a, in.sessionCount())
+	}
+	wantCode(t, "a new start", in.hw("ann", "POST", "/v1/sessions", map[string]any{"message": "one too many"}), http.StatusTooManyRequests, "QuotaExceeded")
+}
+
 func TestQuota_AFailedStartDoesNotUseTheQuota(t *testing.T) {
 	e := newEnv(t)
 	in := e.newInstance()

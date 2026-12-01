@@ -525,6 +525,25 @@ func (s *Scheduler) StartSession(ctx context.Context, in StartInput) (StartResul
 	return out, nil
 }
 
+// RememberedStart returns the first response to a StartSession made under
+// clientRequestID, marked Replayed, while it is remembered (§7.3). The caller
+// answers a retry with it before spending anything on a new start.
+func (s *Scheduler) RememberedStart(clientRequestID string) (StartResult, bool) {
+	if clientRequestID == "" {
+		return StartResult{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.prune(s.cfg.Now())
+	m, ok := s.starts[clientRequestID]
+	if !ok || m.res == nil {
+		return StartResult{}, false
+	}
+	res := *m.res
+	res.Replayed = true
+	return res, true
+}
+
 // startMemoFor returns the memo for clientRequestID, minting the session and
 // run IDs on first use. retry is true when an earlier attempt under the same
 // ID did not finish, so its lines may be durable under these IDs.

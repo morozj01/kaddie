@@ -104,18 +104,21 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, p authn.Pr
 		return err
 	}
 	user := p.Human.Username
-	slot, err := s.Quota.Reserve(user)
-	if err != nil {
-		return err
+	res, replayed := s.Sched.RememberedStart(req.ClientRequestID)
+	if !replayed {
+		slot, err := s.Quota.Reserve(user)
+		if err != nil {
+			return err
+		}
+		res, err = s.Sched.StartSession(r.Context(), queue.StartInput{Input: queue.Input{
+			Source: session.SourceHuman, User: user, Text: req.Message, ClientRequestID: req.ClientRequestID,
+		}})
+		if err != nil {
+			slot.Cancel()
+			return err
+		}
+		slot.Commit(res.SessionID)
 	}
-	res, err := s.Sched.StartSession(r.Context(), queue.StartInput{Input: queue.Input{
-		Source: session.SourceHuman, User: user, Text: req.Message, ClientRequestID: req.ClientRequestID,
-	}})
-	if err != nil {
-		slot.Cancel()
-		return err
-	}
-	slot.Commit(res.SessionID)
 	s.audit("session.started", "sessionId", res.SessionID, "runId", res.RunID, "actor", "human:"+user, "replayed", res.Replayed)
 	writeJSON(w, http.StatusCreated, startSessionResponse{SessionID: res.SessionID, RunID: res.RunID, Seq: res.Seq})
 	return nil
