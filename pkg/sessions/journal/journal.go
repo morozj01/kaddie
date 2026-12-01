@@ -100,10 +100,13 @@ type entry struct {
 	view     session.Summary
 	viewOK   bool
 	dirty    bool
-	unstored bool
 	flushing bool
 	deleted  bool
 	lastPut  time.Time
+
+	// ver numbers each published view; owed is the version that must be
+	// durable before the Do that made it returns, stored the newest written.
+	ver, owed, stored uint64
 
 	putMu sync.Mutex
 }
@@ -322,7 +325,7 @@ func (j *Journal) Do(ctx context.Context, sid string, mode Mode, fn func(*Tx) er
 			err = fn(tx)
 			tx.closed = true
 			if err == nil {
-				err = j.storeFirstSummary(ctx, e)
+				err = j.storeOwedSummary(ctx, e)
 			}
 		}
 		j.dropPhantom(e)

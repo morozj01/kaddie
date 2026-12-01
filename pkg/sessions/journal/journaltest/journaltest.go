@@ -102,6 +102,13 @@ func (s *Store) FailPutSummaries(n int) {
 	s.mu.Unlock()
 }
 
+// HealPutSummaries drops the PutSummary failures still pending.
+func (s *Store) HealPutSummaries() {
+	s.mu.Lock()
+	s.puts = 0
+	s.mu.Unlock()
+}
+
 // FailReads makes the next n Read calls fail.
 func (s *Store) FailReads(n int) {
 	s.mu.Lock()

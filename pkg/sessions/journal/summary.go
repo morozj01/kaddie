@@ -18,6 +18,7 @@ func (e *entry) publishLocked(j *Journal, flush bool) {
 	e.sumMu.Lock()
 	e.view = cloneSummary(e.sum)
 	e.viewOK = true
+	e.ver++
 	start := false
 	if flush {
 		e.dirty = true
@@ -73,13 +74,15 @@ func (j *Journal) flushLoop(e *entry, delay time.Duration) {
 	}
 }
 
-// storeFirstSummary makes the summary of a session created in this Do
-// durable before Do returns, so an acknowledged session is listed after a
-// restart. Later summary writes stay coalesced; the tail catches up a lagging
-// summary. The session mutex is held.
-func (j *Journal) storeFirstSummary(ctx context.Context, e *entry) error {
+// storeOwedSummary makes the summary owed by a commit in this Do durable
+// before Do returns: that of a session created, so an acknowledged session is
+// listed after a restart, and that of a session a rebuild must now restore,
+// so an acknowledged run or follow-up is not lost with a coalesced write.
+// Other summary writes stay coalesced; the tail catches up a lagging summary.
+// The session mutex is held.
+func (j *Journal) storeOwedSummary(ctx context.Context, e *entry) error {
 	e.sumMu.Lock()
-	need := e.unstored
+	need := e.owed > e.stored
 	e.sumMu.Unlock()
 	if !need {
 		return nil
@@ -88,7 +91,7 @@ func (j *Journal) storeFirstSummary(ctx context.Context, e *entry) error {
 		e.sumMu.Lock()
 		e.dirty = true
 		e.sumMu.Unlock()
-		return fmt.Errorf("%w: first summary: %w", ErrStoreUnavailable, err)
+		return fmt.Errorf("%w: summary: %w", ErrStoreUnavailable, err)
 	}
 	return nil
 }
@@ -99,13 +102,13 @@ func (j *Journal) putOnce(ctx context.Context, e *entry) error {
 }
 
 // putSummary writes the entry's view. Unless force is set it does nothing
-// when the view is clean. force writes while the first summary is not stored,
+// when the view is clean. force writes while the owed version is not stored,
 // even after an in-flight write took the dirty flag and failed.
 func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
 	e.putMu.Lock()
 	defer e.putMu.Unlock()
 	e.sumMu.Lock()
-	if force && !e.unstored {
+	if force && e.owed <= e.stored {
 		e.sumMu.Unlock()
 		return nil
 	}
@@ -115,6 +118,7 @@ func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
 		return nil
 	}
 	doc, err := json.Marshal(e.view)
+	ver := e.ver
 	e.dirty = false
 	e.sumMu.Unlock()
 	if err != nil {
@@ -130,7 +134,7 @@ func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
 		return err
 	}
 	e.sumMu.Lock()
-	e.unstored = false
+	e.stored = max(e.stored, ver)
 	e.sumMu.Unlock()
 	return nil
 }

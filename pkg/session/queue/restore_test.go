@@ -274,6 +274,42 @@ func TestRestore_FailsWhenTheStoreCannotBeRead(t *testing.T) {
 	}
 }
 
+// A rebuild restores only the sessions whose stored summary shows a run or an
+// owed follow-up (§13 step 4), and summary writes are coalesced. A run queued
+// on an idle session is therefore acknowledged only once that summary is
+// durable; a retry under the same key converges.
+func TestRestore_ARunAcknowledgedOnAnIdleSessionSurvivesACrash(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	res := e.start("x")
+	e.endWithoutFollowUp(res.SessionID, e.mustClaim())
+	if err := e.j.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	e.store.FailPutSummaries(1 << 20)
+	in := queue.Input{Source: session.SourceHuman, User: "ann", Text: "again", ClientRequestID: "crid-idle"}
+	posted, err := e.s.PostInput(ctx, res.SessionID, in)
+	if err != nil {
+		if !errors.Is(err, journal.ErrStoreUnavailable) {
+			t.Fatal(err)
+		}
+		e.store.HealPutSummaries()
+		if posted, err = e.s.PostInput(ctx, res.SessionID, in); err != nil {
+			t.Fatalf("retry: %v", err)
+		}
+	}
+	if !posted.RunQueued {
+		t.Fatalf("post %+v", posted)
+	}
+
+	r := e.crash()
+	r.restore()
+	if got := r.claim(); got == nil || got.RunID != posted.RunID {
+		t.Fatalf("claim after the crash %+v, want the acknowledged run %s", got, posted.RunID)
+	}
+}
+
 func TestRestore_HaltedEndsEverythingAbortedAndResumesNothingAfterwards(t *testing.T) {
 	e := newEnv(t)
 	claimed := e.start("claimed")
