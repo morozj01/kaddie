@@ -100,6 +100,7 @@ type entry struct {
 	view     session.Summary
 	viewOK   bool
 	dirty    bool
+	unstored bool
 	flushing bool
 	deleted  bool
 	lastPut  time.Time
@@ -320,6 +321,9 @@ func (j *Journal) Do(ctx context.Context, sid string, mode Mode, fn func(*Tx) er
 			tx := &Tx{j: j, e: e}
 			err = fn(tx)
 			tx.closed = true
+			if err == nil {
+				err = j.storeFirstSummary(ctx, e)
+			}
 		}
 		j.dropPhantom(e)
 		e.mu.Unlock()

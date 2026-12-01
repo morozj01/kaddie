@@ -73,12 +73,43 @@ func (j *Journal) flushLoop(e *entry, delay time.Duration) {
 	}
 }
 
+// storeFirstSummary makes the summary of a session created in this Do
+// durable before Do returns, so an acknowledged session is listed after a
+// restart. Later summary writes stay coalesced; the tail catches up a lagging
+// summary. The session mutex is held.
+func (j *Journal) storeFirstSummary(ctx context.Context, e *entry) error {
+	e.sumMu.Lock()
+	need := e.unstored
+	e.sumMu.Unlock()
+	if !need {
+		return nil
+	}
+	if err := j.putSummary(context.WithoutCancel(ctx), e, true); err != nil {
+		e.sumMu.Lock()
+		e.dirty = true
+		e.sumMu.Unlock()
+		return fmt.Errorf("%w: first summary: %w", ErrStoreUnavailable, err)
+	}
+	return nil
+}
+
 // putOnce writes the entry's view if it is dirty.
 func (j *Journal) putOnce(ctx context.Context, e *entry) error {
+	return j.putSummary(ctx, e, false)
+}
+
+// putSummary writes the entry's view. Unless force is set it does nothing
+// when the view is clean. force writes while the first summary is not stored,
+// even after an in-flight write took the dirty flag and failed.
+func (j *Journal) putSummary(ctx context.Context, e *entry, force bool) error {
 	e.putMu.Lock()
 	defer e.putMu.Unlock()
 	e.sumMu.Lock()
-	if e.deleted || !e.dirty || !e.viewOK {
+	if force && !e.unstored {
+		e.sumMu.Unlock()
+		return nil
+	}
+	if e.deleted || (!e.dirty && !force) || !e.viewOK {
 		e.dirty = false
 		e.sumMu.Unlock()
 		return nil
@@ -96,8 +127,12 @@ func (j *Journal) putOnce(ctx context.Context, e *entry) error {
 	})
 	if err != nil {
 		j.log.Warn("journal: summary write failed, will retry", "session", e.id, "error", err)
+		return err
 	}
-	return err
+	e.sumMu.Lock()
+	e.unstored = false
+	e.sumMu.Unlock()
+	return nil
 }
 
 // Flush writes every pending summary now and waits for writes in flight. Use it at shutdown and in tests.

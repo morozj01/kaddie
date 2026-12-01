@@ -96,6 +96,11 @@ func (j *Journal) commit(e *entry, records []session.Record, tail session.Tail, 
 	e.tail = tail
 	res := Result{FirstSeq: records[0].Seq, LastSeq: records[len(records)-1].Seq}
 	e.keys.put(key, res)
+	if records[0].Seq == 1 {
+		e.sumMu.Lock()
+		e.unstored = true
+		e.sumMu.Unlock()
+	}
 	e.publishLocked(j, true)
 	j.notify(Commit{Session: e.id, Records: records, Summary: cloneSummary(e.sum)})
 	return res

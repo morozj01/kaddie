@@ -618,3 +618,59 @@ func TestChainBreakPastTheSummaryRefusesWritesToThatSession(t *testing.T) {
 		t.Fatalf("snapshot %+v", snap[0])
 	}
 }
+
+func (r *rig) listed(j *journal.Journal) []string {
+	r.t.Helper()
+	if err := j.Load(context.Background()); err != nil {
+		r.t.Fatal(err)
+	}
+	var ids []string
+	for _, s := range j.Snapshot() {
+		ids = append(ids, s.ID)
+	}
+	return ids
+}
+
+func TestACreatedSessionIsListedAfterACrashRightAfterTheCreate(t *testing.T) {
+	r := newRig(t)
+	r.j.Close() // no background summary writer: only what Do itself made durable survives
+	r.create("ses_a")
+
+	after := r.newJournal(journaltest.OpenFS(t, r.dir))
+	if ids := r.listed(after); len(ids) != 1 || ids[0] != "ses_a" {
+		t.Fatalf("listed after the crash: %v", ids)
+	}
+}
+
+func TestACreateWhoseFirstSummaryFailsErrsAndItsRetryConvergesToOneListedSession(t *testing.T) {
+	r := newRig(t)
+	r.j.Close()
+	r.store.FailPutSummaries(1)
+	create := func(mode journal.Mode) error {
+		return r.j.Do(context.Background(), "ses_a", mode, func(tx *journal.Tx) error {
+			if _, ok := tx.Result("start"); ok {
+				return nil
+			}
+			_, err := tx.Append(context.Background(), "start", startDrafts(t, "run_1")...)
+			return err
+		})
+	}
+
+	if err := create(journal.MustCreate); !errors.Is(err, journal.ErrStoreUnavailable) {
+		t.Fatalf("create with a failing summary write: %v", err)
+	}
+	if err := create(journal.MustCreate); !errors.Is(err, journal.ErrExists) {
+		t.Fatalf("the session is already in memory: %v", err)
+	}
+	if err := create(journal.MustExist); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if n := r.storedLines("ses_a"); n != 3 {
+		t.Fatalf("%d stored lines after the retry, want 3", n)
+	}
+
+	after := r.newJournal(journaltest.OpenFS(t, r.dir))
+	if ids := r.listed(after); len(ids) != 1 || ids[0] != "ses_a" {
+		t.Fatalf("listed after the crash: %v", ids)
+	}
+}
