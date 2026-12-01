@@ -130,7 +130,7 @@ func (a *Authenticator) verdict(ctx context.Context, token string) (tokenVerdict
 	v := classify(st)
 	ttl := FailureTTL
 	if v.kind == nil {
-		ttl = min(a.cfg.TTL, remainingLife(token, now))
+		ttl = min(a.cfg.TTL, unverifiedRemainingLife(token, now))
 	}
 	a.cache.put(key, v, ttl, now)
 	return v, nil
@@ -182,7 +182,7 @@ func bearerToken(r *http.Request) (token, reason string) {
 	return tok, ""
 }
 
-func remainingLife(token string, now time.Time) time.Duration {
+func unverifiedRemainingLife(token string, now time.Time) time.Duration {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
 		return 0
