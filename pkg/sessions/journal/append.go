@@ -22,6 +22,9 @@ func (j *Journal) appendLocked(ctx context.Context, e *entry, key string, drafts
 	if err := e.broken(); err != nil {
 		return Result{}, err
 	}
+	if e.pending != nil {
+		return Result{}, fmt.Errorf("%w: session %s is unsynced until its next transaction", ErrStoreUnavailable, e.id)
+	}
 	if len(drafts) == 0 {
 		return Result{}, fmt.Errorf("%w: no records", session.ErrInvalidRecord)
 	}

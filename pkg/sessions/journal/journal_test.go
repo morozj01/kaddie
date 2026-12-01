@@ -575,6 +575,29 @@ func TestReadPagesPastADuplicatedLineByStorePosition(t *testing.T) {
 	}
 }
 
+// After an append whose outcome is unknown, a second append in the same
+// transaction would be sealed on the old tail; if the first landed, the store
+// would report a conflict and the journal would fence itself.
+func TestASecondAppendAfterAnUnknownOutcomeIsRefusedWithoutFencing(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.create("ses_a")
+	r.store.FailAppends(journaltest.DropAfterWrite, 1)
+	err := r.j.Do(ctx, "ses_a", journal.MustExist, func(tx *journal.Tx) error {
+		if _, err := tx.Append(ctx, "", draft(t, "run_1", "kaddie-agent", "llm_turn", map[string]string{"text": "landed"})); !errors.Is(err, journal.ErrStoreUnavailable) {
+			t.Fatalf("first append: %v", err)
+		}
+		_, err := tx.Append(ctx, "", draft(t, "run_1", "kaddie-agent", "llm_turn", map[string]string{"text": "second"}))
+		return err
+	})
+	if !errors.Is(err, journal.ErrStoreUnavailable) || r.conf.count() != 0 {
+		t.Fatalf("second append: %v, conflicts %d", err, r.conf.count())
+	}
+	if res, err := r.note("ses_a", "", "after"); err != nil || res.FirstSeq != 5 {
+		t.Fatalf("next transaction: %+v %v", res, err)
+	}
+}
+
 func TestObserversSeeCommitsInSeqOrder(t *testing.T) {
 	r := newRig(t)
 	var mu sync.Mutex
