@@ -159,6 +159,7 @@ func TestConfig_UnknownKeysAreRefusedAndNamed(t *testing.T) {
 		"top level":   func(c map[string]any) { c["bogusKey"] = 1 },
 		"nested":      func(c map[string]any) { set(c, "budgets.run.bogusLimit", 1) },
 		"in webhooks": func(c map[string]any) { c["webhooks"].(map[string]any)["bogusHook"] = true },
+		"in triggers": func(c map[string]any) { c["triggers"].(map[string]any)["bogusTrigger"] = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg := chartConfig(t)

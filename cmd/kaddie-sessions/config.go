@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"time"
@@ -9,6 +11,29 @@ import (
 
 	"github.com/morozj01/kaddie/pkg/sessions/server"
 )
+
+type acceptedUnread[T any] struct{ fields T }
+
+func (a *acceptedUnread[T]) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode(&a.fields)
+}
+
+type webhooksSection struct {
+	Enabled            bool     `json:"enabled"`
+	Port               int      `json:"port"`
+	RateLimitPerMinute int      `json:"rateLimitPerMinute"`
+	Secrets            []string `json:"secrets"`
+}
+
+type triggersSection struct {
+	CELCostLimit           int    `json:"celCostLimit"`
+	CELTimeout             string `json:"celTimeout"`
+	Resync                 string `json:"resync"`
+	StatusMinInterval      string `json:"statusMinInterval"`
+	MaxInstancesPerTrigger int    `json:"maxInstancesPerTrigger"`
+}
 
 type config struct {
 	API struct {
@@ -57,12 +82,7 @@ type config struct {
 			StartsPerHour int `json:"startsPerHour"`
 		} `json:"human"`
 	} `json:"quotas"`
-	Webhooks struct {
-		Enabled            bool     `json:"enabled"`
-		Port               int      `json:"port"`
-		RateLimitPerMinute int      `json:"rateLimitPerMinute"`
-		Secrets            []string `json:"secrets"`
-	} `json:"webhooks"`
+	Webhooks  acceptedUnread[webhooksSection] `json:"webhooks"`
 	Proposals struct {
 		ExpirySeconds int `json:"expirySeconds"`
 	} `json:"proposals"`
@@ -70,13 +90,7 @@ type config struct {
 		Interval  string `json:"interval"`
 		Retention string `json:"retention"`
 	} `json:"proposalRetention"`
-	Triggers struct {
-		CELCostLimit           int    `json:"celCostLimit"`
-		CELTimeout             string `json:"celTimeout"`
-		Resync                 string `json:"resync"`
-		StatusMinInterval      string `json:"statusMinInterval"`
-		MaxInstancesPerTrigger int    `json:"maxInstancesPerTrigger"`
-	} `json:"triggers"`
+	Triggers acceptedUnread[triggersSection] `json:"triggers"`
 }
 
 func defaultConfig() *config {
