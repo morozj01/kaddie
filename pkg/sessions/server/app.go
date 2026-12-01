@@ -219,7 +219,8 @@ func (a *App) Journal() *journal.Journal   { return a.journal }
 func (a *App) Lifecycle() *Lifecycle       { return a.life }
 
 // fatal stops the process from leading at once: every request is NotLeader
-// from here on and the exit hook runs. It does nothing twice.
+// from here on, follow streams end with LeaderLost, and then the exit hook
+// runs, since the real one ends the process. It does nothing twice.
 func (a *App) fatal(reason error) {
 	a.fatalOnce.Do(func() {
 		a.life.Set(PhaseStopped)
@@ -229,6 +230,7 @@ func (a *App) fatal(reason error) {
 		} else {
 			a.log.Error("leader work failed, exiting", "error", reason.Error())
 		}
+		a.srv.EndFollows(EndLeaderLost)
 		close(a.fatalCh)
 		if a.deps.Exit != nil {
 			a.deps.Exit(reason)
@@ -333,7 +335,6 @@ func (a *App) Run(ctx context.Context) error {
 	case err := <-serveErr:
 		a.fatal(err)
 	}
-	a.srv.EndFollows(EndLeaderLost)
 	_ = api.Close()
 	_ = probes.Close()
 	stopElection()
@@ -349,7 +350,6 @@ func (a *App) handover(api, probes *http.Server, stopElection context.CancelFunc
 	select {
 	case <-time.After(a.cfg.DrainDelay):
 	case <-a.fatalCh:
-		a.srv.EndFollows(EndLeaderLost)
 		_ = api.Close()
 		_ = probes.Close()
 		return a.fatalErr

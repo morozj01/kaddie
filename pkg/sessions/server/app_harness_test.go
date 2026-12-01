@@ -93,6 +93,8 @@ type appOpts struct {
 	appendTimeout time.Duration
 	wrapStore     func(sessionstore.Store) sessionstore.Store
 	wrapControl   func(client.WithWatch) client.WithWatch
+	wrapAPI       func(net.Listener) net.Listener
+	exit          func(error)
 	config        func(*server.AppConfig)
 }
 
@@ -137,6 +139,10 @@ func (e *env) startApp(opts ...func(*appOpts)) *appInstance {
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	baseURL := "https://" + apiL.Addr().String()
+	if o.wrapAPI != nil {
+		apiL = o.wrapAPI(apiL)
+	}
 	a := &appInstance{instance: in, probeURL: "http://" + probeL.Addr().String(), finished: make(chan struct{}), exits: make(chan error, 4)}
 	control := e.control
 	if o.wrapControl != nil {
@@ -159,14 +165,19 @@ func (e *env) startApp(opts ...func(*appOpts)) *appInstance {
 		Registry: prometheus.NewRegistry(),
 		API:      apiL, TLS: &tls.Config{Certificates: []tls.Certificate{e.cert}, MinVersion: tls.VersionTLS12},
 		Probe: probeL, Log: log, Now: e.clock.Now,
-		Exit: func(err error) { a.exits <- err },
+		Exit: func(err error) {
+			if o.exit != nil {
+				o.exit(err)
+			}
+			a.exits <- err
+		},
 	})
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	a.app = app
 	in.S, in.J, in.Life = app.Scheduler(), app.Journal(), app.Lifecycle()
-	in.base = "https://" + apiL.Addr().String()
+	in.base = baseURL
 	in.http = &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: e.pool}}, Timeout: 60 * time.Second}
 
 	runCtx, cancel := context.WithCancel(context.Background())

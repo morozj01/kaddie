@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -488,5 +489,55 @@ func TestReadyz_LeaderIsNotReadyWhileTheStoreAnswersNothing(t *testing.T) {
 	waitUntil(t, "readyz to fail", func() bool { return a.probe("/readyz") == http.StatusServiceUnavailable })
 	if a.probe("/livez") != http.StatusOK {
 		t.Fatal("a store outage must not fail livez")
+	}
+}
+
+// connTracker keeps the raw connections its listener accepts, so a test can
+// close them all at once, as the kernel does when the process exits.
+type connTracker struct {
+	net.Listener
+	mu    sync.Mutex
+	conns []net.Conn
+}
+
+func (l *connTracker) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err == nil {
+		l.mu.Lock()
+		l.conns = append(l.conns, c)
+		l.mu.Unlock()
+	}
+	return c, err
+}
+
+func (l *connTracker) closeAll() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, c := range l.conns {
+		_ = c.Close()
+	}
+}
+
+// The production exit hook is os.Exit: whatever a follow stream has not been
+// sent when it runs is never sent. The hook here drops every API connection
+// the same way, so the stream sees LeaderLost only if it was sent first.
+func TestApp_FatalEndsFollowStreamsWithLeaderLostBeforeTheExitHook(t *testing.T) {
+	e := newEnv(t)
+	var api *connTracker
+	a := e.startApp(func(o *appOpts) {
+		o.wrapAPI = func(l net.Listener) net.Listener {
+			api = &connTracker{Listener: l}
+			return api
+		}
+		o.exit = func(error) { api.closeAll() }
+	})
+	a.waitReady()
+	sid := a.seed("exit", note("x"))
+	s := openFollow(t, a.instance, "ann", sid, nil)
+	s.records(1)
+
+	go func() { _ = a.kill() }()
+	if reason, _ := s.end(); reason != "LeaderLost" {
+		t.Fatalf("ended with %q", reason)
 	}
 }
