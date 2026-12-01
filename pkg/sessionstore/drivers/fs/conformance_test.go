@@ -44,7 +44,7 @@ func runDriver(socket, root, crashAt string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if err := grpcstore.Serve(context.Background(), socket, store); err != nil {
+	if err := grpcstore.Serve(context.Background(), socket, store, grpcstore.Drain{}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

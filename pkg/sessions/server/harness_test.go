@@ -89,7 +89,7 @@ func (e *env) startStore() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
-	go func() { stopped <- grpcstore.Serve(ctx, e.socket, store) }()
+	go func() { stopped <- grpcstore.Serve(ctx, e.socket, store, grpcstore.Drain{}) }()
 	e.t.Cleanup(func() {
 		cancel()
 		select {

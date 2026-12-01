@@ -11,9 +11,12 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
+	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/stats"
 
 	"github.com/morozj01/kaddie/pkg/sessionstore"
 	"github.com/morozj01/kaddie/pkg/sessionstore/storepb"
@@ -38,10 +41,19 @@ func NewServer(store sessionstore.Store, opts ...grpc.ServerOption) *grpc.Server
 	return srv
 }
 
+// Drain is how long Serve keeps serving once shutdown is requested. A driver
+// sidecar gets SIGTERM together with kaddie-sessions, which still writes
+// through it while it hands over (Session Store §3.6), so the driver serves
+// until its client has gone: until no connection has been open for Idle, but
+// never longer than Deadline. The zero Drain stops at once.
+type Drain struct {
+	Idle, Deadline time.Duration
+}
+
 // Serve serves store on a Unix socket at socketPath until ctx is done or
-// SIGTERM/SIGINT arrives, then stops gracefully. A socket file left by a dead
-// process is removed first.
-func Serve(ctx context.Context, socketPath string, store sessionstore.Store) error {
+// SIGTERM/SIGINT arrives, then drains and stops gracefully. A socket file
+// left by a dead process is removed first.
+func Serve(ctx context.Context, socketPath string, store sessionstore.Store, drain Drain) error {
 	if err := os.Remove(socketPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove stale socket: %w", err)
 	}
@@ -51,11 +63,13 @@ func Serve(ctx context.Context, socketPath string, store sessionstore.Store) err
 	}
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
 	defer stop()
-	srv := NewServer(store)
+	conns := newConnCounter()
+	srv := NewServer(store, grpc.StatsHandler(conns))
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		<-ctx.Done()
+		conns.waitGone(drain)
 		srv.GracefulStop()
 	}()
 	err = srv.Serve(lis)
@@ -65,6 +79,64 @@ func Serve(ctx context.Context, socketPath string, store sessionstore.Store) err
 		return err
 	}
 	return nil
+}
+
+// connCounter is a stats.Handler that counts open client connections.
+type connCounter struct {
+	mu      sync.Mutex
+	open    int
+	changed chan struct{}
+}
+
+func newConnCounter() *connCounter { return &connCounter{changed: make(chan struct{})} }
+
+func (c *connCounter) TagConn(ctx context.Context, _ *stats.ConnTagInfo) context.Context { return ctx }
+func (c *connCounter) TagRPC(ctx context.Context, _ *stats.RPCTagInfo) context.Context   { return ctx }
+func (c *connCounter) HandleRPC(context.Context, stats.RPCStats)                         {}
+
+func (c *connCounter) HandleConn(_ context.Context, s stats.ConnStats) {
+	delta := 0
+	switch s.(type) {
+	case *stats.ConnBegin:
+		delta = 1
+	case *stats.ConnEnd:
+		delta = -1
+	default:
+		return
+	}
+	c.mu.Lock()
+	c.open += delta
+	close(c.changed)
+	c.changed = make(chan struct{})
+	c.mu.Unlock()
+}
+
+func (c *connCounter) waitGone(d Drain) {
+	deadline := time.NewTimer(d.Deadline)
+	defer deadline.Stop()
+	for {
+		c.mu.Lock()
+		open, changed := c.open, c.changed
+		c.mu.Unlock()
+		if open > 0 {
+			select {
+			case <-deadline.C:
+				return
+			case <-changed:
+			}
+			continue
+		}
+		quiet := time.NewTimer(d.Idle)
+		select {
+		case <-deadline.C:
+			quiet.Stop()
+			return
+		case <-quiet.C:
+			return
+		case <-changed:
+			quiet.Stop()
+		}
+	}
 }
 
 type service struct {

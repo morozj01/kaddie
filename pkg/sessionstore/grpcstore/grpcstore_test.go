@@ -35,20 +35,36 @@ func (f failing) Capabilities() sessionstore.Capabilities {
 	return sessionstore.Capabilities{MaxLineBytes: 7, MaxSessionBytes: 9, Immutable: true}
 }
 
-func serve(t *testing.T, store sessionstore.Store) *grpcstore.Client {
+func socketPath(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "ks")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	socket := filepath.Join(dir, "s.sock")
+	return filepath.Join(dir, "s.sock")
+}
+
+func dial(t *testing.T, socket string) *grpcstore.Client {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c, err := grpcstore.Dial(ctx, socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func serve(t *testing.T, store sessionstore.Store) *grpcstore.Client {
+	t.Helper()
+	socket := socketPath(t)
 	if err := os.WriteFile(socket, []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
-	go func() { stopped <- grpcstore.Serve(ctx, socket, store) }()
+	go func() { stopped <- grpcstore.Serve(ctx, socket, store, grpcstore.Drain{}) }()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -60,12 +76,7 @@ func serve(t *testing.T, store sessionstore.Store) *grpcstore.Client {
 			t.Error("server did not stop")
 		}
 	})
-	dialCtx, dialCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer dialCancel()
-	c, err := grpcstore.Dial(dialCtx, socket)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c := dial(t, socket)
 	t.Cleanup(func() { _ = c.Close() })
 	return c
 }
@@ -113,5 +124,77 @@ func TestCapabilitiesFetchedAtDial(t *testing.T) {
 	want := sessionstore.Capabilities{MaxLineBytes: 7, MaxSessionBytes: 9, Immutable: true}
 	if got := c.Capabilities(); got != want {
 		t.Fatalf("capabilities = %+v, want %+v", got, want)
+	}
+}
+
+// startDraining serves on a fresh socket and returns a dialed client, the
+// function that requests shutdown (SIGTERM in the sidecar) and the channel
+// Serve's result arrives on.
+func startDraining(t *testing.T, drain grpcstore.Drain) (*grpcstore.Client, context.CancelFunc, <-chan error) {
+	t.Helper()
+	socket := socketPath(t)
+	ctx, shutdown := context.WithCancel(context.Background())
+	t.Cleanup(shutdown)
+	stopped := make(chan error, 1)
+	go func() { stopped <- grpcstore.Serve(ctx, socket, failing{err: sessionstore.ErrNotFound}, drain) }()
+	return dial(t, socket), shutdown, stopped
+}
+
+// answered reports whether the server answered a call, which a failing store
+// does with ErrNotFound.
+func answered(c *grpcstore.Client) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return errors.Is(c.Delete(ctx, "id"), sessionstore.ErrNotFound)
+}
+
+// After shutdown is requested the driver keeps serving its connected client,
+// as kaddie-sessions still flushes through it while it hands over, and stops
+// soon after that client goes.
+func TestServeKeepsServingAConnectedClientAfterShutdownUntilItLeaves(t *testing.T) {
+	idle := 200 * time.Millisecond
+	c, shutdown, stopped := startDraining(t, grpcstore.Drain{Idle: idle, Deadline: time.Minute})
+	shutdown()
+	time.Sleep(3 * idle)
+	if !answered(c) {
+		t.Fatal("a connected client was refused after shutdown")
+	}
+	select {
+	case err := <-stopped:
+		t.Fatalf("Serve returned (%v) while a client was connected", err)
+	default:
+	}
+
+	_ = c.Close()
+	start := time.Now()
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatalf("serve: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Serve did not stop after its client left")
+	}
+	if took := time.Since(start); took > idle+2*time.Second {
+		t.Fatalf("Serve took %s to stop after its client left", took)
+	}
+}
+
+func TestServeStopsAtTheDrainDeadlineWithAClientStillConnected(t *testing.T) {
+	deadline := 500 * time.Millisecond
+	c, shutdown, stopped := startDraining(t, grpcstore.Drain{Idle: time.Second, Deadline: deadline})
+	t.Cleanup(func() { _ = c.Close() })
+	start := time.Now()
+	shutdown()
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatalf("serve: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Serve did not stop at its deadline")
+	}
+	if took := time.Since(start); took < deadline || took > deadline+2*time.Second {
+		t.Fatalf("Serve stopped %s after shutdown, want about %s", took, deadline)
 	}
 }
