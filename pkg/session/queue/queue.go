@@ -531,7 +531,7 @@ func (s *Scheduler) RememberedStart(in Input) (StartResult, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.prune(s.cfg.Now())
-	m, ok := s.starts[startKey(in)]
+	m, ok := s.starts[requestKey(in)]
 	if !ok || m.res == nil {
 		return StartResult{}, false
 	}
@@ -540,7 +540,7 @@ func (s *Scheduler) RememberedStart(in Input) (StartResult, bool) {
 	return res, true
 }
 
-func startKey(in Input) string {
+func requestKey(in Input) string {
 	a := in.actor()
 	return strconv.Itoa(len(a)) + ":" + a + in.ClientRequestID
 }
@@ -551,7 +551,7 @@ func (s *Scheduler) startMemoFor(in Input) (memo *startMemo, done *StartResult, 
 	now := s.cfg.Now()
 	s.prune(now)
 	if in.ClientRequestID != "" {
-		if m, ok := s.starts[startKey(in)]; ok {
+		if m, ok := s.starts[requestKey(in)]; ok {
 			if m.res != nil {
 				cp := *m.res
 				return m, &cp, false
@@ -564,7 +564,7 @@ func (s *Scheduler) startMemoFor(in Input) (memo *startMemo, done *StartResult, 
 		expires: now.Add(s.cfg.DedupeWindow),
 	}
 	if in.ClientRequestID != "" {
-		s.starts[startKey(in)] = memo
+		s.starts[requestKey(in)] = memo
 	}
 	return memo, nil, false
 }
@@ -607,9 +607,10 @@ func (s *Scheduler) PostInput(ctx context.Context, sid string, in Input) (PostRe
 	if s.halted(ctx) {
 		return PostResult{}, ErrHalted
 	}
-	memoKey := ""
+	memoKey, key := "", ""
 	if in.ClientRequestID != "" {
-		memoKey = sid + "\x00" + in.ClientRequestID
+		key = "in:" + requestKey(in)
+		memoKey = sid + "\x00" + key
 		s.mu.Lock()
 		m, ok := s.posts[memoKey]
 		s.mu.Unlock()
@@ -618,10 +619,6 @@ func (s *Scheduler) PostInput(ctx context.Context, sid string, in Input) (PostRe
 			res.Replayed = true
 			return res, nil
 		}
-	}
-	key := ""
-	if in.ClientRequestID != "" {
-		key = "in:" + in.ClientRequestID
 	}
 	inDraft, err := in.draft()
 	if err != nil {

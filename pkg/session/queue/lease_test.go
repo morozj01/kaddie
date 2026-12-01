@@ -275,6 +275,37 @@ func TestHS8_PostInputClientRequestIDStoresOnce(t *testing.T) {
 	}
 }
 
+func TestHS8_AClientRequestIDNeverReplaysAnotherUsersPost(t *testing.T) {
+	for name, annUnknown := range map[string]bool{
+		"after ann's post was acknowledged":    false,
+		"after ann's post had unknown outcome": true,
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			ctx := context.Background()
+			res := e.start("x")
+			ann := queue.Input{Source: session.SourceHuman, User: "ann", Text: "from ann", ClientRequestID: "req-1"}
+			bob := ann
+			bob.User, bob.Text = "bob", "from bob"
+
+			if annUnknown {
+				e.store.FailAppends(journaltest.DropAfterWrite, 1)
+			}
+			if _, err := e.s.PostInput(ctx, res.SessionID, ann); err != nil && !annUnknown {
+				t.Fatal(err)
+			}
+			b, err := e.s.PostInput(ctx, res.SessionID, bob)
+			if err != nil || b.Replayed {
+				t.Fatalf("bob's post under ann's request id: %+v %v", b, err)
+			}
+			msgs := e.ofType(res.SessionID, session.TypeMessage)
+			if last := msgs[len(msgs)-1]; len(msgs) != 3 || last.Actor != "human:bob" || last.Seq != b.Seq {
+				t.Fatalf("messages %+v, bob's post %+v", msgs, b)
+			}
+		})
+	}
+}
+
 func TestStoreFailure_ATimedOutAppendIsUnsyncedUntilTheNextWriteResyncsIt(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
