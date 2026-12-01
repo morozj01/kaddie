@@ -71,7 +71,7 @@ func TestConfig_AcceptsWhatTheChartRenders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the chart's default config is refused: %v", err)
 	}
-	if st.APIPort != 8443 || st.LeaseSeconds != 60 || st.MaxAttempts != 3 || st.RetentionDays != 0 || st.MaxTriggerRunsPerDay != 200 {
+	if st.APIPort != 8443 || st.LeaseSeconds != 60 || st.MaxAttempts != 3 || st.RetentionDays != 0 || st.MaxTriggerRunsPerDay != 200 || st.StartsPerHour != 20 {
 		t.Fatalf("settings = %+v", st)
 	}
 	if st.RetentionInterval != 15*time.Minute || st.ProposalRetention != 720*time.Hour || st.ProposalExpiry != 0 {

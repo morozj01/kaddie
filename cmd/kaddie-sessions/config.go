@@ -115,7 +115,7 @@ type settings struct {
 
 	StoreSocket string
 
-	MaxAttempts, LeaseSeconds, MaxConcurrentRuns, MaxTriggerRunsPerDay int
+	MaxAttempts, LeaseSeconds, MaxConcurrentRuns, MaxTriggerRunsPerDay, StartsPerHour int
 
 	// RetentionDays is zero when sessions are kept forever.
 	RetentionDays int
@@ -222,5 +222,9 @@ func (c *config) resolve() (*settings, error) {
 	s.MaxAttempts, s.LeaseSeconds = c.Budgets.Run.MaxAttempts, c.Budgets.Run.LeaseSeconds
 	s.MaxConcurrentRuns = c.Budgets.Global.MaxConcurrentRuns
 	s.MaxTriggerRunsPerDay = c.Budgets.Global.Triggered.MaxRunsPerDay
+	if n := c.Quotas.Human.StartsPerHour; n < 0 {
+		return nil, bad("quotas.human.startsPerHour", "must not be negative, got %d", n)
+	}
+	s.StartsPerHour = c.Quotas.Human.StartsPerHour
 	return &s, nil
 }

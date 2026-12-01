@@ -97,7 +97,7 @@ func serve(ctx context.Context, st *settings, f flags, log *slog.Logger) error {
 		ClaimMaxWait: st.ClaimMaxWait, DedupeWindow: st.DedupeWindow,
 		TokenReviewTTL: st.TokenReviewTTL, AccessReviewTTL: st.AccessReviewTTL,
 		MaxAttempts: st.MaxAttempts, LeaseSeconds: st.LeaseSeconds,
-		MaxConcurrentRuns: st.MaxConcurrentRuns, MaxTriggerRunsPerDay: st.MaxTriggerRunsPerDay,
+		MaxConcurrentRuns: st.MaxConcurrentRuns, MaxTriggerRunsPerDay: st.MaxTriggerRunsPerDay, StartsPerHour: st.StartsPerHour,
 		RetentionDays: st.RetentionDays, RetentionInterval: st.RetentionInterval,
 		ProposalRetention: st.ProposalRetention, ProposalExpiry: st.ProposalExpiry,
 	}, deps)
