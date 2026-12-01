@@ -25,6 +25,7 @@ var sentinels = []struct {
 	{sessionstore.ErrSessionTooLarge, codes.ResourceExhausted, "SESSION_TOO_LARGE"},
 	{sessionstore.ErrNotFound, codes.NotFound, "NOT_FOUND"},
 	{sessionstore.ErrImmutable, codes.FailedPrecondition, "IMMUTABLE"},
+	{sessionstore.ErrCorrupt, codes.DataLoss, "CORRUPT"},
 }
 
 // toStatus turns a driver error into a gRPC status. Sentinels keep a stable

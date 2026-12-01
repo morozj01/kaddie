@@ -24,7 +24,8 @@ type Store interface {
 	// that would exceed MaxSessionBytes is ErrSessionTooLarge.
 	Append(ctx context.Context, id SessionID, expectedSeq uint64, lines [][]byte) error
 	// Read returns the lines with seq > fromSeq, in order. An unknown session
-	// reads as empty.
+	// reads as empty. A transcript the driver cannot read back as written is
+	// ErrCorrupt, at open or from the iterator's Err.
 	Read(ctx context.Context, id SessionID, fromSeq uint64) (LineIterator, error)
 	PutSummary(ctx context.Context, id SessionID, summary []byte) error
 	// GetSummary returns ErrNotFound for an unknown id.
@@ -81,4 +82,7 @@ var (
 	ErrSessionTooLarge = errors.New("sessionstore: session would exceed the driver's maximum session size")
 	ErrNotFound        = errors.New("sessionstore: not found")
 	ErrImmutable       = errors.New("sessionstore: session is immutable")
+	// ErrCorrupt is one session's stored transcript failing the driver's own
+	// checks. It concerns that session only; the store is still available.
+	ErrCorrupt = errors.New("sessionstore: stored transcript is corrupt")
 )

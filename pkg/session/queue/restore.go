@@ -35,7 +35,10 @@ func (s *Scheduler) Restore(ctx context.Context) error {
 
 // restoreAll visits the sessions on restoreWorkers goroutines: each visit
 // waits on a store read to catch the session up, and the queue's order does
-// not depend on the order sessions are added.
+// not depend on the order sessions are added. A session whose transcript does
+// not verify is IntegrityFailed and refuses writes; it is skipped, and only a
+// failure beyond one session, such as the store being down, fails the
+// restore.
 func (s *Scheduler) restoreAll(ctx context.Context, ids []string, halted bool, today string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -49,7 +52,11 @@ func (s *Scheduler) restoreAll(ctx context.Context, ids []string, halted bool, t
 				err := s.j.Do(ctx, id, journal.MustExist, func(tx *journal.Tx) error {
 					return s.restoreSession(ctx, tx, halted, today)
 				})
-				if err != nil && !errors.Is(err, journal.ErrNotFound) {
+				switch {
+				case err == nil, errors.Is(err, journal.ErrNotFound):
+				case errors.Is(err, session.ErrIntegrity):
+					s.cfg.Logger.Error("queue: restore skipped a session that fails verification", "session", id, "error", err)
+				default:
 					once.Do(func() {
 						first = fmt.Errorf("queue: restore session %s: %w", id, err)
 						cancel()
@@ -81,6 +88,9 @@ func (s *Scheduler) restoreSession(ctx context.Context, tx *journal.Tx, halted b
 	s.mu.Lock()
 	s.trigCount += sum.Counts.TriggerRunsByDay[today]
 	s.mu.Unlock()
+	if err := tx.Broken(); err != nil {
+		return err
+	}
 
 	switch {
 	case cur == nil:

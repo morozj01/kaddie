@@ -90,7 +90,10 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, 
 		}
 		return it.Err()
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, sessionstore.ErrCorrupt):
+		return last, fmt.Errorf("%w: %w", session.ErrIntegrity, err)
+	case err != nil:
 		return tip{}, fmt.Errorf("%w: read: %w", ErrStoreUnavailable, err)
 	}
 	return last, broke
@@ -215,8 +218,8 @@ func (j *Journal) markIntegrityLocked(e *entry, cause error) {
 
 // catchUp folds the transcript lines past the summary into it (§13 step 4).
 // It reads from lastSeq-1 so the summary's last line anchors the chain. A
-// transcript that does not verify marks the session IntegrityFailed and
-// refuses further writes to it.
+// transcript that does not verify, or that the store reports corrupt, marks
+// the session IntegrityFailed and refuses further writes to it.
 func (j *Journal) catchUp(ctx context.Context, e *entry) error {
 	last := e.sum.LastSeq
 	var from uint64
@@ -270,7 +273,10 @@ func (j *Journal) catchUp(ctx context.Context, e *entry) error {
 		}
 		return it.Err()
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, sessionstore.ErrCorrupt):
+		broke = fmt.Errorf("%w: %w", session.ErrIntegrity, err)
+	case err != nil:
 		return fmt.Errorf("%w: catch up: %w", ErrStoreUnavailable, err)
 	}
 	if broke == nil && last >= 1 && seen == 0 {

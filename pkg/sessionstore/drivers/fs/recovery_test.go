@@ -3,6 +3,7 @@ package fs
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -121,8 +122,8 @@ func TestCorruptionBeforeValidDataFailsLoudly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Read(context.Background(), id, 0); err == nil {
-		t.Fatal("read of a corrupt transcript succeeded")
+	if _, err := s.Read(context.Background(), id, 0); !errors.Is(err, sessionstore.ErrCorrupt) {
+		t.Fatalf("read of a corrupt transcript: %v, want ErrCorrupt", err)
 	}
 	after, err := os.ReadFile(logFile)
 	if err != nil {

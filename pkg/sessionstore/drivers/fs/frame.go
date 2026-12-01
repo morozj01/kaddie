@@ -9,6 +9,8 @@ import (
 	"hash/crc32"
 	"io"
 	"os"
+
+	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
 const (
@@ -130,7 +132,7 @@ func recoverLog(path string) (recovered, error) {
 		}
 		if !good {
 			if end < fileSize && !zeroFilled(br, hdr[:]) {
-				return recovered{}, fmt.Errorf("transcript %s is corrupt at offset %d", path, pos)
+				return recovered{}, fmt.Errorf("%w: transcript %s at offset %d", sessionstore.ErrCorrupt, path, pos)
 			}
 			break
 		}

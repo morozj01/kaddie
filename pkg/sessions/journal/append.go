@@ -19,8 +19,8 @@ func (j *Journal) appendLocked(ctx context.Context, e *entry, key string, drafts
 	if j.fenced.Load() {
 		return Result{}, ErrLostLeadership
 	}
-	if e.stuck {
-		return Result{}, fmt.Errorf("%w: session %s does not verify up to the store tail", session.ErrIntegrity, e.id)
+	if err := e.broken(); err != nil {
+		return Result{}, err
 	}
 	if len(drafts) == 0 {
 		return Result{}, fmt.Errorf("%w: no records", session.ErrInvalidRecord)
@@ -61,6 +61,15 @@ func (j *Journal) appendLocked(ctx context.Context, e *entry, key string, drafts
 	j.cfg.Metrics.unsynced(1)
 	j.log.Warn("journal: append outcome unknown, session unsynced", "session", e.id, "error", err)
 	return Result{}, fmt.Errorf("%w: append: %w", ErrStoreUnavailable, err)
+}
+
+// broken says why the session refuses writes: its transcript does not verify
+// up to the store tail. It wraps session.ErrIntegrity.
+func (e *entry) broken() error {
+	if e.stuck {
+		return fmt.Errorf("%w: session %s does not verify up to the store tail", session.ErrIntegrity, e.id)
+	}
+	return nil
 }
 
 func (j *Journal) checkSizes(e *entry, lines [][]byte) error {

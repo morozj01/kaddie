@@ -84,7 +84,7 @@ func serve(t *testing.T, store sessionstore.Store) *grpcstore.Client {
 func TestSentinelErrorsSurviveTheWire(t *testing.T) {
 	for _, want := range []error{
 		sessionstore.ErrConflict, sessionstore.ErrLineTooLarge, sessionstore.ErrSessionTooLarge,
-		sessionstore.ErrNotFound, sessionstore.ErrImmutable,
+		sessionstore.ErrNotFound, sessionstore.ErrImmutable, sessionstore.ErrCorrupt,
 	} {
 		c := serve(t, failing{err: want})
 		ctx := context.Background()

@@ -392,6 +392,13 @@ func (tx *Tx) Result(key string) (Result, bool) {
 	return r, ok
 }
 
+// Broken returns why the session refuses every write, wrapping
+// session.ErrIntegrity, or nil when it accepts them.
+func (tx *Tx) Broken() error {
+	tx.live()
+	return tx.e.broken()
+}
+
 // SetRunState overlays state on the current run (Claimed becomes Running; no
 // record carries it) and queues the summary write.
 func (tx *Tx) SetRunState(state session.RunState) {

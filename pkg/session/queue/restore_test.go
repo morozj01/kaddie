@@ -2,7 +2,11 @@ package queue_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -11,6 +15,7 @@ import (
 	"github.com/morozj01/kaddie/pkg/session/queue"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
+	"github.com/morozj01/kaddie/pkg/sessionstore"
 )
 
 // restart simulates a new process on the same store directory: pending
@@ -191,6 +196,81 @@ func TestRestore_CatchesUpASessionWhoseSummaryLagsTheTranscript(t *testing.T) {
 	}
 	if r.claim() != nil {
 		t.Fatal("the claimed run is in the queue again")
+	}
+}
+
+// One session whose transcript fails verification must not keep the leader
+// from becoming Ready: it is marked IntegrityFailed and skipped, and the other
+// sessions restore.
+func TestRestore_SkipsASessionThatFailsVerificationAndRestoresTheRest(t *testing.T) {
+	for name, damage := range map[string]func(e *env, sid string, lastSeq uint64){
+		"a line past the summary with a wrong prev": func(e *env, sid string, lastSeq uint64) {
+			d, err := session.NewDraft("", "human:ann", session.TypeMessage, session.Message{Text: "x"})
+			if err != nil {
+				e.t.Fatal(err)
+			}
+			_, bad, _, err := session.Seal(sid, session.Tail{Seq: lastSeq, Hash: "sha256:00", TS: e.clock.Now()}, e.clock.Now(), []session.Draft{d})
+			if err != nil {
+				e.t.Fatal(err)
+			}
+			if err := e.inner.Append(context.Background(), sessionstore.SessionID(sid), lastSeq, bad); err != nil {
+				e.t.Fatal(err)
+			}
+		},
+		"a corrupt frame in the middle of the transcript": func(e *env, sid string, _ uint64) {
+			key := sha256.Sum256([]byte(sid))
+			name := hex.EncodeToString(key[:])
+			path := filepath.Join(e.dir, name[:2], name+".log")
+			data, err := os.ReadFile(path)
+			if err != nil {
+				e.t.Fatal(err)
+			}
+			data[12] ^= 0xff
+			if err := os.WriteFile(path, data, 0o600); err != nil {
+				e.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			broken := e.start("broken")
+			c := e.mustClaim()
+			e.post(broken.SessionID, "during")
+			e.endWithoutFollowUp(broken.SessionID, c)
+			healthy := e.start("healthy")
+			if err := e.j.Flush(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			damage(e, broken.SessionID, e.summary(broken.SessionID).LastSeq)
+
+			r := e.restart()
+			r.restore()
+			if s := r.summary(broken.SessionID); s.Integrity != session.IntegrityFailed {
+				t.Fatalf("broken session integrity %s", s.Integrity)
+			}
+			if got := r.claim(); got == nil || got.SessionID != healthy.SessionID {
+				t.Fatalf("claim %+v, want the healthy session's run", got)
+			}
+			if got := r.claim(); got != nil {
+				t.Fatalf("the broken session was restored: claim %+v", got)
+			}
+		})
+	}
+}
+
+// A store that cannot be read is not one session's problem: the restore fails.
+func TestRestore_FailsWhenTheStoreCannotBeRead(t *testing.T) {
+	e := newEnv(t)
+	e.start("x")
+
+	r := e.restart()
+	ctx := context.Background()
+	if err := r.j.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r.store.FailReads(1000)
+	if err := r.s.Restore(ctx); !errors.Is(err, journal.ErrStoreUnavailable) {
+		t.Fatalf("restore with the store unreadable: %v", err)
 	}
 }
 
