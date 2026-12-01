@@ -25,6 +25,7 @@ import (
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/session/queue"
+	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
 	"github.com/morozj01/kaddie/pkg/sessions/server"
 )
 
@@ -436,6 +437,42 @@ func TestHT13_VisibilityDecidesGetFollowAndList(t *testing.T) {
 	}
 	if testutil.ToFloat64(in.Authn.VisibilityDenied) == 0 {
 		t.Error("kaddie_sessions_visibility_denied_total did not move")
+	}
+}
+
+// An append whose response was lost leaves durable lines the session has not
+// committed. GetSession checks visibility against the committed summary, so it
+// must not serve those lines: here they widen the session to a namespace the
+// viewer cannot read.
+func TestGetSession_ServesNothingPastTheCommittedLastSeqAfterALostAppendResponse(t *testing.T) {
+	e := newEnv(t)
+	g := e.useGrants()
+	g.set("onlya", "a")
+	in := e.newInstance()
+
+	c := in.startAndClaim("hello")
+	if r := in.appendRecords(c, 1, toolCall([]string{"a"}, false)); r.Status != http.StatusOK {
+		t.Fatalf("append: %d %s", r.Status, r.Body)
+	}
+	_, before := in.get("onlya", c.SessionID, "")
+	committed := before.Summary.LastSeq
+
+	in.Store.FailAppends(journaltest.DropAfterWrite, 1)
+	if r := in.appendRecords(c, 2, toolCall([]string{"secret"}, false), note("SECRET-POD-LOG")); r.Status != http.StatusServiceUnavailable {
+		t.Fatalf("append with a lost response: %d %s", r.Status, r.Body)
+	}
+
+	r, p := in.get("onlya", c.SessionID, "")
+	if r.Status != http.StatusOK {
+		t.Fatalf("get: %d %s", r.Status, r.Body)
+	}
+	for _, rec := range p.Records {
+		if strings.Contains(string(rec), "SECRET-POD-LOG") || strings.Contains(string(rec), `"secret"`) {
+			t.Fatalf("served an unconfirmed line: %s", rec)
+		}
+	}
+	if uint64(len(p.Records)) != committed || p.NextSeq != committed || p.More {
+		t.Fatalf("page: %d records, nextSeq %d, more %v; want %d records, nextSeq %d, no more", len(p.Records), p.NextSeq, p.More, committed, committed)
 	}
 }
 

@@ -491,6 +491,38 @@ func TestReadPagesAreAnchoredAndAlwaysMakeProgress(t *testing.T) {
 	}
 }
 
+func TestReadStopsAtTheCommittedLastSeqWhileAnAppendIsUnconfirmed(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.create("ses_a")
+	r.store.FailAppends(journaltest.DropAfterWrite, 1)
+	if _, err := r.note("ses_a", "", "unconfirmed"); !errors.Is(err, journal.ErrStoreUnavailable) {
+		t.Fatalf("append with a lost response: %v", err)
+	}
+	if got := r.storedLines("ses_a"); got != 4 {
+		t.Fatalf("stored %d lines, want the unconfirmed one durable", got)
+	}
+
+	page, err := r.j.Read(ctx, "ses_a", 1, 0, 0)
+	if err != nil || len(page.Records) != 3 || page.More || page.NextSeq != 4 {
+		t.Fatalf("page %+v err %v", page, err)
+	}
+	page, err = r.j.Read(ctx, "ses_a", 3, 1, 0)
+	if err != nil || len(page.Records) != 1 || page.More || page.NextSeq != 4 {
+		t.Fatalf("a full page ending at the committed lastSeq says more: %+v %v", page, err)
+	}
+	if past, err := r.j.Read(ctx, "ses_a", 4, 0, 0); err != nil || len(past.Records) != 0 || past.More {
+		t.Fatalf("read from the unconfirmed seq: %+v %v", past, err)
+	}
+
+	if _, err := r.note("ses_a", "", "next"); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := r.j.Read(ctx, "ses_a", 1, 0, 0); err != nil || len(page.Records) != 5 {
+		t.Fatalf("after the resync commits the line: %+v %v", page, err)
+	}
+}
+
 func TestObserversSeeCommitsInSeqOrder(t *testing.T) {
 	r := newRig(t)
 	var mu sync.Mutex

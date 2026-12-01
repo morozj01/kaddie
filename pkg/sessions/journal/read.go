@@ -30,12 +30,13 @@ func peekPrev(line []byte) string {
 	return h.Prev
 }
 
-// scan reads the lines with seq >= fromSeq and verifies the chain. A page
-// starting after seq 1 reads the line before it to anchor the chain (§11.4).
+// scan reads the lines with fromSeq <= seq <= through and verifies the chain.
+// A page starting after seq 1 reads the line before it to anchor the chain
+// (§11.4).
 // After a break the remaining lines are still visited, decoded without
 // verification (a line that does not decode is visited as a zero Record), and
 // the first break is returned. visit returns false to stop.
-func (j *Journal) scan(ctx context.Context, id string, fromSeq uint64, visit func(session.Record, []byte) bool) error {
+func (j *Journal) scan(ctx context.Context, id string, fromSeq, through uint64, visit func(session.Record, []byte) bool) error {
 	fromSeq = max(fromSeq, 1)
 	anchored := fromSeq >= 2
 	var readFrom uint64
@@ -50,7 +51,10 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq uint64, visit fun
 		}
 		defer it.Close()
 		var v *session.Verifier
-		for i := 0; it.Next(); i++ {
+		for i := uint64(0); it.Next(); i++ {
+			if readFrom+i+1 > through {
+				return nil
+			}
 			line := it.Line()
 			isAnchor := anchored && i == 0
 			var rec session.Record
@@ -88,7 +92,9 @@ func (j *Journal) scan(ctx context.Context, id string, fromSeq uint64, visit fun
 
 // Read returns one page of a session's records starting at fromSeq: at most
 // maxRecords and maxBytes (zero means no limit) but always at least one
-// record when any is left. The chain is verified; on a break the session is
+// record when any is left. It never returns a record past the committed
+// lastSeq: a line whose append is still unconfirmed (§11.1 step 6) is not
+// part of the session yet. The chain is verified; on a break the session is
 // marked IntegrityFailed and the data is still returned.
 func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecords, maxBytes int) (Page, error) {
 	e := j.lookup(sid)
@@ -96,9 +102,12 @@ func (j *Journal) Read(ctx context.Context, sid string, fromSeq uint64, maxRecor
 		return Page{}, ErrNotFound
 	}
 	fromSeq = max(fromSeq, 1)
+	e.sumMu.Lock()
+	through := e.view.LastSeq
+	e.sumMu.Unlock()
 	page := Page{NextSeq: fromSeq}
 	size := 0
-	broke := j.scan(ctx, sid, fromSeq, func(r session.Record, line []byte) bool {
+	broke := j.scan(ctx, sid, fromSeq, through, func(r session.Record, line []byte) bool {
 		if r.Seq == 0 {
 			return true
 		}
