@@ -194,6 +194,31 @@ func TestHS8_StartSessionClientRequestIDCreatesOneSession(t *testing.T) {
 	}
 }
 
+func TestHS8_AClientRequestIDNeverReplaysAnotherUsersStart(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	const id = "6f9f8a52-0000-4000-8000-000000000002"
+	ann := human("ann", "hello")
+	ann.ClientRequestID = id
+	bob := human("bob", "hello")
+	bob.ClientRequestID = id
+
+	a, err := e.s.StartSession(ctx, ann)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := e.s.RememberedStart(bob.Input); ok {
+		t.Fatalf("bob was answered with ann's start: %+v", r)
+	}
+	b, err := e.s.StartSession(ctx, bob)
+	if err != nil || b.Replayed || b.SessionID == a.SessionID {
+		t.Fatalf("bob's start under ann's request id: %+v %v", b, err)
+	}
+	if len(e.j.Snapshot()) != 2 {
+		t.Fatalf("%d sessions, want one each", len(e.j.Snapshot()))
+	}
+}
+
 func TestHS8_StartSessionRetriedAfterAFailedAppendCreatesOneSession(t *testing.T) {
 	for name, fault := range map[string]journaltest.Fault{
 		"response dropped after the write": journaltest.DropAfterWrite,

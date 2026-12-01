@@ -104,15 +104,14 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, p authn.Pr
 		return err
 	}
 	user := p.Human.Username
-	res, replayed := s.Sched.RememberedStart(req.ClientRequestID)
+	in := queue.Input{Source: session.SourceHuman, User: user, Text: req.Message, ClientRequestID: req.ClientRequestID}
+	res, replayed := s.Sched.RememberedStart(in)
 	if !replayed {
 		slot, err := s.Quota.Reserve(user)
 		if err != nil {
 			return err
 		}
-		res, err = s.Sched.StartSession(r.Context(), queue.StartInput{Input: queue.Input{
-			Source: session.SourceHuman, User: user, Text: req.Message, ClientRequestID: req.ClientRequestID,
-		}})
+		res, err = s.Sched.StartSession(r.Context(), queue.StartInput{Input: in})
 		if err != nil {
 			slot.Cancel()
 			return err

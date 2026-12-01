@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"slices"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -473,7 +474,7 @@ func (s *Scheduler) StartSession(ctx context.Context, in StartInput) (StartResul
 	if s.halted(ctx) {
 		return StartResult{}, ErrHalted
 	}
-	memo, done, retry := s.startMemoFor(in.ClientRequestID)
+	memo, done, retry := s.startMemoFor(in.Input)
 	if done != nil {
 		done.Replayed = true
 		return *done, nil
@@ -525,17 +526,18 @@ func (s *Scheduler) StartSession(ctx context.Context, in StartInput) (StartResul
 	return out, nil
 }
 
-// RememberedStart returns the first response to a StartSession made under
-// clientRequestID, marked Replayed, while it is remembered (§7.3). The caller
-// answers a retry with it before spending anything on a new start.
-func (s *Scheduler) RememberedStart(clientRequestID string) (StartResult, bool) {
-	if clientRequestID == "" {
+// RememberedStart returns the first response to a StartSession the same
+// requester made under in.ClientRequestID, marked Replayed, while it is
+// remembered (§7.3). The caller answers a retry with it before spending
+// anything on a new start.
+func (s *Scheduler) RememberedStart(in Input) (StartResult, bool) {
+	if in.ClientRequestID == "" {
 		return StartResult{}, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.prune(s.cfg.Now())
-	m, ok := s.starts[clientRequestID]
+	m, ok := s.starts[startKey(in)]
 	if !ok || m.res == nil {
 		return StartResult{}, false
 	}
@@ -544,16 +546,23 @@ func (s *Scheduler) RememberedStart(clientRequestID string) (StartResult, bool) 
 	return res, true
 }
 
-// startMemoFor returns the memo for clientRequestID, minting the session and
-// run IDs on first use. retry is true when an earlier attempt under the same
-// ID did not finish, so its lines may be durable under these IDs.
-func (s *Scheduler) startMemoFor(clientRequestID string) (memo *startMemo, done *StartResult, retry bool) {
+// startKey scopes a clientRequestId to its requester, so one requester's
+// retry key never answers with another's session.
+func startKey(in Input) string {
+	a := in.actor()
+	return strconv.Itoa(len(a)) + ":" + a + in.ClientRequestID
+}
+
+// startMemoFor returns the memo for in's clientRequestId, minting the session
+// and run IDs on first use. retry is true when an earlier attempt under the
+// same key did not finish, so its lines may be durable under these IDs.
+func (s *Scheduler) startMemoFor(in Input) (memo *startMemo, done *StartResult, retry bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.cfg.Now()
 	s.prune(now)
-	if clientRequestID != "" {
-		if m, ok := s.starts[clientRequestID]; ok {
+	if in.ClientRequestID != "" {
+		if m, ok := s.starts[startKey(in)]; ok {
 			if m.res != nil {
 				cp := *m.res
 				return m, &cp, false
@@ -565,8 +574,8 @@ func (s *Scheduler) startMemoFor(clientRequestID string) (memo *startMemo, done 
 		sessionID: s.cfg.NewID("ses"), runID: s.cfg.NewID("run"),
 		expires: now.Add(s.cfg.DedupeWindow),
 	}
-	if clientRequestID != "" {
-		s.starts[clientRequestID] = memo
+	if in.ClientRequestID != "" {
+		s.starts[startKey(in)] = memo
 	}
 	return memo, nil, false
 }
