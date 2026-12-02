@@ -181,6 +181,7 @@ func installSessions(t *testing.T, extra ...string) *x509.CertPool {
 		t.Fatal(err)
 	}
 	args := append([]string{"upgrade", "--install", releaseName, chartPath(), "--namespace", releaseNamespace}, defaultValues...)
+	args = append(args, "--set", "sessions.enabled=true")
 	if _, err := helmE(append(args, extra...)...); err != nil {
 		t.Fatal(err)
 	}

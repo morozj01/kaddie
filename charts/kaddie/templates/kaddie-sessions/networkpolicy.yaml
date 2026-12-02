@@ -1,3 +1,4 @@
+{{- if .Values.sessions.enabled }}
 {{- $s := .Values.sessions -}}
 {{- $sessionsPods := dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "kaddie-sessions")) -}}
 apiVersion: networking.k8s.io/v1
@@ -57,5 +58,6 @@ spec:
 {{- if eq $s.store.driver "custom" }}
 {{- with $s.store.custom.egress }}
     {{- toYaml . | nindent 4 }}
+{{- end }}
 {{- end }}
 {{- end }}

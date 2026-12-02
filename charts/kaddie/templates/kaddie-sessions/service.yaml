@@ -1,3 +1,4 @@
+{{- if .Values.sessions.enabled }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -12,3 +13,4 @@ spec:
     - name: api
       port: {{ .Values.sessions.api.port }}
       targetPort: api
+{{- end }}

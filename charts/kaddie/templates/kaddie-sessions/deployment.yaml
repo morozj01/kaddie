@@ -1,3 +1,4 @@
+{{- if .Values.sessions.enabled }}
 {{- include "kaddie.sessions.validate" . -}}
 {{- $s := .Values.sessions -}}
 {{- $custom := eq $s.store.driver "custom" -}}
@@ -115,3 +116,4 @@ spec:
         {{- end }}
         - name: tls
           secret: { secretName: {{ $s.tls.secretName }} }
+{{- end }}

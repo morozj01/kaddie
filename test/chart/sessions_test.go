@@ -587,6 +587,32 @@ func TestSessionsPodRollsOnConfigChange(t *testing.T) {
 	}
 }
 
+func TestSessionsEnabledGatesOnlyTheWorkload(t *testing.T) {
+	workload := []struct{ kind, name string }{
+		{"Deployment", "kaddie-sessions"},
+		{"Service", "kaddie-sessions"},
+		{"ConfigMap", "kaddie-sessions"},
+		{"NetworkPolicy", "kaddie-sessions"},
+		{"PersistentVolumeClaim", "kaddie-sessions-store"},
+	}
+	on := render(t, chartDir)
+	off := render(t, chartDir, "--set", "sessions.enabled=false")
+	for _, w := range workload {
+		if find(on, w.kind, w.name) == nil {
+			t.Errorf("default render has no %s/%s", w.kind, w.name)
+		}
+		if find(off, w.kind, w.name) != nil {
+			t.Errorf("sessions.enabled=false still renders %s/%s", w.kind, w.name)
+		}
+	}
+	if len(off) != len(on)-len(workload) {
+		t.Errorf("sessions.enabled=false renders %d objects, want %d: it must leave out only the workload", len(off), len(on)-len(workload))
+	}
+	if find(off, "ServiceAccount", "kaddie-sessions") == nil || find(off, "ClusterRole", "kaddie-sessions") == nil {
+		t.Error("sessions.enabled=false dropped the kaddie-sessions identity, which the RBAC tests need")
+	}
+}
+
 func nestedInt(obj map[string]any, fields ...string) int64 {
 	v, _, _ := unstructured.NestedFieldNoCopy(obj, fields...)
 	return toInt64(v)
