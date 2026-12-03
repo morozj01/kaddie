@@ -13,6 +13,9 @@ MAKEFLAGS += --no-print-directory
 CONTROLLER_TOOLS_VERSION ?= v0.23.0
 GOLANGCI_LINT_VERSION    ?= v2.15.0
 SETUP_ENVTEST_VERSION    ?= v0.25.3
+BUF_VERSION               ?= v1.75.0
+PROTOC_GEN_GO_VERSION     ?= v1.36.11
+PROTOC_GEN_GO_GRPC_VERSION ?= v1.6.2
 # Minimum supported Kubernetes (base §13). envtest always runs against it.
 ENVTEST_K8S_VERSION      ?= 1.28.x
 
@@ -25,6 +28,9 @@ EXE      := $(if $(filter Windows_NT,$(OS)),.exe,)
 CONTROLLER_GEN := $(LOCALBIN)/controller-gen$(EXE)
 GOLANGCI_LINT  := $(LOCALBIN)/golangci-lint$(EXE)
 SETUP_ENVTEST  := $(LOCALBIN)/setup-envtest$(EXE)
+BUF            := $(LOCALBIN)/buf$(EXE)
+PROTOC_GEN_GO  := $(LOCALBIN)/protoc-gen-go$(EXE)
+PROTOC_GEN_GO_GRPC := $(LOCALBIN)/protoc-gen-go-grpc$(EXE)
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -46,6 +52,12 @@ PKG ?= ./...
 K8S          ?= 1.28
 KIND_CLUSTER ?= kaddie-e2e
 
+# Component images: one Dockerfile builds any cmd/ binary.
+IMAGE_REPO ?= ghcr.io/morozj01
+IMAGE_TAG  ?= $(VERSION)
+COMPONENT  ?=
+IMAGE      = $(IMAGE_REPO)/$(COMPONENT):$(IMAGE_TAG)
+
 ##@ General
 
 .PHONY: help
@@ -66,6 +78,11 @@ generate: $(CONTROLLER_GEN) ## Regenerate deepcopy code and the CRDs in charts/k
 	$(CONTROLLER_GEN) object paths=./pkg/apis/v1alpha1
 	$(CONTROLLER_GEN) crd:crdVersions=v1 paths=./pkg/apis/v1alpha1 output:crd:artifacts:config=charts/kaddie/crds
 	go run ./hack/crdpost charts/kaddie/crds
+
+.PHONY: generate-proto
+generate-proto: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC) ## Regenerate pkg/sessionstore/storepb from proto/.
+	$(BUF) lint proto
+	$(BUF) generate proto --template proto/buf.gen.yaml
 
 .PHONY: fmt
 fmt: $(GOLANGCI_LINT) ## Format Go code.
@@ -124,10 +141,21 @@ kind-up: ## Create the e2e kind cluster (K8S=1.28 or K8S=latest), with OIDC and 
 kind-down: ## Delete the e2e kind cluster and the mock OIDC issuer.
 	bash test/infra/kind-down.sh "$(KIND_CLUSTER)"
 
+.PHONY: image
+image: ## Build a component image. COMPONENT=kaddie-sessions (a cmd/ directory name).
+	@test -n "$(COMPONENT)" || { echo "COMPONENT is required, e.g. make image COMPONENT=kaddie-sessions" >&2; exit 2; }
+	docker build -f build/Dockerfile --build-arg COMPONENT=$(COMPONENT) \
+	  --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE) .
+
+.PHONY: kind-load
+kind-load: ## Load a built component image into the e2e kind cluster. COMPONENT=kaddie-sessions.
+	@test -n "$(COMPONENT)" || { echo "COMPONENT is required, e.g. make kind-load COMPONENT=kaddie-sessions" >&2; exit 2; }
+	kind load docker-image $(IMAGE) --name $(KIND_CLUSTER)
+
 ##@ Tools
 
 .PHONY: tools
-tools: $(CONTROLLER_GEN) $(GOLANGCI_LINT) $(SETUP_ENVTEST) ## Install pinned tools into ./bin.
+tools: $(CONTROLLER_GEN) $(GOLANGCI_LINT) $(SETUP_ENVTEST) $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_GO_GRPC) ## Install pinned tools into ./bin.
 
 $(CONTROLLER_GEN):
 	GOBIN=$(LOCALBIN) go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_TOOLS_VERSION)
@@ -137,3 +165,12 @@ $(GOLANGCI_LINT):
 
 $(SETUP_ENVTEST):
 	GOBIN=$(LOCALBIN) go install sigs.k8s.io/controller-runtime/tools/setup-envtest@$(SETUP_ENVTEST_VERSION)
+
+$(BUF):
+	GOBIN=$(LOCALBIN) go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
+
+$(PROTOC_GEN_GO):
+	GOBIN=$(LOCALBIN) go install google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
+
+$(PROTOC_GEN_GO_GRPC):
+	GOBIN=$(LOCALBIN) go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)

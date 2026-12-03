@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package kaddie.sessionstore.v1;
+
+option go_package = "github.com/morozj01/kaddie/pkg/sessionstore/storepb";
+
+// Store is the driver contract of harness spec 6.2. A driver sidecar serves it
+// on a Unix socket shared with kaddie-sessions. Lines and summaries are opaque
+// bytes: a driver never parses, rewrites or logs them, and a line's seq is its
+// 1-based position in the session.
+//
+// Errors carry a google.rpc.ErrorInfo detail whose domain is
+// "kaddie.sessionstore.v1" and whose reason is one of CONFLICT,
+// LINE_TOO_LARGE, SESSION_TOO_LARGE, NOT_FOUND or IMMUTABLE.
+service Store {
+  // Append stores all lines or none. expected_seq is the number of lines
+  // already stored (0 for a new session).
+  rpc Append(AppendRequest) returns (AppendResponse);
+  // Read streams the lines with seq > from_seq in order, in chunks.
+  rpc Read(ReadRequest) returns (stream ReadResponse);
+  rpc PutSummary(PutSummaryRequest) returns (PutSummaryResponse);
+  rpc GetSummary(GetSummaryRequest) returns (GetSummaryResponse);
+  rpc ListSummaries(ListSummariesRequest) returns (ListSummariesResponse);
+  // Delete removes the transcript and the summary. An unknown id succeeds.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  rpc Capabilities(CapabilitiesRequest) returns (CapabilitiesResponse);
+}
+
+message AppendRequest {
+  string session_id = 1;
+  uint64 expected_seq = 2;
+  repeated bytes lines = 3;
+}
+
+message AppendResponse {}
+
+message ReadRequest {
+  string session_id = 1;
+  uint64 from_seq = 2;
+}
+
+message ReadResponse {
+  repeated bytes lines = 1;
+}
+
+message PutSummaryRequest {
+  string session_id = 1;
+  bytes summary = 2;
+}
+
+message PutSummaryResponse {}
+
+message GetSummaryRequest {
+  string session_id = 1;
+}
+
+message GetSummaryResponse {
+  bytes summary = 1;
+}
+
+message ListSummariesRequest {
+  string token = 1;
+  int32 limit = 2;
+}
+
+message SummaryItem {
+  string session_id = 1;
+  bytes summary = 2;
+}
+
+message ListSummariesResponse {
+  repeated SummaryItem items = 1;
+  string next_token = 2;
+}
+
+message DeleteRequest {
+  string session_id = 1;
+}
+
+message DeleteResponse {}
+
+message CapabilitiesRequest {}
+
+message CapabilitiesResponse {
+  int64 max_line_bytes = 1;
+  int64 max_session_bytes = 2;
+  bool search = 3;
+  bool native_retention = 4;
+  bool immutable = 5;
+  bool export = 6;
+}

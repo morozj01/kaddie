@@ -1,0 +1,12 @@
+{{- if .Values.sessions.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaddie-sessions
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.sessions.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- include "kaddie.sessions.config" . | nindent 4 }}
+{{- end }}

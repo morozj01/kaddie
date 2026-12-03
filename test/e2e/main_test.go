@@ -64,6 +64,7 @@ var (
 var defaultValues = []string{
 	"--set", "rbac.operators[0].kind=Group",
 	"--set", "rbac.operators[0].name=" + operatorGroup,
+	"--set", "sessions.enabled=false",
 }
 
 func TestMain(m *testing.M) {
