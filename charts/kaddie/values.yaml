@@ -149,6 +149,19 @@ sessions:
     statusMinInterval: 10s
     maxInstancesPerTrigger: 10000
 
+  # Context handling of every agent run (harness §4.6.6), rendered into
+  # kaddie-agent's config: one policy for every session (H1).
+  context:
+    clearAt: 0.60
+    summarizeAt: 0.85
+    keepRecentToolResults: 3
+    keepRecentTurns: 4
+    tailRecords: 20
+    maxCompactionsPerRun: 3
+    headerBytes: 73728
+    caseFileBytes: 32768
+    tailBytes: 65536
+
 agent:
   # Renders the kaddie-agent Deployment and its ConfigMap. Every install needs
   # it; false only leaves it out, for tests of the rest of the chart. The
@@ -183,7 +196,7 @@ agent:
     # The only LLM egress the agent's NetworkPolicy allows.
     endpoint: https://api.anthropic.com
     # The provider's model ID: set it to the model you install.
-    model: claude-sonnet-5-5
+    model: claude-opus-5-5
     contextWindowTokens: 200000
     maxOutputTokens: 32768
     timeoutSeconds: 600
@@ -196,15 +209,3 @@ agent:
     wallClock: 20m
     maxProposals: 3
     maxReadProposals: 10
-  # Context handling (harness §4.6.6). The harness spec names this block
-  # sessions.context; it lives here because only the agent reads it.
-  context:
-    clearAt: 0.60
-    summarizeAt: 0.85
-    keepRecentToolResults: 3
-    keepRecentTurns: 4
-    tailRecords: 20
-    maxCompactionsPerRun: 3
-    headerBytes: 73728
-    caseFileBytes: 32768
-    tailBytes: 65536

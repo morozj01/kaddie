@@ -151,7 +151,7 @@ func TestAgentConfigMapMatchesTheHarnessSample(t *testing.T) {
 llm:
   provider: anthropic
   endpoint: https://api.anthropic.com
-  model: claude-sonnet-5-5
+  model: claude-opus-5-5
   credentialsSecret: kaddie-agent-llm
   contextWindowTokens: 200000
   maxOutputTokens: 32768

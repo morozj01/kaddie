@@ -452,6 +452,50 @@
               "minimum": 1
             }
           }
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "clearAt": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "summarizeAt": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "keepRecentToolResults": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "keepRecentTurns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tailRecords": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxCompactionsPerRun": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "headerBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "caseFileBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "tailBytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       }
     },
@@ -563,50 +607,6 @@
             "maxReadProposals": {
               "type": "integer",
               "minimum": 0
-            }
-          }
-        },
-        "context": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "clearAt": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1
-            },
-            "summarizeAt": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1
-            },
-            "keepRecentToolResults": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "keepRecentTurns": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "tailRecords": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "maxCompactionsPerRun": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "headerBytes": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "caseFileBytes": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "tailBytes": {
-              "type": "integer",
-              "minimum": 1
             }
           }
         }

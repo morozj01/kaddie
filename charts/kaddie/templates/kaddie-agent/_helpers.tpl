@@ -32,15 +32,15 @@ would print 3500000 as 3.5e+06, which the agent refuses.
   "maxProposals" (int64 $a.budgets.maxProposals)
   "maxReadProposals" (int64 $a.budgets.maxReadProposals) -}}
 {{- $ctx := dict
-  "clearAt" $a.context.clearAt
-  "summarizeAt" $a.context.summarizeAt
-  "keepRecentToolResults" (int64 $a.context.keepRecentToolResults)
-  "keepRecentTurns" (int64 $a.context.keepRecentTurns)
-  "tailRecords" (int64 $a.context.tailRecords)
-  "maxCompactionsPerRun" (int64 $a.context.maxCompactionsPerRun)
-  "headerBytes" (int64 $a.context.headerBytes)
-  "caseFileBytes" (int64 $a.context.caseFileBytes)
-  "tailBytes" (int64 $a.context.tailBytes) -}}
+  "clearAt" .Values.sessions.context.clearAt
+  "summarizeAt" .Values.sessions.context.summarizeAt
+  "keepRecentToolResults" (int64 .Values.sessions.context.keepRecentToolResults)
+  "keepRecentTurns" (int64 .Values.sessions.context.keepRecentTurns)
+  "tailRecords" (int64 .Values.sessions.context.tailRecords)
+  "maxCompactionsPerRun" (int64 .Values.sessions.context.maxCompactionsPerRun)
+  "headerBytes" (int64 .Values.sessions.context.headerBytes)
+  "caseFileBytes" (int64 .Values.sessions.context.caseFileBytes)
+  "tailBytes" (int64 .Values.sessions.context.tailBytes) -}}
 {{- $cfg := dict
   "llm" $llm
   "budgets" $budgets
