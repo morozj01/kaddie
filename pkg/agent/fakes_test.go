@@ -24,10 +24,12 @@ var t0 = time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
 type fakeConn struct {
 	mu        sync.Mutex
 	sessionID string
-	tail      session.Tail
-	records   []session.Record
-	clock     func() time.Time
-	pageSize  int
+	// run is the run the agent appends for; empty means run_1.
+	run      string
+	tail     session.Tail
+	records  []session.Record
+	clock    func() time.Time
+	pageSize int
 
 	stale      atomic.Bool
 	heartbeats atomic.Int32
@@ -118,7 +120,12 @@ func (f *fakeConn) Append(_ context.Context, recs []agentwire.AppendRecord) (age
 	return agentwire.AppendResponse{FirstSeq: recsOut[0].Seq, LastSeq: recsOut[len(recsOut)-1].Seq}, nil
 }
 
-func (f *fakeConn) runID() string { return "run_1" }
+func (f *fakeConn) runID() string {
+	if f.run != "" {
+		return f.run
+	}
+	return "run_1"
+}
 
 func (f *fakeConn) EndRun(_ context.Context, req agentwire.EndRequest) error {
 	f.mu.Lock()

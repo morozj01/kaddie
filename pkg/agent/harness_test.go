@@ -19,6 +19,9 @@ type harness struct {
 	conn  *fakeConn
 	tools *fakeTools
 	prov  *scripted
+	// llm, when set, answers instead of prov: a pkg/llm/mock provider.
+	llm   llm.Provider
+	runID string
 	cfg   Config
 	logs  *bytes.Buffer
 
@@ -40,7 +43,7 @@ func (h *harness) advance(d time.Duration) { h.mu.Lock(); h.now = h.now.Add(d); 
 // and claimed, and scripts the model.
 func newHarness(t *testing.T, steps ...step) *harness {
 	t.Helper()
-	h := &harness{t: t, now: t0, logs: &bytes.Buffer{}, attempt: 1, source: session.SourceHuman}
+	h := &harness{t: t, now: t0, logs: &bytes.Buffer{}, attempt: 1, source: session.SourceHuman, runID: "run_1"}
 	h.cfg = Config{
 		Budgets: DefaultBudgets(), Context: DefaultContext(),
 		LLM: LLMConfig{ContextWindowTokens: 200000, MaxOutputTokens: 32768}, HeartbeatEvery: time.Hour,
@@ -55,12 +58,12 @@ func newHarness(t *testing.T, steps ...step) *harness {
 	h.mem = []MemoryTool{
 		{
 			Def: llm.ToolDef{Name: ToolUpdateCaseFile, Description: "Replace the case file.", InputSchema: json.RawMessage(`{"type":"object"}`)},
-			Run: func(_ context.Context, _ State, args json.RawMessage) (MemoryResult, error) {
+			Run: func(_ context.Context, _ MemoryEnv, args json.RawMessage) (MemoryResult, error) {
 				h.caseFileCalls = append(h.caseFileCalls, args)
 				return MemoryResult{Content: "case file updated"}, nil
 			},
 		},
-		PlaceholderMemory()[1],
+		recallRecords(),
 	}
 	return h
 }
@@ -68,7 +71,7 @@ func newHarness(t *testing.T, steps ...step) *harness {
 func (h *harness) agent() *Agent {
 	h.t.Helper()
 	a, err := New(h.cfg, Deps{
-		Provider: h.prov, Tools: h.tools,
+		Provider: h.provider(), Tools: h.tools,
 		Log:        slog.New(slog.NewJSONHandler(h.logs, nil)),
 		Memory:     h.mem,
 		Now:        h.clock,
@@ -81,10 +84,17 @@ func (h *harness) agent() *Agent {
 	return a
 }
 
+func (h *harness) provider() llm.Provider {
+	if h.llm != nil {
+		return h.llm
+	}
+	return h.prov
+}
+
 func (h *harness) claimed() *Claimed {
 	return &Claimed{
 		ClaimResponse: agentwire.ClaimResponse{
-			RunID: "run_1", SessionID: "ses_1", Attempt: h.attempt, LeaseToken: "lease", LeaseSeconds: 60,
+			RunID: h.runID, SessionID: "ses_1", Attempt: h.attempt, LeaseToken: "lease", LeaseSeconds: 60,
 			SessionSource: h.source, QueuedBy: session.QueuedByHuman,
 		},
 		Conn: h.conn,

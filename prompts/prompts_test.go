@@ -30,6 +30,16 @@ func TestLoadV1CarriesEverySourceAndHashesStably(t *testing.T) {
 	}
 }
 
+func TestSummarizeIsRequiredAndPartOfTheSetHash(t *testing.T) {
+	s, err := prompts.Load(prompts.DefaultVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(s.Summarize, "Your context is nearly full.") || !strings.HasSuffix(s.Summarize, "At most 12000 characters.") {
+		t.Errorf("summarize prompt is %.40q ... %q", s.Summarize, s.Summarize[len(s.Summarize)-30:])
+	}
+}
+
 func TestWrapUpMessageNamesTheBudget(t *testing.T) {
 	s, _ := prompts.Load(prompts.DefaultVersion)
 	got := s.WrapUpMessage("maxTurns")
