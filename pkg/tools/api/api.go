@@ -93,6 +93,22 @@ type CallResult struct {
 	Attribution
 }
 
+// ContentTypeProposalCreated is the ContentType of a CallResult whose Content
+// is a ProposalCreated: a proposal tool's successful create.
+const ContentTypeProposalCreated = "application/vnd.kaddie.proposal-created+json"
+
+// ProposalCreated is what a proposal tool returns once the API server accepted
+// the SREProposal. The agent stores it as the proposal_created record (harness
+// §4.4) and counts it against the run's caps. Message is the text for the
+// model: a human now reviews the proposal.
+type ProposalCreated struct {
+	Name     string              `json:"name"`
+	UID      string              `json:"uid"`
+	Spec     json.RawMessage     `json:"spec"`
+	Evidence []session.ObjectRef `json:"evidence"`
+	Message  string              `json:"message"`
+}
+
 // Mode is GET /v1/mode: the harness's check before every LLM call.
 type Mode struct {
 	Mode       string    `json:"mode"`
