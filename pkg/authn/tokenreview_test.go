@@ -311,3 +311,30 @@ func TestMetrics_RegisterOnAnyRegistry(t *testing.T) {
 		t.Error("registering twice on one registry should fail")
 	}
 }
+
+func TestTT10_ToolsAudienceAcceptsOnlyTheAgentForThatAudience(t *testing.T) {
+	rev := &FakeTokenReviewer{Tokens: map[string]TokenStatus{
+		"agent-tools":    {Authenticated: true, Username: AgentUsername, Audiences: []string{ToolsAudience}},
+		"agent-sessions": status(AgentUsername),
+		"ui-tools":       {Authenticated: true, Username: UIUsername, Audiences: []string{ToolsAudience}},
+		"other-sa-tools": {Authenticated: true, Username: "system:serviceaccount:kaddie-system:kaddie-ui2", Audiences: []string{ToolsAudience}},
+	}}
+	a := NewAuthenticator(AuthenticatorConfig{Reviewer: rev, Audience: ToolsAudience, TTL: time.Minute, Now: newClock().Now})
+	call := func(tok string) error {
+		_, err := a.Authenticate(t.Context(), request(t, "/v1/catalog", "Authorization", bearer(tok)), RouteAgent)
+		return err
+	}
+	if err := call("agent-tools"); err != nil {
+		t.Fatalf("agent token for kaddie-tools: %v", err)
+	}
+	for _, tok := range []string{"agent-sessions", "ui-tools", "other-sa-tools"} {
+		if err := call(tok); err == nil {
+			t.Errorf("token %q was accepted", tok)
+		}
+	}
+	for _, c := range rev.Calls() {
+		if !slices.Equal(c.Audiences, []string{ToolsAudience}) {
+			t.Fatalf("TokenReview audiences = %v, want [kaddie-tools]", c.Audiences)
+		}
+	}
+}

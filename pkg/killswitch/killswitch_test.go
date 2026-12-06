@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/sessions/killswitch"
+	"github.com/morozj01/kaddie/pkg/killswitch"
 )
 
 type clock struct {

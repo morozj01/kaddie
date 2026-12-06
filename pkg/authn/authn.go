@@ -20,6 +20,7 @@ import (
 
 const (
 	Audience        = "kaddie-sessions"
+	ToolsAudience   = "kaddie-tools"
 	AgentUsername   = "system:serviceaccount:kaddie-system:kaddie-agent"
 	UIUsername      = "system:serviceaccount:kaddie-system:kaddie-ui"
 	AssertionHeader = "Kaddie-Assertion"

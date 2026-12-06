@@ -1,7 +1,7 @@
 # Spec test traceability
 
 Every acceptance test ID in the specs (base T1–T53, harness HT1–HT38, GitOps
-GT1–GT42 without GT38, UI UT1–UT31, Session Store HS1–HS12), the
+GT1–GT42 without GT38, UI UT1–UT31, Session Store HS1–HS12, kaddie-tools TT1–TT24), the
 implementation-plan task(s) that claim it, the release it lands in, and the
 tests that implement it. `make traceability` checks this file in CI.
 
@@ -195,3 +195,27 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | HS10 | session store | A webhook trigger naming an unmounted Secret is Valid: False, SecretNotMounted, and no request to its path... | T8.4 | v1.1 | unclaimed |
 | HS11 | session store | Trigger instances survive a takeover: after a leader change or restart, a firing instance whose condition s... | T8.2 | v1.1 | unclaimed |
 | HS12 | session store | The chart renders no PDB at replicas 1 and minAvailable 1 at 2; refuses replicas > 1 with driver filesystem... | T4.5, T11.8 | v1 | partial: test/chart/sessions_test.go:TestHS12_ChartRefusals, test/chart/sessions_test.go:TestHS12_DriverSidecarIsolation, test/chart/sessions_test.go:TestHS12_NetworkPolicySessionsToSessions, test/chart/sessions_test.go:TestHS12_SingleReplicaChart (multi-replica part: T11.8) |
+| TT1 | kaddie-tools | The catalog lists built-ins in code order, then sources in values order, then tools in allowlist order. T... | T5.3 | v1 | unclaimed |
+| TT2 | kaddie-tools | During a rollout or a reload, a call carrying the old hash is served when that tool's definition is ident... | T5.3 | v1 | unclaimed |
+| TT3 | kaddie-tools | The chart mounts each source's Secret at its path with `optional: true`, and nowhere else. The Deployment... | T6.9 | v1 | unclaimed |
+| TT4 | kaddie-tools | Readiness stays true with every external source down, and is false until the SREConfig informer has synce... | T6.9 | v1 | unclaimed |
+| TT5 | kaddie-tools | `helm template` fails, naming the field, for a bad source name, two equal wire names, a wire name over 64... | T9.1 | v1.1 | unclaimed |
+| TT6 | kaddie-tools | With a source's Secret missing, kaddie-tools starts and that source is listed `SecretNotMounted` while th... | T9.1 | v1.1 | unclaimed |
+| TT7 | kaddie-tools | After the Secret is rotated, the mock server sees only the new credential within 2 minutes, with no restart. | T9.1 | v1.1 | unclaimed |
+| TT8 | kaddie-tools | bearer, basic, headers and mTLS each send exactly the expected credential to the mock server. A canary cr... | T9.1 | v1.1 | unclaimed |
+| TT9 | kaddie-tools | Exceeding concurrency, rate, timeout and `maxResponseBytes` returns `RateLimited` (with retry seconds), `... | T9.1 | v1.1 | unclaimed |
+| TT10 | kaddie-tools | Tokens with the default audience, the kaddie-sessions audience, or another ServiceAccount are refused wit... | T5.3 | v1 | partial: pkg/authn/tokenreview_test.go:TestTT10_ToolsAudienceAcceptsOnlyTheAgentForThatAudience (server, missing IDs and spec IDs from headers: T5.3, T5.5) |
+| TT11 | kaddie-tools | In Halted, every request but `/v1/mode` is refused within 5 s, a call in flight to a slow mock source is... | T5.3 | v1 | unclaimed |
+| TT12 | kaddie-tools | A same-origin redirect is followed up to 3 times. A cross-origin redirect returns `RedirectRefused`, and... | T9.1 | v1.1 | unclaimed |
+| TT13 | kaddie-tools | A source hostname that resolves, or re-resolves, to 127.0.0.1, 169.254.169.254 or fd00:ec2::254 is refuse... | T9.1 | v1.1 | unclaimed |
+| TT14 | kaddie-tools | `HTTP_PROXY` and `HTTPS_PROXY` set on the pod change nothing. An `http://` URL to a non-cluster host is r... | T9.1 | v1.1 | unclaimed |
+| TT15 | kaddie-tools | http parameter values containing `/`, `..`, `@`, `?`, `#`, `%2F` or a full URL never change the host, add... | T9.1 | v1.1 | unclaimed |
+| TT16 | kaddie-tools | An MCP overlay that tightens takes effect. One that loosens makes the tool `OverlayLoosens`. A fixed `val... | T9.3 | v1.1 | unclaimed |
+| TT17 | kaddie-tools | Non-text MCP content is dropped with a note. `isError` becomes `ToolError`. Server sampling, elicitation... | T9.3 | v1.1 | unclaimed |
+| TT18 | kaddie-tools | At startup, on every reload and on every MCP re-list, kaddie-tools logs the §6.5 lines: one per source (r... | T9.1 | v1.1 | unclaimed |
+| TT19 | kaddie-tools | http path and query templates encode as §7.3 says. An absent optional query parameter drops its key, and... | T11.9 | v1.2 | unclaimed |
+| TT20 | kaddie-tools | An OAuth token is cached until 60 s before expiry and refreshed once for concurrent calls. A 401 triggers... | T11.10 | v1.2 | unclaimed |
+| TT21 | kaddie-tools | A result over maxResultBytes (64 KiB when unset) is cut at a UTF-8 boundary, carries the marker, and is r... | T9.1 | v1.1 | unclaimed |
+| TT22 | kaddie-tools | Wire names map as §9.2 says. `.` and `/` in an MCP tool name become `-`. The LLM request carries only nam... | T9.1 | v1.1 | unclaimed |
+| TT23 | kaddie-tools | A declared maxLength is enforced, and a string without one is accepted up to the 16 KiB arguments limit.... | T9.1 | v1.1 | unclaimed |
+| TT24 | kaddie-tools | Editing the ConfigMap to add a tool to an existing source puts it in the catalog within 2 minutes, with n... | T9.1 | v1.1 | unclaimed |

@@ -12,6 +12,7 @@ import (
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/session/queue"
+	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 	"github.com/morozj01/kaddie/pkg/sessions/quota"
 )
@@ -96,16 +97,6 @@ func classify(err error) rule {
 // Code returns the §7.2 code err maps to.
 func Code(err error) string { return classify(err).code }
 
-type errorBody struct {
-	Error errorDetail `json:"error"`
-}
-
-type errorDetail struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	Retryable bool   `json:"retryable"`
-}
-
 const maxMessageBytes = 300
 
 func message(r rule, err error) string {
@@ -124,7 +115,7 @@ func writeError(w http.ResponseWriter, err error) rule {
 	if r.retryAfter {
 		w.Header().Set("Retry-After", retryAfterSeconds(err))
 	}
-	writeJSON(w, r.status, errorBody{Error: errorDetail{Code: r.code, Message: message(r, err), Retryable: r.retryable}})
+	writeJSON(w, r.status, agentwire.ErrorBody{Error: agentwire.ErrorDetail{Code: r.code, Message: message(r, err), Retryable: r.retryable}})
 	return r
 }
 
@@ -134,8 +125,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func notFoundBody() errorBody {
-	return errorBody{Error: errorDetail{Code: CodeNotFound, Message: "not found"}}
+func notFoundBody() agentwire.ErrorBody {
+	return agentwire.ErrorBody{Error: agentwire.ErrorDetail{Code: CodeNotFound, Message: "not found"}}
 }
 
 func retryAfterSeconds(err error) string {

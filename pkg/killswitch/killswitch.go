@@ -1,7 +1,8 @@
-// Package killswitch reads SREConfig/default for kaddie-sessions (Session
-// Store §12.1). A watch delivers changes at once; before each decision that
-// the mode governs, a confirmation older than MaxAge is renewed with one
-// shared live GET. A missing or unreadable object is Halted.
+// Package killswitch reads SREConfig/default for every component that obeys
+// the kill switch (base §8.1, Session Store §12.1). A watch delivers changes
+// at once; before each decision that the mode governs, a confirmation older
+// than MaxAge is renewed with one shared live GET. A missing or unreadable
+// object is Halted.
 package killswitch
 
 import (
@@ -49,7 +50,7 @@ func NewModeGauge() *prometheus.GaugeVec {
 	}, []string{"mode"})
 }
 
-// Switch implements queue.ModeSource.
+// Switch is the effective kill-switch mode. It implements queue.ModeSource.
 type Switch struct {
 	cfg Config
 	log *slog.Logger
