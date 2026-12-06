@@ -599,11 +599,24 @@ func (m mockLLM) state(t *testing.T) mockState {
 	return st
 }
 
-// bodies is every request body the mock received, as text.
+// bodies is every request body the mock received, re-encoded without HTML
+// escaping: the SDK writes < as <, so a redaction tag would not match.
 func (st mockState) bodies() []string {
 	out := make([]string, len(st.Requests))
 	for i, r := range st.Requests {
-		out[i] = string(r.Body)
+		var v any
+		if json.Unmarshal(r.Body, &v) != nil {
+			out[i] = string(r.Body)
+			continue
+		}
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(false)
+		if enc.Encode(v) != nil {
+			out[i] = string(r.Body)
+			continue
+		}
+		out[i] = b.String()
 	}
 	return out
 }

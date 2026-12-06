@@ -287,15 +287,16 @@ func TestClient_RetriesOnlyOnce(t *testing.T) {
 
 func TestClient_NoRetryOnceTheContextEnds(t *testing.T) {
 	var calls atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	r := newRig(t, func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
-		time.Sleep(100 * time.Millisecond)
-		reply(w, 200, api.Mode{})
+		cancel()
+		time.Sleep(50 * time.Millisecond)
+		reply(w, 503, api.ErrorBody{Error: api.Error{Reason: api.ReasonSourceUnavailable}})
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
 	_, err := r.client.Mode(ctx, ids)
-	if !errors.Is(err, context.DeadlineExceeded) {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want the context's", err)
 	}
 	if calls.Load() != 1 {
