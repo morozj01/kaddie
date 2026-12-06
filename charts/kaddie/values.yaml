@@ -148,3 +148,63 @@ sessions:
     resync: 60s
     statusMinInterval: 10s
     maxInstancesPerTrigger: 10000
+
+agent:
+  # Renders the kaddie-agent Deployment and its ConfigMap. Every install needs
+  # it; false only leaves it out, for tests of the rest of the chart. The
+  # NetworkPolicy arrives with T6.9.
+  enabled: true
+  # Any number of replicas claim runs: kaddie-sessions hands each run to one
+  # agent, so there is no leader election. 0 is break-glass step L4.
+  replicas: 2
+  # Pinned by digest. The all-zero digest is a placeholder that renders but
+  # pulls nothing: set the real digest at install time.
+  image:
+    repository: ghcr.io/morozj01/kaddie-agent
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  imagePullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  terminationGracePeriodSeconds: 30
+  # Installer-supplied Secret holding the LLM API key under the key apiKey,
+  # mounted only into kaddie-agent at /var/run/secrets/kaddie/llm. The chart
+  # never creates it; without it kaddie-agent exits at startup naming the
+  # Secret and the file (decision 14). Create it with
+  #   kubectl -n kaddie-system create secret generic kaddie-agent-llm --from-literal=apiKey=<key>
+  llmSecretName: kaddie-agent-llm
+  # Logs carry prompt and completion text only when true (base §9.2).
+  transcriptLogging: false
+
+  # Rendered into /etc/kaddie-agent/config.yaml (harness §4.8.1).
+  llm:
+    # An adapter behind the provider-agnostic interface.
+    provider: anthropic
+    # The only LLM egress the agent's NetworkPolicy allows.
+    endpoint: https://api.anthropic.com
+    # The provider's model ID: set it to the model you install.
+    model: claude-sonnet-5-5
+    contextWindowTokens: 200000
+    maxOutputTokens: 32768
+    timeoutSeconds: 600
+    promptSet: v1
+  # Per-run limits (base §10.1). Operational, not security controls.
+  budgets:
+    maxTurns: 20
+    maxToolCalls: 50
+    maxInputTokensPerRun: 3500000
+    wallClock: 20m
+    maxProposals: 3
+    maxReadProposals: 10
+  # Context handling (harness §4.6.6). The harness spec names this block
+  # sessions.context; it lives here because only the agent reads it.
+  context:
+    clearAt: 0.60
+    summarizeAt: 0.85
+    keepRecentToolResults: 3
+    keepRecentTurns: 4
+    tailRecords: 20
+    maxCompactionsPerRun: 3
+    headerBytes: 73728
+    caseFileBytes: 32768
+    tailBytes: 65536

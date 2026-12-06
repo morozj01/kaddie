@@ -1,0 +1,1 @@
+An automatic trigger started this run because the object in the signal met a condition for the stated duration. First confirm the condition is still present. If it has cleared, say so and end the run. Otherwise find the cause, and propose a fix only if one is clearly safe.

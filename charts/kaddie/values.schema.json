@@ -454,6 +454,163 @@
           }
         }
       }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            }
+          }
+        },
+        "imagePullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "resources": {
+          "type": "object"
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "llmSecretName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transcriptLogging": {
+          "type": "boolean"
+        },
+        "llm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "endpoint": {
+              "type": "string",
+              "pattern": "^https://"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "contextWindowTokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxOutputTokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "promptSet": {
+              "type": "string",
+              "enum": [
+                "v1"
+              ]
+            }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxTurns": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxToolCalls": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxInputTokensPerRun": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "wallClock": {
+              "type": "string",
+              "pattern": "^[0-9]+(ns|us|ms|s|m|h)([0-9]+(ns|us|ms|s|m|h))*$"
+            },
+            "maxProposals": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxReadProposals": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "clearAt": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "summarizeAt": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "keepRecentToolResults": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "keepRecentTurns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tailRecords": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxCompactionsPerRun": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "headerBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "caseFileBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "tailBytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
     }
   }
 }
