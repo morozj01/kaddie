@@ -101,7 +101,7 @@ func TestElapsedCountsOnlyTimeSpentRunning(t *testing.T) {
 	}
 }
 
-func TestHT10_ProposalBudgetsCountFromRecordsAndGateTheRelay(t *testing.T) {
+func TestProposalBudgetsCountFromRecordsAndGateTheRelay(t *testing.T) {
 	b := DefaultBudgets()
 	c := Counters{Proposals: 2, ReadProposals: 9}
 	if !b.ProposalAllowed(c, false) || !b.ProposalAllowed(c, true) {

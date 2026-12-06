@@ -351,7 +351,7 @@ func TestProviderErrorEndsFailedProviderError(t *testing.T) {
 	}
 }
 
-func TestHT29_EachBudgetEndsThroughOneWrapUpCall(t *testing.T) {
+func TestEachBudgetEndsThroughOneWrapUpCall(t *testing.T) {
 	list := func(id string) llm.ToolUse { return call(id, "list_resources", `{"kind":"Pod"}`) }
 	wrapReply := step{resp: llm.Response{
 		Text: "WRAPUP-SUMMARY the cause was a bad image.",
