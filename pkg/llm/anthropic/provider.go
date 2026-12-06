@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -29,7 +30,8 @@ type Config struct {
 	// Provider, when set, must be "anthropic".
 	Provider string
 	// Endpoint is the API base URL. It is the one LLM egress the agent's
-	// NetworkPolicy allows, so nothing from the environment overrides it.
+	// NetworkPolicy allows, so nothing from the environment overrides it. It is
+	// https; plain http is accepted for a loopback host only.
 	Endpoint string
 	Model    string
 	// CredentialsFile holds the API key, as mounted from the credentials
@@ -55,8 +57,12 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Provider != "" && cfg.Provider != Name {
 		return nil, fmt.Errorf("anthropic: provider %q is not %q", cfg.Provider, Name)
 	}
-	if u, err := url.Parse(cfg.Endpoint); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	u, err := url.Parse(cfg.Endpoint)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, fmt.Errorf("anthropic: endpoint %q is not an http(s) URL", cfg.Endpoint)
+	}
+	if u.Scheme == "http" && !loopback(u.Hostname()) {
+		return nil, fmt.Errorf("anthropic: endpoint %q must be https: the API key travels with every call", cfg.Endpoint)
 	}
 	if cfg.Model == "" {
 		return nil, errors.New("anthropic: model is empty")
@@ -82,6 +88,16 @@ func New(cfg Config) (*Provider, error) {
 		option.WithAPIKey(apiKey),
 	)
 	return &Provider{cfg: cfg, client: client}, nil
+}
+
+// loopback says whether host is the machine itself, the one place plain http
+// is accepted (a local mock of the API).
+func loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func (p *Provider) Name() string   { return Name }
