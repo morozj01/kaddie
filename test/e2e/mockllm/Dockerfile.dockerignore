@@ -1,0 +1,4 @@
+*
+!go.mod
+!test/e2e/mockllm
+test/e2e/mockllm/*_test.go
