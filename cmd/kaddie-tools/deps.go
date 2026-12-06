@@ -18,7 +18,20 @@ import (
 const (
 	shutdownTimeout = 10 * time.Second
 	readHeaderLimit = 10 * time.Second
+	// readLimit bounds reading a whole request, the largest being 512 KiB.
+	readLimit = 30 * time.Second
+	idleLimit = 120 * time.Second
 )
+
+// newAPIServer is the HTTPS server for the agent. WriteTimeout stays unset: a
+// tool call may run for the configured call timeout, and the handler already
+// bounds it.
+func newAPIServer(addr string, h http.Handler, tlsCfg *tls.Config) *http.Server {
+	return &http.Server{
+		Addr: addr, Handler: h, TLSConfig: tlsCfg,
+		ReadHeaderTimeout: readHeaderLimit, ReadTimeout: readLimit, IdleTimeout: idleLimit,
+	}
+}
 
 func serve(ctx context.Context, st *settings, f flags, key []byte, certs *certFiles, log *slog.Logger) error {
 	restCfg, err := rest.InClusterConfig()
@@ -44,10 +57,7 @@ func serve(ctx context.Context, st *settings, f flags, key []byte, certs *certFi
 	errc := make(chan error, 4)
 	go func() { errc <- a.Run(ctx) }()
 
-	api := &http.Server{
-		Addr: f.apiAddr, Handler: a.Server.Handler(), ReadHeaderTimeout: readHeaderLimit,
-		TLSConfig: &tls.Config{GetCertificate: certs.get, MinVersion: tls.VersionTLS12},
-	}
+	api := newAPIServer(f.apiAddr, a.Server.Handler(), &tls.Config{GetCertificate: certs.get, MinVersion: tls.VersionTLS12})
 	health := &http.Server{Addr: f.healthAddr, Handler: a.Server.Health(), ReadHeaderTimeout: readHeaderLimit}
 	metrics := &http.Server{Addr: f.metricsAddr, Handler: a.MetricsHandler(), ReadHeaderTimeout: readHeaderLimit}
 	go func() { errc <- api.ListenAndServeTLS("", "") }()
