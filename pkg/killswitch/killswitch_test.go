@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -46,8 +47,11 @@ type rig struct {
 	gets  atomic.Int32
 	fail  atomic.Bool
 	block chan struct{}
-	wakes atomic.Int32
-	gauge *prometheus.GaugeVec
+	// afterGet, when set, runs once right after a GET returns.
+	afterGet func(client.WithWatch)
+	once     sync.Once
+	wakes    atomic.Int32
+	gauge    *prometheus.GaugeVec
 }
 
 func newRig(t *testing.T, mode v1alpha1.Mode) *rig {
@@ -70,7 +74,11 @@ func newRig(t *testing.T, mode v1alpha1.Mode) *rig {
 			if r.fail.Load() {
 				return errors.New("apiserver unreachable")
 			}
-			return c.Get(ctx, key, obj, opts...)
+			err := c.Get(ctx, key, obj, opts...)
+			if r.afterGet != nil {
+				r.once.Do(func() { r.afterGet(c) })
+			}
+			return err
 		},
 	})
 	if mode != "" {
@@ -268,6 +276,22 @@ func TestWatch_DeletedObjectIsHalted(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return testutil.ToFloat64(modeGauge(r, "Halted")) == 1 })
+}
+
+func TestWatch_AChangeRightAfterTheReadIsNotLost(t *testing.T) {
+	r := newRig(t, v1alpha1.ModeEnabled)
+	r.afterGet = func(c client.WithWatch) {
+		cfg := &v1alpha1.SREConfig{ObjectMeta: metav1.ObjectMeta{Name: "default"}}
+		if err := c.Patch(context.Background(), cfg, client.RawPatch(types.MergePatchType, []byte(`{"spec":{"mode":"Halted"}}`))); err != nil {
+			t.Error(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { r.sw.Watch(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	// The switch starts Halted: the read moves it to Enabled, the event back.
+	waitFor(t, func() bool { return r.wakes.Load() >= 2 && testutil.ToFloat64(modeGauge(r, "Halted")) == 1 })
 }
 
 func modeGauge(r *rig, mode string) prometheus.Collector { return r.gauge.WithLabelValues(mode) }

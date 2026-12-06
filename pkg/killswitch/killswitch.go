@@ -220,15 +220,18 @@ func (s *Switch) Watch(ctx context.Context) {
 	}
 }
 
+// watchOnce opens the watch before it reads the object, so a change made
+// between the two arrives as an event instead of being lost until the next
+// watch.
 func (s *Switch) watchOnce(ctx context.Context) error {
-	if err := s.Refresh(ctx); err != nil {
-		return err
-	}
 	w, err := s.cfg.Client.Watch(ctx, &v1alpha1.SREConfigList{})
 	if err != nil {
 		return err
 	}
 	defer w.Stop()
+	if err := s.Refresh(ctx); err != nil {
+		return err
+	}
 	for {
 		select {
 		case <-ctx.Done():
