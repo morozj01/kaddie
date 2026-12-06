@@ -320,7 +320,11 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := sha256.Sum256(req.Arguments)
 	rec.argsLen, rec.argsSHA = len(req.Arguments), hex.EncodeToString(sum[:])
-	if err := entry.Schema.Validate(req.Arguments, s.Limits.MaxArgumentBytes); err != nil {
+	maxArgs := s.Limits.MaxArgumentBytes
+	if entry.MaxArgumentBytes > 0 {
+		maxArgs = entry.MaxArgumentBytes
+	}
+	if err := entry.Schema.Validate(req.Arguments, maxArgs); err != nil {
 		finish(api.NewError(api.ReasonInvalidArguments, err.Error()), OutcomeRefused)
 		return
 	}

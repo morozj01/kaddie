@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -128,6 +129,12 @@ func tools(release <-chan struct{}) []catalog.Builtin {
 				var a struct{ N int }
 				_ = json.Unmarshal(c.Args, &a)
 				return catalog.Result{ContentType: api.ContentTypeProposalCreated, Content: strings.Repeat("é", a.N)}, nil
+			}},
+		{Def: api.ToolDef{WireName: "large", Kind: api.KindBuiltin, Description: "large",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"s":{"type":"string"}}}`)},
+			MaxArgumentBytes: 64 << 10,
+			Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
+				return catalog.Result{ContentType: "text/plain", Content: strconv.Itoa(len(c.Args))}, nil
 			}},
 		{Def: def("fails"), Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
 			return catalog.Result{}, api.NewError(api.ReasonNotFound, `configmaps "`+text(c)+`" not found`)
@@ -315,7 +322,7 @@ func TestTT1_CatalogEndpointAndSameConfigSameHash(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if ca.CatalogHash == "" || ca.CatalogHash != cb.CatalogHash || len(ca.Tools) != 9 || ca.Tools[0].WireName != "echo" {
+	if ca.CatalogHash == "" || ca.CatalogHash != cb.CatalogHash || len(ca.Tools) != 10 || ca.Tools[0].WireName != "echo" {
 		t.Errorf("catalogs: %s vs %s, %d tools", ca.CatalogHash, cb.CatalogHash, len(ca.Tools))
 	}
 	if got := testutil.ToFloat64(a.metrics.CatalogInfo.WithLabelValues(ca.CatalogHash)); got != 1 {
@@ -668,6 +675,17 @@ func TestAProposalCreatedResultIsNeverTruncated(t *testing.T) {
 	cr := r.call("created", `{"n":5000}`, opts{}).result(t)
 	if cr.Truncated || cr.OmittedBytes != 0 || len(cr.Content) != 10000 || cr.ContentType != api.ContentTypeProposalCreated {
 		t.Errorf("truncated=%v omitted=%d len=%d type=%s", cr.Truncated, cr.OmittedBytes, len(cr.Content), cr.ContentType)
+	}
+}
+
+func TestABuiltinsOwnArgumentCapReplacesTheConfiguredOne(t *testing.T) {
+	r := newRig(t, server.Limits{})
+	args := `{"s":"` + strings.Repeat("a", 40<<10) + `"}`
+	if cr := r.call("large", args, opts{}).result(t); cr.Content != strconv.Itoa(len(args)) {
+		t.Errorf("a 40 KiB call to a tool with a 64 KiB cap: content %q", cr.Content)
+	}
+	if e := r.call("large", `{"s":"`+strings.Repeat("a", 70<<10)+`"}`, opts{}).err(t); e.Reason != api.ReasonInvalidArguments {
+		t.Errorf("a 70 KiB call: got %s, want InvalidArguments", e.Reason)
 	}
 }
 

@@ -120,6 +120,9 @@ func Tools(d Deps) []catalog.Builtin {
 					`"required":["requests","justification"]}`),
 			},
 			Handle: d.propose,
+			// A proposal is bounded by the request cap, not the per-call cap
+			// for sources: its spec may be 256 KiB (base §4.1).
+			MaxArgumentBytes: api.MaxRequestBytes,
 		},
 		{
 			Def: api.ToolDef{

@@ -12,6 +12,7 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd ./cmd
 COPY pkg ./pkg
+COPY prompts ./prompts
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     test -d "cmd/${COMPONENT}" \
     && CGO_ENABLED=0 go build -trimpath \
