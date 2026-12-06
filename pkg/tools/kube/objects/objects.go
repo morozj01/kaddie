@@ -7,10 +7,8 @@ package objects
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
@@ -20,16 +18,11 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/attribution"
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 	"github.com/morozj01/kaddie/pkg/tools/kube/discovery"
+	"github.com/morozj01/kaddie/pkg/tools/kube/readable"
 )
 
 // Types resolves a kind argument to a readable type (design L13).
-type Types interface {
-	// ResolveReadable returns an *api.Error for an unknown or ambiguous kind
-	// (InvalidArguments) and for a type that isn't readable (Forbidden).
-	ResolveReadable(ctx context.Context, kind string, group *string) (discovery.Type, error)
-	// Denied tells discovery the API server refused a read of t.
-	Denied(t discovery.Type)
-}
+type Types = readable.Types
 
 // Redactor is pkg/redact's RedactObject.
 type Redactor interface {
@@ -136,7 +129,7 @@ func (d Deps) list(ctx context.Context, c catalog.Call) (catalog.Result, error) 
 	}
 	list, err := ri.List(ctx, metav1.ListOptions{LabelSelector: a.LabelSelector, Limit: a.Limit})
 	if err != nil {
-		return catalog.Result{}, d.kubeError(err, t)
+		return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
 	}
 	items := make([]map[string]any, 0, len(list.Items))
 	for i := range list.Items {
@@ -178,7 +171,7 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	}
 	obj, err := ri.Get(ctx, a.Name, metav1.GetOptions{})
 	if err != nil {
-		return catalog.Result{}, d.kubeError(err, t)
+		return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
 	}
 	body := obj.Object
 	if md, ok := body["metadata"].(map[string]any); ok {
@@ -221,34 +214,4 @@ func summarize(t discovery.Type, obj map[string]any) map[string]any {
 		out["status"] = st
 	}
 	return out
-}
-
-// kubeError maps an API-server error to the model-facing error. The server
-// redacts its text before it leaves, because it can echo what the agent sent
-// and the names of objects. Errors that aren't the agent's doing come back
-// unchanged and become Internal.
-func (d Deps) kubeError(err error, t discovery.Type) error {
-	var status apierrors.APIStatus
-	if !errors.As(err, &status) {
-		return err
-	}
-	msg := status.Status().Message
-	switch {
-	case apierrors.IsForbidden(err):
-		d.Types.Denied(t)
-		return api.NewError(api.ReasonForbidden, msg)
-	case apierrors.IsNotFound(err):
-		return api.NewError(api.ReasonNotFound, msg)
-	case apierrors.IsBadRequest(err), apierrors.IsInvalid(err):
-		return api.NewError(api.ReasonInvalidArguments, msg)
-	case apierrors.IsTimeout(err), apierrors.IsServerTimeout(err):
-		return api.NewError(api.ReasonTimeout, msg)
-	case apierrors.IsTooManyRequests(err):
-		e := api.NewError(api.ReasonRateLimited, msg)
-		if secs, ok := apierrors.SuggestsClientDelay(err); ok {
-			e.Details = map[string]any{"retryAfterSeconds": secs}
-		}
-		return e
-	}
-	return err
 }
