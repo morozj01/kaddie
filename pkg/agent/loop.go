@@ -653,8 +653,8 @@ func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) er
 			out.res = refused("This call was refused: " + err.Error() + ".")
 			break
 		}
-		if is, read := proposalTool(c.Name); is && !r.a.cfg.Budgets.ProposalAllowed(r.st.Counters, read) {
-			out.res = refused(proposalCapRefusal(r.a.cfg.Budgets, read))
+		if k := proposalKind(c.Name); !r.a.cfg.Budgets.ProposalAllowed(r.st.Counters, k) {
+			out.res = refused(proposalCapRefusal(r.a.cfg.Budgets, k))
 			r.a.Metrics.proposal("Refused", ProposalBudgetReason)
 			break
 		}
@@ -729,7 +729,7 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 	}
 	if cerr != nil {
 		halted := haltedAnswer(cerr)
-		if is, _ := proposalTool(e.def.Name); is {
+		if proposalKind(e.def.Name) != NotAProposal {
 			if halted == nil {
 				rec := r.reconcileProposal(ctx, cerr)
 				if len(rec.extra) > 0 {

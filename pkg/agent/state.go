@@ -117,14 +117,25 @@ const (
 	ToolProposeGit  = "propose_git"
 )
 
-func proposalTool(name string) (is, read bool) {
-	switch name {
+// ProposalKind says which proposal budget a tool call spends.
+type ProposalKind int
+
+const (
+	NotAProposal ProposalKind = iota
+	// ChangeProposal is propose and propose_git, capped by MaxProposals.
+	ChangeProposal
+	// ReadProposal is propose_read, capped by MaxReadProposals.
+	ReadProposal
+)
+
+func proposalKind(tool string) ProposalKind {
+	switch tool {
 	case ToolPropose, ToolProposeGit:
-		return true, false
+		return ChangeProposal
 	case ToolProposeRead:
-		return true, true
+		return ReadProposal
 	}
-	return false, false
+	return NotAProposal
 }
 
 // Apply folds one record into the state. A record whose data doesn't parse is

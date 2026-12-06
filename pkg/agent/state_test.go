@@ -105,15 +105,18 @@ func TestElapsedCountsOnlyTimeSpentRunning(t *testing.T) {
 func TestProposalBudgetsCountFromRecordsAndGateTheRelay(t *testing.T) {
 	b := DefaultBudgets()
 	c := Counters{Proposals: 2, ReadProposals: 9}
-	if !b.ProposalAllowed(c, false) || !b.ProposalAllowed(c, true) {
+	if !b.ProposalAllowed(c, ChangeProposal) || !b.ProposalAllowed(c, ReadProposal) {
 		t.Error("a proposal under both limits was refused")
 	}
 	c = Counters{Proposals: 3, ReadProposals: 10}
-	if b.ProposalAllowed(c, false) || b.ProposalAllowed(c, true) {
+	if b.ProposalAllowed(c, ChangeProposal) || b.ProposalAllowed(c, ReadProposal) {
 		t.Error("a proposal at the limit was allowed")
 	}
-	if !b.ProposalAllowed(Counters{Proposals: 3}, true) {
+	if !b.ProposalAllowed(Counters{Proposals: 3}, ReadProposal) {
 		t.Error("read proposals are counted separately from proposals")
+	}
+	if !b.ProposalAllowed(c, NotAProposal) {
+		t.Error("a call that proposes nothing spends no proposal budget")
 	}
 }
 

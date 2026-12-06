@@ -12,9 +12,9 @@ import (
 
 const ProposalBudgetReason = "ProposalBudget"
 
-func proposalCapRefusal(b Budgets, read bool) string {
+func proposalCapRefusal(b Budgets, k ProposalKind) string {
 	kind, limit := "proposals", b.MaxProposals
-	if read {
+	if k == ReadProposal {
 		kind, limit = "read proposals", b.MaxReadProposals
 	}
 	return fmt.Sprintf("This run has already created its limit of %d %s, so this call was not run. The proposals already created stay open for the human to review. A later run of this session can propose again.", limit, kind)

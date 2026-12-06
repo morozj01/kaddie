@@ -148,12 +148,12 @@ func TestProposeCapIsPerKindAndAppliesToProposeGitToo(t *testing.T) {
 		{ToolProposeRead, Counters{Proposals: 3}, true},
 		{ToolProposeRead, Counters{ReadProposals: 10}, false},
 	} {
-		is, read := proposalTool(tc.tool)
-		if !is || b.ProposalAllowed(tc.c, read) != tc.want {
-			t.Errorf("%s with %+v: allowed = %v, want %v", tc.tool, tc.c, b.ProposalAllowed(tc.c, read), tc.want)
+		k := proposalKind(tc.tool)
+		if k == NotAProposal || b.ProposalAllowed(tc.c, k) != tc.want {
+			t.Errorf("%s with %+v: allowed = %v, want %v", tc.tool, tc.c, b.ProposalAllowed(tc.c, k), tc.want)
 		}
 	}
-	if is, _ := proposalTool("get_proposal"); is {
+	if proposalKind("get_proposal") != NotAProposal {
 		t.Error("get_proposal creates nothing")
 	}
 }
