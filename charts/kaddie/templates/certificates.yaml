@@ -1,0 +1,77 @@
+{{- /*
+In-cluster serving certificates from cert-manager (implementation plan
+T6.13), matching yaml-samples/certificates/. The objects are the same on
+every render, so upgrades and reconciler syncs never rotate a key;
+cert-manager issues and renews the Secrets. tls.mode: existing renders none
+of them.
+*/ -}}
+{{- if eq .Values.tls.mode "certManager" }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: kaddie-selfsigned
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kaddie-ca
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.labels" . | nindent 4 }}
+spec:
+  isCA: true
+  commonName: kaddie-ca
+  secretName: kaddie-ca
+  duration: 87600h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: kaddie-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: kaddie-ca
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.labels" . | nindent 4 }}
+spec:
+  ca:
+    secretName: kaddie-ca
+{{- if .Values.sessions.enabled }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kaddie-sessions-tls
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.labels" . | nindent 4 }}
+spec:
+  secretName: kaddie-sessions-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames:
+    - kaddie-sessions.{{ include "kaddie.namespace" . }}.svc
+    - kaddie-sessions.{{ include "kaddie.namespace" . }}.svc.cluster.local
+  issuerRef:
+    name: kaddie-ca
+    kind: Issuer
+    group: cert-manager.io
+{{- end }}
+{{- end }}

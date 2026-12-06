@@ -115,5 +115,5 @@ spec:
           persistentVolumeClaim: { claimName: kaddie-sessions-store }
         {{- end }}
         - name: tls
-          secret: { secretName: {{ $s.tls.secretName }} }
+          secret: { secretName: kaddie-sessions-tls }
 {{- end }}
