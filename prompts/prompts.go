@@ -44,8 +44,7 @@ type Set struct {
 	Run map[string]string
 	// WrapUp is B.4 with BudgetPlaceholder still in it.
 	WrapUp string
-	// Summarize is the summarization prompt (harness §4.6.2); empty until the
-	// set carries summarize.txt.
+	// Summarize is the summarization prompt (harness §4.6.2), summarize.txt.
 	Summarize string
 	// Hash is sha256 over every file of the set, in name order.
 	Hash string
@@ -69,7 +68,7 @@ func Load(version string) (Set, error) {
 	}
 	sort.Strings(names)
 
-	s := Set{Version: version, Run: map[string]string{}, Summarize: text["summarize.txt"]}
+	s := Set{Version: version, Run: map[string]string{}}
 	h := sha256.New()
 	for _, n := range names {
 		fmt.Fprintf(h, "%s\x00%s\x00", n, text[n])
@@ -86,6 +85,7 @@ func Load(version string) (Set, error) {
 	}
 	s.System = need("system.txt")
 	s.WrapUp = need("wrapup.txt")
+	s.Summarize = need("summarize.txt")
 	for _, src := range Sources {
 		s.Run[src] = need("run-" + src + ".txt")
 	}
