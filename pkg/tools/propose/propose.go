@@ -96,7 +96,8 @@ const (
 // request it would call invalid is refused here as InvalidArguments instead of
 // reaching the rule engine as a request with no target. The schema compiler
 // uses RE2, so a name that is neither "." nor ".." is spelled out by its
-// leading dots. The strings are JSON, so a regexp "\\." is written with two backslashes.
+// leading dots. The patterns sit inside JSON strings, so each regexp backslash
+// is doubled.
 const (
 	dnsLabel   = `[a-z0-9]([-a-z0-9]*[a-z0-9])?`
 	dnsLabel35 = `[a-z]([-a-z0-9]*[a-z0-9])?`
