@@ -18,6 +18,12 @@ const (
 	HeaderCatalog = "Kaddie-Catalog"
 )
 
+// IDs are the session and run every request names in the headers above.
+type IDs struct {
+	Session string
+	Run     string
+}
+
 // Paths (§13.2).
 const (
 	PathCatalog   = "/v1/catalog"
