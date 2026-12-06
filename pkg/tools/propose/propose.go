@@ -337,31 +337,6 @@ func (d Deps) created(obj *v1alpha1.SREProposal, findings []proposal.Finding) (c
 	return catalog.Result{
 		ContentType: api.ContentTypeProposalCreated,
 		Content:     content,
-		Attribution: namespacesOf(&obj.Spec),
+		Attribution: attribution.Proposal(&obj.Spec),
 	}, nil
-}
-
-func namespacesOf(spec *v1alpha1.SREProposalSpec) api.Attribution {
-	var ns []string
-	if spec.API != nil {
-		for _, r := range spec.API.Requests {
-			if r.Namespace != "" {
-				ns = append(ns, r.Namespace)
-			}
-			if r.Resource == "namespaces" && r.APIVersion == "v1" && r.Name != "" {
-				ns = append(ns, r.Name)
-			}
-			if r.Verb == v1alpha1.RequestVerbCreate {
-				var body struct {
-					Metadata struct {
-						Namespace string `json:"namespace"`
-					} `json:"metadata"`
-				}
-				if json.Unmarshal([]byte(r.Body), &body) == nil && body.Metadata.Namespace != "" {
-					ns = append(ns, body.Metadata.Namespace)
-				}
-			}
-		}
-	}
-	return attribution.New(ns, false, nil)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -24,6 +25,7 @@ import (
 var (
 	podType  = discovery.Type{Version: "v1", Resource: "pods", Kind: "Pod", Namespaced: true, Status: discovery.Readable}
 	nodeType = discovery.Type{Version: "v1", Resource: "nodes", Kind: "Node", Status: discovery.Readable}
+	propType = discovery.Type{Group: "kaddie.org", Version: "v1alpha1", Resource: "sreproposals", Kind: "SREProposal", Namespaced: true, Status: discovery.Readable}
 )
 
 type fakeTypes struct {
@@ -36,6 +38,8 @@ func (f *fakeTypes) ResolveReadable(_ context.Context, kind string, _ *string) (
 		return podType, nil
 	case "node", "nodes":
 		return nodeType, nil
+	case "sreproposal", "sreproposals":
+		return propType, nil
 	case "secrets":
 		return discovery.Type{}, api.NewError(api.ReasonForbidden, "secrets is type-only")
 	}
@@ -92,7 +96,7 @@ func newRig(t *testing.T, objs ...runtime.Object) *rig {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(scheme, map[schema.GroupVersionResource]string{
-		podType.GVR(): "PodList", nodeType.GVR(): "NodeList",
+		podType.GVR(): "PodList", nodeType.GVR(): "NodeList", propType.GVR(): "SREProposalList",
 	}, objs...)
 	r := &rig{types: &fakeTypes{}, red: &tagger{}, dyn: dyn, h: map[string]catalog.Handler{}}
 	bs := objects.Tools(objects.Deps{Dynamic: dyn, Types: r.types, Redactor: r.red})
@@ -283,6 +287,59 @@ func TestGet_ClusterScopedHasNoNamespace(t *testing.T) {
 	}
 	if len(res.Namespaces) != 0 || res.ClusterWide || len(res.Objects) != 1 || res.Objects[0].Name != "n1" || res.Objects[0].Namespace != "" {
 		t.Errorf("attribution = %+v", res.Attribution)
+	}
+}
+
+func proposal(name string, requests ...any) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "kaddie.org/v1alpha1", "kind": "SREProposal",
+		"metadata": map[string]any{"name": name, "namespace": "kaddie-system"},
+		"spec":     map[string]any{"type": "Api", "justification": "j", "api": map[string]any{"requests": requests}},
+	}}
+}
+
+func request(verb, resource, ns, name string) map[string]any {
+	return map[string]any{"verb": verb, "apiVersion": "apps/v1", "resource": resource, "namespace": ns, "name": name}
+}
+
+// Proposals all live in kaddie-system; a read of one is attributed to the
+// namespaces its requests name, as get_proposal attributes it (tools §11).
+func TestProposalReadsAreAttributedToTheNamespacesTheirRequestsName(t *testing.T) {
+	r := newRig(t,
+		proposal("p1", request("patch", "deployments", "payments", "api")),
+		proposal("p2", request("delete", "deployments", "shop", "web"), request("patch", "deployments", "payments", "db")))
+	res, err := r.call("get_resource", `{"kind":"sreproposals","namespace":"kaddie-system","name":"p2"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := session.ObjectRef{APIGroup: "kaddie.org", Kind: "SREProposal", Namespace: "kaddie-system", Name: "p2"}
+	if fmt.Sprint(res.Namespaces) != "[payments shop]" || res.ClusterWide || len(res.Objects) != 1 || res.Objects[0] != want {
+		t.Errorf("get_resource attribution = %+v", res.Attribution)
+	}
+	res, err = r.call("list_resources", `{"kind":"sreproposals","namespace":"kaddie-system"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(res.Namespaces) != "[payments shop]" || res.ClusterWide {
+		t.Errorf("list_resources attribution = %+v", res.Attribution)
+	}
+	res, err = r.call("list_resources", `{"kind":"sreproposals"}`)
+	if err != nil || !res.ClusterWide {
+		t.Errorf("a list in every namespace stays cluster-wide: %+v, %v", res.Attribution, err)
+	}
+}
+
+func TestAProposalWhoseSpecDoesNotDecodeIsClusterWide(t *testing.T) {
+	bad := proposal("bad")
+	bad.Object["spec"].(map[string]any)["api"] = map[string]any{"requests": "not a list"}
+	r := newRig(t, bad)
+	res, err := r.call("get_resource", `{"kind":"sreproposals","namespace":"kaddie-system","name":"bad"}`)
+	if err != nil || !res.ClusterWide {
+		t.Errorf("get_resource: %+v, %v", res.Attribution, err)
+	}
+	res, err = r.call("list_resources", `{"kind":"sreproposals","namespace":"kaddie-system"}`)
+	if err != nil || !res.ClusterWide {
+		t.Errorf("list_resources: %+v, %v", res.Attribution, err)
 	}
 }
 

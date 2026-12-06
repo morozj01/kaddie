@@ -10,9 +10,11 @@ import (
 	"fmt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 
+	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/tools/api"
 	"github.com/morozj01/kaddie/pkg/tools/attribution"
@@ -141,6 +143,14 @@ func (d Deps) list(ctx context.Context, c catalog.Call) (catalog.Result, error) 
 			remaining = &cut
 		}
 	}
+	attr := attribution.List(t.Namespaced, a.Namespace)
+	if isProposal(t) {
+		objs := make([]map[string]any, len(list.Items))
+		for i := range list.Items {
+			objs[i] = list.Items[i].Object
+		}
+		attr = ofProposals(attr, objs...)
+	}
 	items := make([]map[string]any, 0, len(list.Items))
 	for i := range list.Items {
 		summary, err := d.Redactor.RedactObject(ctx, t.GVK(), summarize(t, list.Items[i].Object))
@@ -157,7 +167,7 @@ func (d Deps) list(ctx context.Context, c catalog.Call) (catalog.Result, error) 
 	if err != nil {
 		return catalog.Result{}, err
 	}
-	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attribution.List(t.Namespaced, a.Namespace)}, nil
+	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attr}, nil
 }
 
 func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
@@ -183,6 +193,11 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	if err != nil {
 		return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
 	}
+	ref := session.ObjectRef{APIGroup: t.Group, Kind: t.Kind, Namespace: a.Namespace, Name: a.Name}
+	attr := attribution.Object(ref, t.Namespaced)
+	if isProposal(t) {
+		attr = ofProposals(attr, obj.Object)
+	}
 	body := obj.Object
 	if md, ok := body["metadata"].(map[string]any); ok {
 		delete(md, "managedFields")
@@ -196,8 +211,26 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	if err != nil {
 		return catalog.Result{}, err
 	}
-	ref := session.ObjectRef{APIGroup: t.Group, Kind: t.Kind, Namespace: a.Namespace, Name: a.Name}
-	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attribution.Object(ref, t.Namespaced)}, nil
+	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attr}, nil
+}
+
+func isProposal(t discovery.Type) bool {
+	return t.Group == v1alpha1.Group && t.Kind == "SREProposal"
+}
+
+// ofProposals attributes a read of SREProposals as get_proposal does: to the
+// namespaces their requests name, not to kaddie-system where they all live
+// (kaddie-tools tab §11). A proposal that doesn't decode makes it cluster-wide.
+func ofProposals(read api.Attribution, objs ...map[string]any) api.Attribution {
+	var ns []string
+	for _, o := range objs {
+		var p v1alpha1.SREProposal
+		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o, &p); err != nil {
+			return attribution.New(nil, true, read.Objects)
+		}
+		ns = append(ns, attribution.Proposal(&p.Spec).Namespaces...)
+	}
+	return attribution.New(ns, read.ClusterWide, read.Objects)
 }
 
 func apiVersion(t discovery.Type) string {
