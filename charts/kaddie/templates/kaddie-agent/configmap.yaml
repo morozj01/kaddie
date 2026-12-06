@@ -1,0 +1,12 @@
+{{- if .Values.agent.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaddie-agent
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.agent.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- include "kaddie.agent.config" . | nindent 4 }}
+{{- end }}
