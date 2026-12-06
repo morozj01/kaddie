@@ -139,7 +139,10 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	}
 	switch {
 	case cut:
-		text = fmt.Sprintf("[kaddie-tools: this log is at least %d bytes long, so its newest lines may be missing. Ask for fewer tailLines or a shorter sinceSeconds.]\n", limit) + text
+		// The note counts toward the same limit as the lines: lines go,
+		// never the note.
+		note := fmt.Sprintf("[kaddie-tools: this log is at least %d bytes long, so its newest lines may be missing. Ask for fewer tailLines or a shorter sinceSeconds.]\n", limit)
+		text = note + wholeLines(text, int(limit)-len(note))
 	case text == "":
 		text = "[kaddie-tools: the container wrote no log lines in this window.]"
 	}
@@ -158,4 +161,12 @@ func bound(raw []byte, limit int64) (text string, cut bool) {
 		raw = raw[:bytes.LastIndexByte(raw, '\n')+1]
 	}
 	return strings.ToValidUTF8(string(raw), "�"), cut
+}
+
+// wholeLines keeps the first lines of text that fit in room bytes.
+func wholeLines(text string, room int) string {
+	if len(text) <= room {
+		return text
+	}
+	return text[:strings.LastIndexByte(text[:max(room, 0)], '\n')+1]
 }

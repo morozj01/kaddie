@@ -153,8 +153,8 @@ func TestGetPodLogs_AResultNeverExceedsTheLimit(t *testing.T) {
 		if !strings.Contains(head, "newest lines may be missing") || !strings.Contains(head, "fewer tailLines") {
 			t.Errorf("the head doesn't say the log is cut: %q", head)
 		}
-		if len(body) > limit || len(body)%100 != 0 || len(body) == 0 {
-			t.Errorf("body is %d bytes, want whole lines within %d", len(body), limit)
+		if len(res.Content) > limit || len(body)%100 != 0 || len(body) < 100 {
+			t.Errorf("result is %d bytes (body %d), want whole lines and the note within %d", len(res.Content), len(body), limit)
 		}
 	})
 	t.Run("a log of exactly limit bytes is still reported as possibly cut", func(t *testing.T) {
