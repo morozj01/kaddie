@@ -33,24 +33,29 @@ func ackContent(name, uid, message string) string {
 
 const lostAnswerMessage = "This proposal was created, but the answer was lost on the way back, so its record was written from the cluster. A human now reviews it."
 
-func (r *Run) reconcileProposal(ctx context.Context, cerr error) (res session.ToolResultData, recs []Rec, ok bool, halted error) {
+// reconcileProposal looks, after a failed proposal call, for proposals of
+// this run that have no record: the call may have created one and lost the
+// answer. It found them when extra is not empty; otherwise only halted can
+// be set.
+func (r *Run) reconcileProposal(ctx context.Context, cerr error) toolOutcome {
 	var apiErr *api.Error
 	if errors.As(cerr, &apiErr) && apiErr.Reason != api.ReasonDuplicate {
-		return res, nil, false, nil
+		return toolOutcome{}
 	}
 	views, err := r.runProposals(ctx)
 	if err != nil {
-		return res, nil, false, haltedAnswer(err)
+		return toolOutcome{halted: haltedAnswer(err)}
 	}
 	unrecorded := unrecordedProposals(r.st.Created, views)
 	if len(unrecorded) == 0 {
-		return res, nil, false, nil
+		return toolOutcome{}
 	}
+	recs := make([]Rec, 0, len(unrecorded))
 	for _, v := range unrecorded {
 		recs = append(recs, Rec{Type: session.TypeProposalCreated, Data: createdFrom(v)})
 	}
 	first := unrecorded[0]
-	return session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: ackContent(first.Name, first.UID, lostAnswerMessage)}, recs, true, nil
+	return toolOutcome{res: session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: ackContent(first.Name, first.UID, lostAnswerMessage)}, extra: recs}
 }
 
 func proposalRecords(out api.CallResult) (session.ToolResultData, []Rec) {

@@ -296,17 +296,21 @@ func TestAProposeCallThatFailsWithNoUnrecordedProposalStaysAnError(t *testing.T)
 	for name, tc := range map[string]struct {
 		err      error
 		runErr   error
+		created  bool
 		wantText string
 	}{
 		"nothing was created":   {err: errors.New("tools client: connection reset by peer"), wantText: "kaddie-tools could not be reached"},
-		"the lookup also fails": {err: errors.New("tools client: connection reset by peer"), runErr: errors.New("tools client: down"), wantText: "kaddie-tools could not be reached"},
+		"the lookup also fails": {err: errors.New("tools client: connection reset by peer"), runErr: errors.New("tools client: down"), created: true, wantText: "kaddie-tools could not be reached"},
+		"kaddie-tools refused it, so whatever exists is not its proposal": {
+			err: api.NewError(api.ReasonInvalidArguments, "no"), created: true, wantText: "InvalidArguments: no",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newMockHarness(t, nil, mcalls("", 100, 10, call("p1", ToolPropose, proposeArgs)), msay("done", 100, 10))
 			h.tools.catalog = withPropose(testCatalog())
 			h.tools.runErr = tc.runErr
 			h.tools.handler = func(string, json.RawMessage) (api.CallResult, error) {
-				if tc.runErr != nil {
+				if tc.created {
 					h.acceptProposal("proposal-1")
 				}
 				return api.CallResult{}, tc.err

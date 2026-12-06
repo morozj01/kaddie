@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -637,4 +638,22 @@ func foldUntil(t *testing.T, recs []session.Record, run string, seq uint64) Stat
 		st = Apply(st, r)
 	}
 	return st
+}
+
+// A memory tool that is still running when the agent is stopped leaves no
+// tool_call or tool_result: the next attempt runs the call again.
+func TestAMemoryToolCallCutShortByAStopLeavesNoRecords(t *testing.T) {
+	h := newHarness(t, callsStep("", call("m1", ToolUpdateCaseFile, `{}`)))
+	ctx, kill := context.WithCancel(context.Background())
+	h.mem[0].Run = func(context.Context, MemoryEnv, json.RawMessage) (MemoryResult, error) {
+		kill()
+		return MemoryResult{Content: "case file updated"}, nil
+	}
+	h.killed(ctx)
+	if n := len(records[session.ToolCallData](h.conn, session.TypeToolCall)); n != 0 {
+		t.Errorf("tool_call records = %d, want none", n)
+	}
+	if n := len(records[session.ToolResultData](h.conn, session.TypeToolResult)); n != 0 {
+		t.Errorf("tool_result records = %d, want none", n)
+	}
 }
