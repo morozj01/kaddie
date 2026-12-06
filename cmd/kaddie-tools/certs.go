@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-// certFiles serves the key pair mounted from the Secret kaddie-tools-tls and
-// picks up a renewal when the file changes.
 type certFiles struct {
 	crt, key string
 

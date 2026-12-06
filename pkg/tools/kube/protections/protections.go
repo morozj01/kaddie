@@ -2,8 +2,6 @@
 // protection catalogue of base §6.3, rendered by code from pkg/proposal, so
 // the model reads exactly what EvaluateStatic and the SRE client enforce. The
 // policy summary in the prompt (harness B.3) points here for the full text.
-// The registered repositories and their protected and deploy paths join it
-// when GitOps lands (T7.1).
 package protections
 
 import (
@@ -22,7 +20,6 @@ const description = "Return the built-in protections: the changes that make a pr
 	"A proposal that matches one is still created, but only with a riskExplanation that addresses each match. " +
 	"It takes no arguments and reads nothing from the cluster."
 
-// Tools returns get_protections.
 func Tools() []catalog.Builtin {
 	return []catalog.Builtin{{
 		Def: api.ToolDef{

@@ -42,7 +42,6 @@ type Result struct {
 // anything else becomes Internal.
 type Handler func(ctx context.Context, c Call) (Result, error)
 
-// Builtin is one built-in tool: its definition and its code.
 type Builtin struct {
 	Def    api.ToolDef
 	Handle Handler
@@ -53,7 +52,6 @@ type Builtin struct {
 	MaxArgumentBytes int
 }
 
-// Entry is a Builtin as the catalog holds it.
 type Entry struct {
 	Def api.ToolDef
 	// DefHash is sha256 over the canonical JSON of Def.
@@ -145,10 +143,8 @@ func hashOf(v any) (string, error) {
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
-// Hash returns the catalog's hash.
 func (c *Catalog) Hash() string { return c.hash }
 
-// API returns the catalog as GET /v1/catalog serves it.
 func (c *Catalog) API() api.Catalog {
 	return api.Catalog{
 		CatalogHash: c.hash,
@@ -157,13 +153,11 @@ func (c *Catalog) API() api.Catalog {
 	}
 }
 
-// Entry returns the tool with wireName.
 func (c *Catalog) Entry(wireName string) (*Entry, bool) {
 	e, ok := c.entries[wireName]
 	return e, ok
 }
 
-// Errors Resolve returns.
 var (
 	// ErrUnknownTool: the replica's current catalog has no such tool and the
 	// caller holds the current catalog.
@@ -173,20 +167,16 @@ var (
 	ErrCatalogChanged = errors.New("catalog changed")
 )
 
-// historyLimit is how many catalogs a Store remembers.
 const historyLimit = 16
 
-// Store holds the current catalog and the ones before it.
 type Store struct {
 	mu      sync.RWMutex
 	current *Catalog
-	history []*Catalog // oldest first, current last
+	history []*Catalog
 }
 
-// NewStore returns a Store serving c.
 func NewStore(c *Catalog) *Store { return &Store{current: c, history: []*Catalog{c}} }
 
-// Current returns the catalog a new run fetches.
 func (s *Store) Current() *Catalog {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

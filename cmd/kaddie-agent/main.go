@@ -139,7 +139,6 @@ func metricsMux(reg *prometheus.Registry) http.Handler {
 	return mux
 }
 
-// claimer adapts the kaddie-sessions client to the harness's Claimer.
 type claimer struct{ c *sessions.Client }
 
 func (c claimer) ClaimRun(ctx context.Context, threadID string, wait time.Duration) (*agent.Claimed, error) {

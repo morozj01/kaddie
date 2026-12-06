@@ -45,9 +45,7 @@ type Usage struct {
 const (
 	defaultInputTokens  = 1000
 	defaultOutputTokens = 100
-	// chunkRunes splits text and tool arguments over several SSE deltas, so
-	// the client's accumulation is exercised.
-	chunkRunes = 24
+	chunkRunes          = 24
 )
 
 func (s Script) validate() error {
@@ -68,7 +66,6 @@ func (s Script) validate() error {
 	return nil
 }
 
-// Recorded is one request the mock received.
 type Recorded struct {
 	N             int             `json:"n"`
 	ReceivedAt    time.Time       `json:"receivedAt"`
@@ -77,8 +74,6 @@ type Recorded struct {
 	Body          json.RawMessage `json:"body"`
 }
 
-// Mock serves the Anthropic Messages API (streaming) from a Script and
-// records every request.
 type Mock struct {
 	mu     sync.Mutex
 	script Script
@@ -187,7 +182,6 @@ func apiError(w http.ResponseWriter, status int, typ, msg string) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]string{"type": typ, "message": msg}})
 }
 
-// writeStream answers in the Messages streaming (SSE) format.
 func writeStream(w http.ResponseWriter, model string, idx int, st Step) {
 	in, out := st.Usage.InputTokens, st.Usage.OutputTokens
 	if in == 0 {
@@ -248,7 +242,6 @@ func writeStream(w http.ResponseWriter, model string, idx int, st Step) {
 	send(obj{"type": "message_stop"})
 }
 
-// chunks splits s into pieces of chunkRunes runes, never inside a rune.
 func chunks(s string) []string {
 	var out []string
 	for len(s) > 0 {
@@ -264,7 +257,6 @@ func chunks(s string) []string {
 	return out
 }
 
-// parseScript reads a script file's bytes, strictly.
 func parseScript(b []byte) (Script, error) {
 	var s Script
 	dec := json.NewDecoder(bytes.NewReader(b))

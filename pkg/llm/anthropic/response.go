@@ -9,10 +9,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/llm"
 )
 
-// response maps the accumulated message. Thinking blocks are dropped: the
-// harness records none, so none can be sent back. The model's text is joined
-// in order; a tool call's arguments are its streamed text, valid or not.
-//
 // Usage.InputTokens counts every input token the call was billed for: the
 // uncached ones plus those read from the prompt cache and those written to it.
 // The API reports the three separately, and the harness's token estimate

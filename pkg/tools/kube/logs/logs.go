@@ -28,9 +28,7 @@ const (
 	// MaxTailLines is get_pod_logs' ceiling (base §10.2).
 	MaxTailLines     = 500
 	defaultTailLines = 200
-	// MaxSinceSeconds is a week: older lines have rotated away on any
-	// realistic node.
-	MaxSinceSeconds = 7 * 24 * 3600
+	MaxSinceSeconds  = 7 * 24 * 3600
 
 	description = "Return the end of one container's log, redacted. `namespace` and `pod` are required; " +
 		"`container` is required when the pod has several. `tailLines` is at most 500 (default 200). " +
@@ -38,31 +36,26 @@ const (
 		"which is where a crash shows. The result holds at most maxResultBytes of text; when the log is longer " +
 		"the first line says that the newest lines may be missing: ask for fewer tailLines or a shorter sinceSeconds."
 
-	// defaultMaxResultBytes is the value of maxResultBytes when it is unset.
 	defaultMaxResultBytes = 64 << 10
 
 	labelPattern = `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	namePattern  = `^[A-Za-z0-9][-A-Za-z0-9_.:]*$`
 )
 
-// Source opens a container's log.
 type Source interface {
 	Open(ctx context.Context, namespace, pod string, opts *corev1.PodLogOptions) (io.ReadCloser, error)
 }
 
-// KubeSource reads logs through the API server's pods/log.
 type KubeSource struct{ Client kubernetes.Interface }
 
 func (k KubeSource) Open(ctx context.Context, namespace, pod string, opts *corev1.PodLogOptions) (io.ReadCloser, error) {
 	return k.Client.CoreV1().Pods(namespace).GetLogs(pod, opts).Stream(ctx)
 }
 
-// TextRedactor is pkg/redact's RedactText.
 type TextRedactor interface {
 	RedactText(ctx context.Context, text string) (string, error)
 }
 
-// Deps are what get_pod_logs needs.
 type Deps struct {
 	Source   Source
 	Types    readable.Types
@@ -73,7 +66,6 @@ type Deps struct {
 	MaxResultBytes int
 }
 
-// Tools returns get_pod_logs.
 func Tools(d Deps) []catalog.Builtin {
 	if d.MaxResultBytes <= 0 {
 		d.MaxResultBytes = defaultMaxResultBytes
@@ -127,7 +119,6 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 		return catalog.Result{}, readable.KubeError(err, nil)
 	}
 	defer stream.Close()
-	// One byte past the limit shows a source that ignored limitBytes.
 	raw, err := io.ReadAll(io.LimitReader(stream, limit+1))
 	if err != nil {
 		return catalog.Result{}, readable.KubeError(err, nil)
@@ -139,8 +130,6 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	}
 	switch {
 	case cut:
-		// The note counts toward the same limit as the lines: lines go,
-		// never the note.
 		note := fmt.Sprintf("[kaddie-tools: this log is at least %d bytes long, so its newest lines may be missing. Ask for fewer tailLines or a shorter sinceSeconds.]\n", limit)
 		text = note + wholeLines(text, int(limit)-len(note))
 	case text == "":
@@ -163,7 +152,6 @@ func bound(raw []byte, limit int64) (text string, cut bool) {
 	return strings.ToValidUTF8(string(raw), "�"), cut
 }
 
-// wholeLines keeps the first lines of text that fit in room bytes.
 func wholeLines(text string, room int) string {
 	if len(text) <= room {
 		return text

@@ -9,8 +9,6 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// build is the whole graph, from the objects each kind's list returned. It is
-// pure: the same lists give the same result.
 func build(lists map[string][]unstructured.Unstructured) ([]*Node, []Service) {
 	order := map[string]int{}
 	for i, k := range kinds {
@@ -77,7 +75,6 @@ func sortNodes(ns []*Node, order map[string]int) {
 	})
 }
 
-// ownerRefs lists the owners of obj by kind and name, the controller first.
 func ownerRefs(obj *unstructured.Unstructured) []Ref {
 	var ctrl, rest []Ref
 	for _, o := range obj.GetOwnerReferences() {
@@ -135,7 +132,6 @@ func slice(sl *unstructured.Unstructured) Slice {
 	return out
 }
 
-// state is a short, human-sized summary of one object's status.
 func state(kind string, obj map[string]any) string {
 	switch kind {
 	case "Pod":

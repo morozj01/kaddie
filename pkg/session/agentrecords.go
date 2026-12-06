@@ -51,7 +51,6 @@ type ToolCallData struct {
 	Objects     []ObjectRef     `json:"objects"`
 }
 
-// Tool result outcomes.
 const (
 	ToolOutcomeOk          = "Ok"
 	ToolOutcomeError       = "Error"
@@ -88,7 +87,6 @@ type ProposalUpdateData struct {
 	Observed json.RawMessage `json:"observed"`
 }
 
-// BudgetHitData names the per-run budget that ran out.
 type BudgetHitData struct {
 	Budget string `json:"budget"`
 	Limit  int64  `json:"limit"`
@@ -106,7 +104,6 @@ type ContextAssembledData struct {
 	CatalogHash     string `json:"catalogHash"`
 }
 
-// Compaction kinds.
 const (
 	CompactionCleared    = "Cleared"
 	CompactionSummarized = "Summarized"

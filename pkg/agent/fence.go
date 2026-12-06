@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-// Attr is one attribute of a data fence, kept in order so a fence renders the
-// same way every time.
 type Attr struct{ Key, Value string }
 
 // Fence wraps data in the data block of base §10.4: <data-H kind="..." ...>,
@@ -26,8 +24,6 @@ func Fence(kind string, attrs []Attr, content string) string {
 	return b.String()
 }
 
-// attrValue keeps an attribute to characters that can't end it. Values come
-// from code and from names the model or the cluster chose.
 func attrValue(s string) string {
 	const maxAttr = 128
 	out := make([]byte, 0, min(len(s), maxAttr))

@@ -41,7 +41,6 @@ const (
 	tsLayout            = "2006-01-02T15:04:05.000Z"
 )
 
-// Deps are the agent's collaborators.
 type Deps struct {
 	Provider llm.Provider
 	Tools    Tools
@@ -61,14 +60,12 @@ type Deps struct {
 	Resume func(ctx context.Context, r *Run) error
 }
 
-// Agent claims and executes runs.
 type Agent struct {
 	cfg     Config
 	prompts prompts.Set
 	Deps
 }
 
-// New builds an agent, loading the configured prompt set.
 func New(cfg Config, d Deps) (*Agent, error) {
 	version := cfg.PromptVersion
 	if version == "" {
@@ -104,11 +101,8 @@ func New(cfg Config, d Deps) (*Agent, error) {
 	return &Agent{cfg: cfg, prompts: set, Deps: d}, nil
 }
 
-// PromptSet is the prompt set the agent runs with.
 func (a *Agent) PromptSet() prompts.Set { return a.prompts }
 
-// Serve claims runs one at a time until ctx ends. Replicas coordinate through
-// kaddie-sessions, which hands each run to one agent (no leader election).
 func (a *Agent) Serve(ctx context.Context) error {
 	for ctx.Err() == nil {
 		c, err := a.Claimer.ClaimRun(ctx, newThreadID(), a.cfg.ClaimWait)
@@ -141,8 +135,6 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// executeSafely runs one claim and survives anything it does: a crash leaves
-// the lease to expire, and kaddie-sessions resumes the run on its next attempt.
 func (a *Agent) executeSafely(ctx context.Context, c *Claimed) {
 	log := a.Log.With("sessionId", c.SessionID, "runId", c.RunID, "attempt", c.Attempt)
 	defer func() {
@@ -162,7 +154,6 @@ func (a *Agent) executeSafely(ctx context.Context, c *Claimed) {
 	}
 }
 
-// Run is one claimed run in progress.
 type Run struct {
 	a      *Agent
 	claim  *Claimed
@@ -174,10 +165,8 @@ type Run struct {
 	cat    api.Catalog
 }
 
-// State is the run's state so far.
 func (r *Run) State() State { return r.st }
 
-// IDs are the session and run the run's tool calls name.
 func (r *Run) IDs() api.IDs { return r.ids }
 
 // Execute runs one claimed run to its end. It returns nil when the run was
@@ -280,8 +269,6 @@ func (r *Run) run(ctx context.Context) error {
 			return r.abandon(ctx, err)
 		}
 	}
-	// Each attempt pins its header and case file and records what it assembled:
-	// it fetched the catalog and the live proposals itself.
 	r.static.Pin = NewPin(r.st, r.static)
 	if resumed || r.st.Assembled == nil {
 		if err := r.assembled(ctx); err != nil {
@@ -292,8 +279,6 @@ func (r *Run) run(ctx context.Context) error {
 	return r.loop(ctx)
 }
 
-// stopped is the end of work interrupted from outside: shutdown or a lost
-// lease. The run is left for its lease to expire.
 func (r *Run) stopped(ctx context.Context) error {
 	if c := context.Cause(ctx); c != nil {
 		return c
@@ -301,9 +286,6 @@ func (r *Run) stopped(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// abandon wraps an error that stopped the run without ending it. A Halted
-// answer from kaddie-tools, from whichever call, ends it Aborted: the one place
-// that fails closed on it (harness §4.7.2 step 1).
 func (r *Run) abandon(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return r.stopped(ctx)
@@ -331,7 +313,6 @@ func (r *Run) halted(ctx context.Context) (bool, error) {
 	case v1alpha1.ModeEnabled, v1alpha1.ModeExecutionPaused:
 		return false, nil
 	}
-	// Halted, and anything else the harness doesn't know: never fail open.
 	return true, nil
 }
 
@@ -357,8 +338,6 @@ func (r *Run) retryTools(ctx context.Context, f func() error) error {
 	return err
 }
 
-// load pages the session in with ReadRun and folds every record. It reports
-// whether the session passed its integrity check.
 func (r *Run) load(ctx context.Context) (intact bool, err error) {
 	var from uint64
 	intact = true
@@ -384,7 +363,6 @@ func (r *Run) load(ctx context.Context) (intact bool, err error) {
 	}
 }
 
-// assembled writes the context_assembled record of harness §4.6.5.
 func (r *Run) assembled(ctx context.Context) error {
 	parts := RenderParts(r.st, r.static)
 	d := session.ContextAssembledData{
@@ -402,9 +380,6 @@ func (r *Run) assembled(ctx context.Context) error {
 	return r.Append(ctx, Rec{Type: session.TypeContextAssembled, Data: d})
 }
 
-// Append writes records to the session in one batch and folds them into the
-// run's state, as stored: the data is canonical JSON, the form the session
-// store keeps, so a rebuilt state renders the same prompt.
 func (r *Run) Append(ctx context.Context, recs ...Rec) error {
 	drafts := make([]agentwire.AppendRecord, len(recs))
 	for i, rec := range recs {
@@ -431,13 +406,11 @@ func (r *Run) Append(ctx context.Context, recs ...Rec) error {
 	return nil
 }
 
-// isHalted says whether kaddie-tools answered Halted.
 func isHalted(err error) bool {
 	var e *api.Error
 	return errors.As(err, &e) && e.Reason == api.ReasonHalted
 }
 
-// haltedAnswer is err when it is a Halted answer, else nil.
 func haltedAnswer(err error) error {
 	if isHalted(err) {
 		return err
@@ -449,7 +422,6 @@ func (r *Run) endHalted(ctx context.Context) error {
 	return r.end(ctx, session.OutcomeAborted, ReasonHalted, "The run was aborted: the kill switch is engaged.")
 }
 
-// end ends the run. Returns nil when it did.
 func (r *Run) end(ctx context.Context, outcome session.Outcome, reason, summary string) error {
 	summary = truncateRunes(strings.TrimSpace(summary), MaxSummaryRunes)
 	err := r.claim.Conn.EndRun(ctx, agentwire.EndRequest{Outcome: outcome, Reason: reason, Summary: summary})
@@ -463,7 +435,6 @@ func (r *Run) end(ctx context.Context, outcome session.Outcome, reason, summary 
 
 func (r *Run) loop(ctx context.Context) error {
 	if t := r.lastTurn(); t != nil {
-		// A resumed run's last turn may be the one that ended it.
 		if done, err := r.endAfter(ctx, *t); done {
 			return err
 		}
@@ -533,8 +504,6 @@ func (r *Run) lastTurn() *Turn {
 	return nil
 }
 
-// endAfter ends the run when t, its newest turn with every call answered, is
-// the one that finishes it: the wrap-up, or a reply without tool calls.
 func (r *Run) endAfter(ctx context.Context, t Turn) (done bool, err error) {
 	switch {
 	case t.WrapUp:
@@ -564,13 +533,10 @@ func wrapReason(budget string) string {
 	return ReasonWallClock
 }
 
-// callModel makes the next turn's call.
 func (r *Run) callModel(ctx context.Context) (resp llm.Response, ok bool, err error) {
 	return r.complete(ctx, Render(r.st, r.static))
 }
 
-// complete makes one LLM call: a turn, or a summarization. ok is false when
-// the provider failed; err is set when the run must be abandoned instead.
 func (r *Run) complete(ctx context.Context, req llm.Request) (resp llm.Response, ok bool, err error) {
 	if r.a.cfg.TranscriptLogging {
 		r.log.Info("llm request", "transcript", transcript(req))
@@ -622,10 +588,6 @@ func describeCalls(calls []llm.ToolUse) string {
 
 var toolIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// normalize makes the model's tool calls recordable: every call gets an ID
-// that is valid and new to the run, and arguments that are canonical JSON.
-// Arguments that are not a JSON object are kept as a JSON string of the text
-// the model sent, and the strict parse refuses them.
 func (r *Run) normalize(uses []llm.ToolUse) []session.ToolCallRef {
 	seen := map[string]bool{}
 	for _, t := range r.st.Turns {
@@ -659,9 +621,6 @@ func recordableArgs(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-// callTool handles one call of a turn: parse it strictly, run it unless it
-// is refused, and record the pair in one batch. During the wrap-up only
-// update_case_file runs (harness §4.3).
 func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) error {
 	call := newCallData(c)
 	var res session.ToolResultData
@@ -729,9 +688,6 @@ func refused(msg string) session.ToolResultData {
 	return session.ToolResultData{Outcome: session.ToolOutcomeRefused, Error: msg}
 }
 
-// execute runs a parsed call. done is false when the context ended first, so
-// nothing is recorded. halted is a Halted answer from kaddie-tools: the result
-// is still recorded, then the run ends.
 func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallData, c session.ToolCallRef) (res session.ToolResultData, extra []Rec, done bool, halted error) {
 	if e.memory != nil {
 		out, err := e.memory.Run(ctx, MemoryEnv{State: r.st, Read: r.claim.Conn.ReadRun}, c.Arguments)

@@ -43,13 +43,11 @@ func PlanSummary(st State, keep int) (Cut, bool) {
 	if n <= 0 {
 		return Cut{}, false
 	}
-	idx := len(st.Turns) - visible + n // one past the last covered turn
+	idx := len(st.Turns) - visible + n
 	to := st.Turns[idx-1].lastSeq()
 	return Cut{Turns: idx, From: st.Turns[0].Seq, To: to}, true
 }
 
-// lastSeq is the seq of the newest record of the turn: its llm_turn, or the
-// last call or result it announced.
 func (t Turn) lastSeq() uint64 {
 	last := t.Seq
 	for _, c := range t.Calls {

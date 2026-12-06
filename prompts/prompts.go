@@ -35,7 +35,6 @@ var Sources = []string{SourceHuman, SourceWatch, SourceSchedule, SourceWebhook, 
 // BudgetPlaceholder is the one token wrapup.txt asks code to replace.
 const BudgetPlaceholder = "<budget>"
 
-// Set is one loaded prompt set.
 type Set struct {
 	Version string
 	// System is part 1a (B.1).
@@ -50,7 +49,6 @@ type Set struct {
 	Hash string
 }
 
-// Load reads the embedded set named version.
 func Load(version string) (Set, error) {
 	entries, err := fs.ReadDir(files, version)
 	if err != nil {
@@ -95,7 +93,6 @@ func Load(version string) (Set, error) {
 	return s, nil
 }
 
-// RunInstructions returns part 1d for a source.
 func (s Set) RunInstructions(source string) (string, error) {
 	t, ok := s.Run[source]
 	if !ok {

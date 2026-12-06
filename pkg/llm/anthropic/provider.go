@@ -22,7 +22,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/llm"
 )
 
-// Name is the adapter name, as the agent's llm.provider value.
 const Name = "anthropic"
 
 // Config is the agent's llm: block (harness §4.8.1).
@@ -43,7 +42,6 @@ type Config struct {
 	Timeout time.Duration
 }
 
-// Provider is the Anthropic adapter.
 type Provider struct {
 	cfg    Config
 	client sdk.Client
@@ -51,8 +49,6 @@ type Provider struct {
 
 var _ llm.Provider = (*Provider)(nil)
 
-// New validates cfg and reads the credential. A missing file or an empty key
-// fails here, so the agent can exit at startup naming both (plan T5.2).
 func New(cfg Config) (*Provider, error) {
 	if cfg.Provider != "" && cfg.Provider != Name {
 		return nil, fmt.Errorf("anthropic: provider %q is not %q", cfg.Provider, Name)
@@ -90,8 +86,6 @@ func New(cfg Config) (*Provider, error) {
 	return &Provider{cfg: cfg, client: client}, nil
 }
 
-// loopback says whether host is the machine itself, the one place plain http
-// is accepted (a local mock of the API).
 func loopback(host string) bool {
 	if host == "localhost" {
 		return true
@@ -157,8 +151,6 @@ func (a toolArguments) observe(ev sdk.MessageStreamEventUnion) {
 	b.WriteString(ev.Delta.PartialJSON)
 }
 
-// callError classifies a failed call. A caller that cancelled, or whose own
-// deadline passed, gets its context error back untouched.
 func (p *Provider) callError(parent, call context.Context, err error) error {
 	if parent.Err() != nil {
 		return parent.Err()

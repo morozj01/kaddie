@@ -14,15 +14,12 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 )
 
-// Redactor is pkg/redact's RedactObject.
 type Redactor interface {
 	RedactObject(ctx context.Context, gvk schema.GroupVersionKind, obj map[string]any) (map[string]any, error)
 }
 
 var proposalGVK = v1alpha1.GroupVersion.WithKind("SREProposal")
 
-// get is get_proposal: a live GET in the proposal namespace, redacted like any
-// read, without managedFields, next to its outcome.
 func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	var a struct {
 		Name string `json:"name"`

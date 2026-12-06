@@ -31,7 +31,6 @@ const (
 
 const resourceURL = "urn:kaddie:tool-input.json"
 
-// Schema is a compiled input schema.
 type Schema struct {
 	compiled *jsonschema.Schema
 }
@@ -64,7 +63,6 @@ func Compile(raw json.RawMessage) (*Schema, error) {
 	return &Schema{compiled: compiled}, nil
 }
 
-// localOnly refuses every URL the compiler would have to fetch.
 type localOnly struct{}
 
 func (localOnly) Load(url string) (any, error) {
@@ -176,9 +174,6 @@ func slicesCompact(s []string) []string {
 	return out
 }
 
-// walk applies the rules that hold for every argument document: nesting depth,
-// and no control, format (Cf) or private-use (Co) characters in a string or an
-// object key.
 func walk(v any, path []string, out *[]string) {
 	if len(path) >= MaxDepth {
 		if isContainer(v) {

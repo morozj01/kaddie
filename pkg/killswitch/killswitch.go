@@ -50,7 +50,6 @@ func NewModeGauge() *prometheus.GaugeVec {
 	}, []string{"mode"})
 }
 
-// Switch is the effective kill-switch mode. It implements queue.ModeSource.
 type Switch struct {
 	cfg Config
 	log *slog.Logger

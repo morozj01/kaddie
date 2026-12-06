@@ -10,16 +10,12 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 )
 
-// Deps are what the discovery tools need.
 type Deps struct {
 	Service *Service
 	Schemas SchemaSource
-	// Text redacts describe_type's result, which carries text a CRD's author
-	// wrote.
-	Text TextRedactor
+	Text    TextRedactor
 }
 
-// TextRedactor is pkg/redact's RedactText.
 type TextRedactor interface {
 	RedactText(ctx context.Context, text string) (string, error)
 }
@@ -39,7 +35,6 @@ const (
 		"pass `group` when the name exists in several groups."
 )
 
-// Tools returns the discovery tools in catalog order.
 func Tools(d Deps) []catalog.Builtin {
 	return []catalog.Builtin{
 		{
@@ -76,7 +71,6 @@ func (d Deps) listAPIResources(context.Context, catalog.Call) (catalog.Result, e
 	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attribution.None()}, nil
 }
 
-// Description is describe_type's result.
 type Description struct {
 	Group          string         `json:"group"`
 	Version        string         `json:"version"`

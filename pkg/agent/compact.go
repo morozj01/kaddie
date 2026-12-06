@@ -10,8 +10,6 @@ import (
 
 const contextExhaustedSummary = "The run stopped: its context outgrew the model's window and could not be made smaller."
 
-// contextBudget says whether a budget_hit is one of the two a run ends
-// ContextExhausted on.
 func contextBudget(h *session.BudgetHitData) bool {
 	return h != nil && (h.Budget == BudgetCompactions || h.Budget == BudgetContext)
 }
@@ -20,16 +18,9 @@ func over(tokens int64, fraction float64, usable int) bool {
 	return float64(tokens) > fraction*float64(usable)
 }
 
-// manageContext keeps the next call inside the window (harness §4.6.2): clear
-// old tool results at clearAt, and only if that was not enough, summarize at
-// summarizeAt. Both write a compaction record, which Apply folds, so a render
-// from the records is what the model sees. stop is true when the run ended or
-// must be abandoned; err is then what Execute returns.
 func (r *Run) manageContext(ctx context.Context) (stop bool, err error) {
 	cfg, lim := r.a.cfg.Context, r.a.cfg.LLM
 	usable := lim.ContextWindowTokens - lim.MaxOutputTokens
-	// Before the first turn there is no provider-reported size to estimate
-	// from and nothing to compact.
 	if usable <= 0 || r.st.Counters.Turns == 0 {
 		return false, nil
 	}

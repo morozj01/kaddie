@@ -9,9 +9,7 @@ import (
 )
 
 // Metrics are kaddie-agent's Prometheus metrics (base §9.5). A nil *Metrics
-// records nothing. kaddie_agent_proposals_high_risk_total and
-// kaddie_agent_reads_forbidden_total are not here yet: they need the findings
-// and the 403 reason kaddie-tools reports.
+// records nothing.
 type Metrics struct {
 	Sessions         *prometheus.CounterVec
 	LLMRequests      *prometheus.CounterVec
@@ -22,7 +20,6 @@ type Metrics struct {
 	ProposalsRefused *prometheus.CounterVec
 }
 
-// NewMetrics registers the metrics on reg.
 func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m := &Metrics{
 		Sessions: prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -66,8 +63,6 @@ func (m *Metrics) llm(outcome string, in, out int64) {
 	m.LLMTokens.WithLabelValues("output").Add(float64(out))
 }
 
-// tool records a call; tool is "unknown" for a name the catalog doesn't have,
-// so a model can't mint label values.
 func (m *Metrics) tool(tool, outcome string) {
 	if m != nil {
 		m.ToolCalls.WithLabelValues(tool, outcome).Inc()
@@ -82,7 +77,6 @@ func (m *Metrics) mode(mode string) {
 	m.Mode.WithLabelValues(mode).Set(1)
 }
 
-// proposal counts a proposal call; reason is set for a refusal.
 func (m *Metrics) proposal(outcome, reason string) {
 	if m == nil {
 		return
@@ -93,8 +87,6 @@ func (m *Metrics) proposal(outcome, reason string) {
 	}
 }
 
-// proposalFailed counts a proposal call kaddie-tools did not serve: a refusal
-// it named, or any other failure.
 func (m *Metrics) proposalFailed(err error) {
 	var apiErr *api.Error
 	if errors.As(err, &apiErr) {

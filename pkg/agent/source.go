@@ -7,12 +7,6 @@ import (
 	"github.com/morozj01/kaddie/prompts"
 )
 
-// RunSource picks the run instructions of Appendix B.2 for a run: what the
-// newest message or signal of the session is. A person's message is `human`.
-// A signal is `proposal-outcome` when its trigger is that shipped trigger or
-// it watches sreproposals, `webhook` when it carries a payload, `watch` when it
-// names an object, and `schedule` otherwise (harness §7.7). A session with no
-// input yet falls back to the claim's source.
 func RunSource(st State, claim session.Source) string {
 	if n := len(st.Inputs); n > 0 {
 		in := st.Inputs[n-1]

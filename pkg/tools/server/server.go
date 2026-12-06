@@ -46,12 +46,10 @@ type ModeSource interface {
 	Mode(ctx context.Context) (v1alpha1.Mode, error)
 }
 
-// TextRedactor is pkg/redact's RedactText.
 type TextRedactor interface {
 	RedactText(ctx context.Context, text string) (string, error)
 }
 
-// ProposalBy says what GET /v1/proposals selects on.
 type ProposalBy string
 
 const (
@@ -70,13 +68,10 @@ type Limits struct {
 	MaxResultBytes int
 	// MaxArgumentBytes caps a call's arguments as JSON (§9.4).
 	MaxArgumentBytes int
-	// Timeout bounds a call.
-	Timeout time.Duration
+	Timeout          time.Duration
 }
 
-// Config is what the routes need.
 type Config struct {
-	// Authn authenticates tokens for audience kaddie-tools.
 	Authn     *authn.Authenticator
 	Catalog   *catalog.Store
 	Mode      ModeSource
@@ -90,7 +85,6 @@ type Config struct {
 	Ready func() error
 }
 
-// Server routes /v1 requests.
 type Server struct {
 	Config
 	handler http.Handler
@@ -253,7 +247,6 @@ func halted(m v1alpha1.Mode, _ error) bool {
 	return m != v1alpha1.ModeEnabled && m != v1alpha1.ModeExecutionPaused
 }
 
-// errHalted is why a call's context was cancelled.
 var errHalted = errors.New("halted")
 
 // call is POST /v1/tools/{wireName}:call, §10.2 steps 1 to 11.
@@ -380,9 +373,6 @@ func (s *Server) watchHalt(ctx context.Context, cancel context.CancelCauseFunc) 
 	}
 }
 
-// toolError maps what a tool returned to the wire error. An *api.Error is the
-// tool's own answer. Anything else is the server's to name, and never carries
-// the underlying text to the model.
 func (s *Server) toolError(ctx context.Context, err error) *api.Error {
 	var ae *api.Error
 	switch {
@@ -428,7 +418,6 @@ func (s *Server) redactError(e *api.Error) *api.Error {
 	return &cp
 }
 
-// refuse answers a request that never reached a tool.
 func (s *Server) refuse(w http.ResponseWriter, e *api.Error) {
 	e = s.redactError(e)
 	s.Metrics.Rejected.WithLabelValues("", e.Reason).Inc()

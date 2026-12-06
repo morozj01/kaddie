@@ -9,14 +9,11 @@ import (
 	"github.com/morozj01/kaddie/pkg/session"
 )
 
-// Bounds on what State keeps of a session that may hold 64 MiB: the newest of
-// each. Header and tail never reach further back than these.
 const (
 	maxInputsKept  = 1000
 	maxEarlierKept = 2000
 )
 
-// Input is a message or signal of the session, as stored.
 type Input struct {
 	Seq   uint64
 	TS    string
@@ -25,7 +22,6 @@ type Input struct {
 	Data  json.RawMessage
 }
 
-// CallExchange is one tool call of a turn, with its records once they exist.
 type CallExchange struct {
 	ID        string
 	Name      string
@@ -35,12 +31,9 @@ type CallExchange struct {
 	CallSeq   uint64
 	Result    *session.ToolResultData
 	ResultSeq uint64
-	// Cleared is set by a Cleared compaction: the model sees a placeholder in
-	// place of the result's content (harness §4.6.2).
-	Cleared bool
+	Cleared   bool
 }
 
-// Turn is one llm_turn of this run.
 type Turn struct {
 	Seq          uint64
 	Text         string
@@ -50,7 +43,6 @@ type Turn struct {
 	Calls        []CallExchange
 }
 
-// Created is a proposal_created record: the session's copy of a proposal.
 type Created struct {
 	Seq uint64
 	TS  string
@@ -58,23 +50,18 @@ type Created struct {
 	session.ProposalCreatedData
 }
 
-// CaseFile is the latest case_file record of the session.
 type CaseFile struct {
 	Seq      uint64
 	Version  int
 	Document json.RawMessage
 }
 
-// Summary is the latest Summarized compaction of this run: Text stands in for
-// every turn up to To (harness §4.6.2). A later summary covers the earlier one
-// too, so only the latest is kept.
 type Summary struct {
 	Seq      uint64
 	From, To uint64
 	Text     string
 }
 
-// Counters are the per-run counts the budgets read, rebuilt from records.
 type Counters struct {
 	Turns         int
 	ToolCalls     int
@@ -98,11 +85,9 @@ type State struct {
 	ClusterWide bool
 	Created     []Created
 	CaseFile    *CaseFile
-	// Earlier holds the records of earlier runs a verbatim tail may carry.
-	Earlier []session.Record
+	Earlier     []session.Record
 
-	Turns []Turn
-	// Summary replaces the run's turns up to Summary.To in what the model sees.
+	Turns     []Turn
 	Summary   *Summary
 	Counters  Counters
 	BudgetHit *session.BudgetHitData
@@ -119,28 +104,19 @@ type State struct {
 	pending        string
 }
 
-// NewState starts the fold for one run.
 func NewState(sessionID, runID string) State { return State{Session: sessionID, Run: runID} }
 
-// tailTypes are the records of earlier runs a verbatim tail carries; the
-// others are bookkeeping (queue records, context_assembled, case_file, which
-// has its own slot, run_resumed).
 var tailTypes = []string{
 	session.TypeLLMTurn, session.TypeToolCall, session.TypeToolResult,
 	session.TypeProposalCreated, session.TypeProposalUpdate, session.TypeBudgetHit, session.TypeRunEnded,
 }
 
-// The tools that create proposals (harness §4.7.2 step 4). propose_read counts
-// against the read-proposal budget, the other two against the proposal budget
-// (base §10.1).
 const (
 	ToolPropose     = "propose"
 	ToolProposeRead = "propose_read"
 	ToolProposeGit  = "propose_git"
 )
 
-// proposalTool says whether a wire name creates proposals, and whether it
-// counts against the read-proposal budget.
 func proposalTool(name string) (is, read bool) {
 	switch name {
 	case ToolPropose, ToolProposeGit:
@@ -257,7 +233,6 @@ func Apply(st State, rec session.Record) State {
 	case session.TypeCompaction:
 		if d, ok := decode[session.CompactionData](rec); ok {
 			st.Counters.InputTokens += d.InputTokens
-			// The next estimate starts from what the compaction left (design L4).
 			st.lastTurnTokens, st.bytesSince = d.TokensAfter, 0
 			switch d.Kind {
 			case session.CompactionSummarized:
@@ -280,8 +255,6 @@ func Apply(st State, rec session.Record) State {
 	return st
 }
 
-// exchange finds the call a record answers: the newest turn's call with this
-// ID. It is nil when no turn announced the call.
 func (s *State) exchange(callID string) *CallExchange {
 	for i := len(s.Turns) - 1; i >= 0; i-- {
 		for j := range s.Turns[i].Calls {
@@ -293,7 +266,6 @@ func (s *State) exchange(callID string) *CallExchange {
 	return nil
 }
 
-// resultExchange finds the call whose tool_result has this seq.
 func (s *State) resultExchange(seq uint64) *CallExchange {
 	for i := len(s.Turns) - 1; i >= 0; i-- {
 		for j := range s.Turns[i].Calls {
@@ -305,7 +277,6 @@ func (s *State) resultExchange(seq uint64) *CallExchange {
 	return nil
 }
 
-// applyAttribution unions a tool_call's namespaces into the session's.
 func applyAttribution(st State, d session.ToolCallData) State {
 	for _, ns := range d.Namespaces {
 		i := sort.SearchStrings(st.Namespaces, ns)
@@ -335,9 +306,6 @@ func (s State) Elapsed(now time.Time) time.Duration {
 	return d
 }
 
-// isReadRoleProposal recognises an Api proposal whose one request patches the
-// kaddie-agent-read ClusterRole (base §5.4.3), for a proposal_created record no
-// tool call announced, such as one recorded by resume reconciliation.
 func isReadRoleProposal(spec json.RawMessage) bool {
 	var p struct {
 		Type string `json:"type"`

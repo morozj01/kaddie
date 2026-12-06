@@ -37,9 +37,6 @@ func (b Budgets) Check(st State, now time.Time) *Spent {
 	return nil
 }
 
-// ProposalAllowed says whether the run may create another proposal; read is
-// true for propose_read, which has its own count. The propose relay (T5.5)
-// asks before it calls kaddie-tools.
 func (b Budgets) ProposalAllowed(c Counters, read bool) bool {
 	if read {
 		return b.MaxReadProposals <= 0 || c.ReadProposals < b.MaxReadProposals

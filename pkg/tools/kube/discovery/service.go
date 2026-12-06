@@ -26,17 +26,14 @@ const (
 	defaultConcurrency = 8
 )
 
-// Discoverer lists the cluster's API groups and resources.
 type Discoverer interface {
 	ServerGroupsAndResources() ([]*metav1.APIGroup, []*metav1.APIResourceList, error)
 }
 
-// ReadProposals lists the types open read proposals ask for.
 type ReadProposals interface {
 	OpenReadProposals() []TypeRef
 }
 
-// Config configures a Service.
 type Config struct {
 	Discovery Discoverer
 	Reviewer  Reviewer
@@ -56,12 +53,11 @@ type Snapshot struct {
 	BuiltAt time.Time
 }
 
-// Service keeps the snapshot current.
 type Service struct {
 	cfg Config
 	log *slog.Logger
 
-	build   sync.Mutex // one rebuild at a time
+	build   sync.Mutex
 	mu      sync.RWMutex
 	snap    *Snapshot
 	trigger chan struct{}
@@ -101,7 +97,6 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Trigger asks Run for a rebuild soon: a CRD changed, or a read proposal did.
 func (s *Service) Trigger() {
 	select {
 	case s.trigger <- struct{}{}:
@@ -109,7 +104,6 @@ func (s *Service) Trigger() {
 	}
 }
 
-// Ready is true once the first snapshot exists.
 func (s *Service) Ready() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -160,9 +154,6 @@ func countStatus(types []Type, st Status) int {
 	return n
 }
 
-// discover lists every top-level resource with a list verb, at the preferred
-// version of its group. A group that can't be reached keeps the types the last
-// snapshot had for it.
 func (s *Service) discover() ([]Type, error) {
 	groups, lists, err := s.cfg.Discovery.ServerGroupsAndResources()
 	var failed map[string]bool
@@ -260,8 +251,6 @@ func (s *Service) canList(ctx context.Context, group, resource string) (bool, er
 	return s.cfg.Reviewer.CanList(ctx, group, resource)
 }
 
-// review sets each type's status from what the API server says kaddie-tools
-// may list, and from the open read proposals.
 func (s *Service) review(ctx context.Context, types []Type) error {
 	var proposed map[TypeRef]bool
 	if s.cfg.Proposals != nil {
@@ -406,8 +395,6 @@ func (s *Service) setStatus(t Type, st Status) {
 	s.snap = next
 }
 
-// ResourceOf maps a group and kind to its plural resource name, for finding
-// the CustomResourceDefinition that serves it.
 func (s *Service) ResourceOf(group, kind string) (string, bool) {
 	snap := s.Snapshot()
 	if snap == nil {
