@@ -102,7 +102,7 @@ Tasks done: T0.1, T0.2, T0.3, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T2.1, T2.2, T2
 | HT27 | harness | For a run that triggered clearing and summarization, the `context_assembled` and `compaction` records exist... | T5.6 | v1 | unclaimed |
 | HT28 | harness | `update_case_file` rejects an extra field, an oversized text, an unknown proposal name and an invisible cha... | T5.6 | v1 | unclaimed |
 | HT29 | harness | Clearing never touches the `keepRecentToolResults` most recent results, never splits a call from its result... | T5.6 | v1 | unclaimed |
-| HT30 | harness | A mock provider that compacts opaquely (no summary text returned) is refused by the LLM interface, and the... | T5.1 | v1 | unclaimed |
+| HT30 | harness | A mock provider that compacts opaquely (no summary text returned) is refused by the LLM interface, and the... | T5.1 | v1 | partial: pkg/llm/provider_test.go:TestHT30_CompleteRefusesOpaqueCompaction, pkg/llm/anthropic/provider_test.go:TestHT30_AdapterNeverCompactsAndIsRefusedIfAskedTo (the run continuing with §4.6.2 compaction and complete records: T5.6) |
 | HT31 | harness | An instruction planted in run 1's tool results reaches run 2 only inside a data block or a typed case-file... | T5.6, T6.10 | v1 | unclaimed |
 | HT35 | harness | Every `context_assembled` record carries `promptVersion` and a hash equal to the hash of the shipped prompt... | T5.2 | v1 | unclaimed |
 | HT36 | harness | The kaddie-agent's only LLM egress is the configured endpoint (network capture); changing `llm.endpoint` wi... | T6.9 | v1 | unclaimed |
