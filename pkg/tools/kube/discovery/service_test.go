@@ -316,3 +316,41 @@ func TestLookupBeforeTheFirstSnapshotIsInternal(t *testing.T) {
 		t.Error("ready with no snapshot")
 	}
 }
+
+// kaddie-tools' own role may list sreconfigs, but base §5.4 lets
+// kaddie-agent-read alone decide, and its rule forbids every kaddie.org
+// resource except sreproposals. The reviewer says nothing about that.
+func TestKaddieOrgIsReadableOnlyForSREProposals(t *testing.T) {
+	disc := &fakeDiscovery{
+		groups: []*metav1.APIGroup{group("kaddie.org", "v1alpha1", "v1alpha1")},
+		lists: []*metav1.APIResourceList{{GroupVersion: "kaddie.org/v1alpha1", APIResources: []metav1.APIResource{
+			{Name: "sreconfigs", Kind: "SREConfig", Verbs: listVerbs},
+			{Name: "sreproposals", Kind: "SREProposal", Namespaced: true, Verbs: listVerbs},
+			{Name: "sretriggers", Kind: "SRETrigger", Namespaced: true, Verbs: listVerbs},
+		}}},
+	}
+	rev := &fakeReviewer{}
+	rev.grant("kaddie.org/sreconfigs", "kaddie.org/sreproposals", "kaddie.org/sretriggers")
+	s := kd.New(kd.Config{Discovery: disc, Reviewer: rev})
+	if err := s.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := byRef(s)
+	if got["sreproposals.kaddie.org"].Status != kd.Readable {
+		t.Errorf("sreproposals = %q, want readable", got["sreproposals.kaddie.org"].Status)
+	}
+	for _, ref := range []string{"sreconfigs.kaddie.org", "sretriggers.kaddie.org"} {
+		if got[ref].Status != kd.TypeOnly {
+			t.Errorf("%s = %q, want type-only", ref, got[ref].Status)
+		}
+	}
+	// The live re-check for a type that isn't readable must not flip it either.
+	_, err := s.ResolveReadable(context.Background(), "sreconfigs", str("kaddie.org"))
+	var ae *api.Error
+	if !errors.As(err, &ae) || ae.Reason != api.ReasonForbidden {
+		t.Errorf("ResolveReadable(sreconfigs) = %v, want Forbidden", err)
+	}
+	if _, err := s.ResolveReadable(context.Background(), "sreproposals", str("kaddie.org")); err != nil {
+		t.Errorf("ResolveReadable(sreproposals) = %v", err)
+	}
+}

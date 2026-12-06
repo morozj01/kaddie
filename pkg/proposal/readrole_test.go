@@ -178,3 +178,22 @@ func TestPatchesAgentReadRole(t *testing.T) {
 		t.Error("a Git proposal is not the read-role patch")
 	}
 }
+
+func TestReadableResource(t *testing.T) {
+	tests := []struct {
+		group, resource string
+		want            bool
+	}{
+		{"kaddie.org", "sreproposals", true},
+		{"kaddie.org", "sreconfigs", false},
+		{"kaddie.org", "sretriggers", false},
+		{"kaddie.org", "sresessions", false},
+		{"", "pods", true},
+		{"apps", "sreconfigs", true},
+	}
+	for _, tt := range tests {
+		if got := ReadableResource(tt.group, tt.resource); got != tt.want {
+			t.Errorf("ReadableResource(%q, %q) = %v, want %v", tt.group, tt.resource, got, tt.want)
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/discovery"
 
+	"github.com/morozj01/kaddie/pkg/proposal"
 	"github.com/morozj01/kaddie/pkg/tools/api"
 )
 
@@ -248,6 +249,17 @@ func sortTypes(ts []Type) {
 	})
 }
 
+// canList is whether the agent may read a type. kaddie-tools' own identity
+// can list kaddie.org resources the agent must not (its role holds sreconfigs),
+// and base §5.4 lets kaddie-agent-read alone decide, so the read-role rule
+// comes first and the API server only answers for what it allows.
+func (s *Service) canList(ctx context.Context, group, resource string) (bool, error) {
+	if !proposal.ReadableResource(group, resource) {
+		return false, nil
+	}
+	return s.cfg.Reviewer.CanList(ctx, group, resource)
+}
+
 // review sets each type's status from what the API server says kaddie-tools
 // may list, and from the open read proposals.
 func (s *Service) review(ctx context.Context, types []Type) error {
@@ -271,7 +283,7 @@ func (s *Service) review(ctx context.Context, types []Type) error {
 		wg.Add(1)
 		go func(t *Type) {
 			defer func() { <-slots; wg.Done() }()
-			ok, err := s.cfg.Reviewer.CanList(ctx, t.Group, t.Resource)
+			ok, err := s.canList(ctx, t.Group, t.Resource)
 			if err != nil {
 				once.Do(func() { firstErr = fmt.Errorf("access review of %s: %w", t.Ref(), err); cancel() })
 				return
@@ -355,7 +367,7 @@ func (s *Service) ResolveReadable(ctx context.Context, kind string, group *strin
 	if t.Status == Readable {
 		return t, nil
 	}
-	if ok, rerr := s.cfg.Reviewer.CanList(ctx, t.Group, t.Resource); rerr == nil && ok {
+	if ok, rerr := s.canList(ctx, t.Group, t.Resource); rerr == nil && ok {
 		t.Status = Readable
 		s.setStatus(t, Readable)
 		return t, nil
