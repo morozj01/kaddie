@@ -1,0 +1,104 @@
+{{- if .Values.tools.enabled }}
+{{- include "kaddie.tools.validate" . -}}
+{{- $t := .Values.tools -}}
+{{- $paths := include "kaddie.tools.mountPaths" . | fromJson -}}
+{{- $restricted := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "runAsNonRoot" true "capabilities" (dict "drop" (list "ALL")) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaddie-tools
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.tools.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $t.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "kaddie.tools.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kaddie.tools.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: kaddie-tools
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $t.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "kaddie.tools.selectorLabels" . | nindent 14 }}
+      containers:
+        - name: kaddie-tools
+          image: {{ include "kaddie.sessions.imageRef" (dict "name" "tools.image" "image" $t.image) }}
+          imagePullPolicy: {{ $t.imagePullPolicy }}
+          args:
+            - --config={{ $paths.config }}/config.yaml
+            - --redaction-key-file={{ index $paths "redaction-key" }}/hmacKey
+            - --tls-dir={{ $paths.tls }}
+            - --namespace={{ include "kaddie.namespace" . }}
+          env:
+            - name: GOMEMLIMIT
+              value: {{ $t.goMemLimit | quote }}
+          ports:
+            - { name: api, containerPort: 8443 }
+            - { name: metrics, containerPort: 9090 }
+            - { name: health, containerPort: 8081 }
+          startupProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /readyz, port: health }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $t.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $restricted | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: {{ $paths.config }}, readOnly: true }
+            - { name: redaction-key, mountPath: {{ index $paths "redaction-key" }}, readOnly: true }
+            - { name: tls, mountPath: {{ $paths.tls }}, readOnly: true }
+            - { name: sa-token, mountPath: {{ index $paths "sa-token" }}, readOnly: true }
+            - { name: tmp, mountPath: {{ $paths.tmp }} }
+      volumes:
+        - name: config
+          configMap: { name: kaddie-tools }
+        # Optional so a missing key reaches the binary, which exits naming the
+        # Secret and the command that creates it (plan decision 14).
+        - name: redaction-key
+          secret:
+            secretName: {{ $t.redactionKeySecretName }}
+            optional: true
+        - name: tls
+          secret: { secretName: kaddie-tools-tls }
+        - name: sa-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3600 }
+              - configMap:
+                  name: kube-root-ca.crt
+                  items: [{ key: ca.crt, path: ca.crt }]
+              - downwardAPI:
+                  items:
+                    - { path: namespace, fieldRef: { fieldPath: metadata.namespace } }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+{{- end }}

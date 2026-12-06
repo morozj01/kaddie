@@ -12,17 +12,13 @@ import (
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/session/queue"
+	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
 )
 
 const (
-	// LeaseTokenHeader carries the lease token.
-	LeaseTokenHeader = "Kaddie-Lease-Token" //nolint:gosec // G101: a header name, not a credential.
-
 	maxAppendBody = 2 << 20
 	// readPageBytes is ReadRun's page size (harness §5.2).
-	readPageBytes = 1 << 20
-	// maxWaitSeconds is ClaimRun's long-poll ceiling (§8.7).
-	maxWaitSeconds = 30
+	readPageBytes  = 1 << 20
 	maxThreadIDLen = 128
 	maxTokenLen    = 256
 )
@@ -31,11 +27,11 @@ func init() { registerRoutes((*Server).agentRoutes) }
 
 func (s *Server) agentRoutes() []Route {
 	return []Route{
-		{Method: "POST", Path: "/v1/agent/claim", Op: "ClaimRun", Class: authn.RouteAgent, Write: true, Guarded: true, Handle: s.claimRun},
-		{Method: "POST", Path: "/v1/agent/runs/{run}/heartbeat", Op: "Heartbeat", Class: authn.RouteAgent, Write: true, Handle: s.heartbeat},
-		{Method: "GET", Path: "/v1/agent/runs/{run}/records", Op: "ReadRun", Class: authn.RouteAgent, Handle: s.readRun},
-		{Method: "POST", Path: "/v1/agent/runs/{run}/records", Op: "Append", Class: authn.RouteAgent, Write: true, MaxBody: maxAppendBody, Handle: s.appendRecords},
-		{Method: "POST", Path: "/v1/agent/runs/{run}/end", Op: "EndRun", Class: authn.RouteAgent, Write: true, Handle: s.endRun},
+		{Method: "POST", Path: agentwire.PathClaim, Op: "ClaimRun", Class: authn.RouteAgent, Write: true, Guarded: true, Handle: s.claimRun},
+		{Method: "POST", Path: agentwire.PathHeartbeat, Op: "Heartbeat", Class: authn.RouteAgent, Write: true, Handle: s.heartbeat},
+		{Method: "GET", Path: agentwire.PathRecords, Op: "ReadRun", Class: authn.RouteAgent, Handle: s.readRun},
+		{Method: "POST", Path: agentwire.PathRecords, Op: "Append", Class: authn.RouteAgent, Write: true, MaxBody: maxAppendBody, Handle: s.appendRecords},
+		{Method: "POST", Path: agentwire.PathEnd, Op: "EndRun", Class: authn.RouteAgent, Write: true, Handle: s.endRun},
 	}
 }
 
@@ -44,9 +40,9 @@ func invalid(format string, args ...any) error {
 }
 
 func leaseToken(r *http.Request) (string, error) {
-	v := r.Header.Values(LeaseTokenHeader)
+	v := r.Header.Values(agentwire.LeaseTokenHeader)
 	if len(v) != 1 || v[0] == "" || len(v[0]) > maxTokenLen {
-		return "", invalid("exactly one %s header is required", LeaseTokenHeader)
+		return "", invalid("exactly one %s header is required", agentwire.LeaseTokenHeader)
 	}
 	return v[0], nil
 }
@@ -56,31 +52,16 @@ func held(r *http.Request) (runID, token string, err error) {
 	return r.PathValue("run"), token, err
 }
 
-type claimRequest struct {
-	AgentThreadID string `json:"agentThreadId"`
-	WaitSeconds   int    `json:"waitSeconds"`
-}
-
-type claimResponse struct {
-	RunID         string           `json:"runId"`
-	SessionID     string           `json:"sessionId"`
-	Attempt       int              `json:"attempt"`
-	LeaseToken    string           `json:"leaseToken"`
-	LeaseSeconds  int              `json:"leaseSeconds"`
-	SessionSource session.Source   `json:"sessionSource"`
-	QueuedBy      session.QueuedBy `json:"queuedBy"`
-}
-
 func (s *Server) claimRun(w http.ResponseWriter, r *http.Request, _ authn.Principal) error {
-	var req claimRequest
+	var req agentwire.ClaimRequest
 	if err := decode(r, &req); err != nil {
 		return err
 	}
 	if req.AgentThreadID == "" || len(req.AgentThreadID) > maxThreadIDLen {
 		return invalid("agentThreadId is required and at most %d bytes", maxThreadIDLen)
 	}
-	if req.WaitSeconds < 0 || req.WaitSeconds > maxWaitSeconds {
-		return invalid("waitSeconds must be 0 to %d", maxWaitSeconds)
+	if req.WaitSeconds < 0 || req.WaitSeconds > agentwire.MaxWaitSeconds {
+		return invalid("waitSeconds must be 0 to %d", agentwire.MaxWaitSeconds)
 	}
 
 	ctx, stop := s.Life.DrainContext(r.Context())
@@ -97,7 +78,7 @@ func (s *Server) claimRun(w http.ResponseWriter, r *http.Request, _ authn.Princi
 		return nil
 	}
 	s.audit("run.claimed", "runId", c.RunID, "sessionId", c.SessionID, "attempt", c.Attempt, "actor", authn.AgentUsername)
-	writeJSON(w, http.StatusOK, claimResponse{
+	writeJSON(w, http.StatusOK, agentwire.ClaimResponse{
 		RunID: c.RunID, SessionID: c.SessionID, Attempt: c.Attempt, LeaseToken: c.LeaseToken,
 		LeaseSeconds: c.LeaseSeconds, SessionSource: c.SessionSource, QueuedBy: c.QueuedBy,
 	})
@@ -113,17 +94,8 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request, _ authn.Princ
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"leaseExpiresAt": expiry.UTC().Format(time.RFC3339Nano)})
+	writeJSON(w, http.StatusOK, agentwire.HeartbeatResponse{LeaseExpiresAt: expiry.UTC().Format(time.RFC3339Nano)})
 	return nil
-}
-
-type readResponse struct {
-	Records []json.RawMessage `json:"records"`
-	// NextSeq is the fromSeq of the next request: the store position of the
-	// last line read, or fromSeq itself when nothing was read.
-	NextSeq   uint64            `json:"nextSeq"`
-	More      bool              `json:"more"`
-	Integrity session.Integrity `json:"integrity"`
 }
 
 func (s *Server) readRun(w http.ResponseWriter, r *http.Request, _ authn.Principal) error {
@@ -148,7 +120,7 @@ func (s *Server) readRun(w http.ResponseWriter, r *http.Request, _ authn.Princip
 	if _, err := s.Sched.Held(runID, token); err != nil {
 		return err
 	}
-	resp := readResponse{Records: make([]json.RawMessage, len(page.Lines)), NextSeq: page.NextSeq - 1, More: page.More, Integrity: page.Integrity}
+	resp := agentwire.ReadResponse{Records: make([]json.RawMessage, len(page.Lines)), NextSeq: page.NextSeq - 1, More: page.More, Integrity: page.Integrity}
 	for i, l := range page.Lines {
 		resp.Records[i] = l
 	}
@@ -156,27 +128,12 @@ func (s *Server) readRun(w http.ResponseWriter, r *http.Request, _ authn.Princip
 	return nil
 }
 
-type appendRequest struct {
-	BatchSeq uint64         `json:"batchSeq"`
-	Records  []appendRecord `json:"records"`
-}
-
-type appendRecord struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
-}
-
-type appendResponse struct {
-	FirstSeq uint64 `json:"firstSeq"`
-	LastSeq  uint64 `json:"lastSeq"`
-}
-
 func (s *Server) appendRecords(w http.ResponseWriter, r *http.Request, _ authn.Principal) error {
 	runID, token, err := held(r)
 	if err != nil {
 		return err
 	}
-	var req appendRequest
+	var req agentwire.AppendRequest
 	if err := decode(r, &req); err != nil {
 		return err
 	}
@@ -188,14 +145,8 @@ func (s *Server) appendRecords(w http.ResponseWriter, r *http.Request, _ authn.P
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, appendResponse{FirstSeq: res.FirstSeq, LastSeq: res.LastSeq})
+	writeJSON(w, http.StatusOK, agentwire.AppendResponse{FirstSeq: res.FirstSeq, LastSeq: res.LastSeq})
 	return nil
-}
-
-type endRequest struct {
-	Outcome session.Outcome `json:"outcome"`
-	Reason  string          `json:"reason"`
-	Summary string          `json:"summary"`
 }
 
 func (s *Server) endRun(w http.ResponseWriter, r *http.Request, _ authn.Principal) error {
@@ -203,7 +154,7 @@ func (s *Server) endRun(w http.ResponseWriter, r *http.Request, _ authn.Principa
 	if err != nil {
 		return err
 	}
-	var req endRequest
+	var req agentwire.EndRequest
 	if err := decode(r, &req); err != nil {
 		return err
 	}

@@ -1,0 +1,73 @@
+{{- if .Values.agent.enabled }}
+{{- $a := .Values.agent -}}
+{{- $restricted := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaddie-agent
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.agent.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $a.replicas }}
+  selector:
+    matchLabels:
+      {{- include "kaddie.agent.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kaddie.agent.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/kaddie-agent/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: kaddie-agent
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $a.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: kaddie-agent
+          image: {{ include "kaddie.sessions.imageRef" (dict "name" "agent.image" "image" $a.image) }}
+          imagePullPolicy: {{ $a.imagePullPolicy }}
+          args: [--config=/etc/kaddie-agent/config.yaml]
+          ports:
+            - { name: metrics, containerPort: 9090 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: metrics }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /livez, port: metrics }
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $a.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $restricted | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/kaddie-agent, readOnly: true }
+            - { name: llm-credentials, mountPath: /var/run/secrets/kaddie/llm, readOnly: true }
+            - { name: component-tokens, mountPath: /var/run/secrets/kaddie/tokens, readOnly: true }
+            - { name: kaddie-ca, mountPath: /var/run/secrets/kaddie/ca, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: kaddie-agent }
+        # optional, so a missing Secret or key doesn't hold the pod in
+        # ContainerCreating: kaddie-agent starts, names the Secret and the
+        # file it expected, and exits (decision 14).
+        - name: llm-credentials
+          secret:
+            secretName: {{ $a.llmSecretName }}
+            optional: true
+            items: [{ key: apiKey, path: apiKey }]
+        - name: component-tokens
+          projected:
+            sources:
+              - serviceAccountToken: { path: kaddie-sessions, audience: kaddie-sessions, expirationSeconds: 3600 }
+              - serviceAccountToken: { path: kaddie-tools, audience: kaddie-tools, expirationSeconds: 3600 }
+        - name: kaddie-ca
+          secret: { secretName: kaddie-ca, items: [{ key: ca.crt, path: ca.crt }] }
+{{- end }}

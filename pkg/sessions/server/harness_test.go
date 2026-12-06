@@ -27,6 +27,7 @@ import (
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/session/queue"
+	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
 	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
 	"github.com/morozj01/kaddie/pkg/sessions/server"
@@ -285,7 +286,7 @@ func (in *instance) tryDo(r req) (resp, error) {
 		hr.Header.Set("Authorization", "Bearer "+r.token)
 	}
 	if r.lease != "" {
-		hr.Header.Set(server.LeaseTokenHeader, r.lease)
+		hr.Header.Set(agentwire.LeaseTokenHeader, r.lease)
 	}
 	for k, v := range r.headers {
 		hr.Header.Set(k, v)

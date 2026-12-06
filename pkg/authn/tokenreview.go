@@ -32,6 +32,9 @@ type TokenReviewer interface {
 
 type AuthenticatorConfig struct {
 	Reviewer TokenReviewer
+	// Audience is the token audience this server accepts: Audience
+	// (kaddie-sessions) when empty, ToolsAudience for kaddie-tools.
+	Audience string
 	// TTL is caches.tokenReviewTTL; a success is cached for min(TTL, the
 	// token's remaining life).
 	TTL     time.Duration
@@ -55,6 +58,9 @@ type tokenVerdict struct {
 
 func NewAuthenticator(cfg AuthenticatorConfig) *Authenticator {
 	cfg.Metrics = orMetrics(cfg.Metrics)
+	if cfg.Audience == "" {
+		cfg.Audience = Audience
+	}
 	return &Authenticator{cfg: cfg, now: orNow(cfg.Now), audit: newAudit(cfg.Log)}
 }
 
@@ -120,14 +126,14 @@ func (a *Authenticator) verdict(ctx context.Context, token string) (tokenVerdict
 	if v, ok := a.cache.get(key, now); ok {
 		return v, nil
 	}
-	st, err := a.cfg.Reviewer.Review(ctx, token, []string{Audience})
+	st, err := a.cfg.Reviewer.Review(ctx, token, []string{a.cfg.Audience})
 	if err != nil {
 		a.cfg.Metrics.Count(MethodToken, OutcomeUnavailable)
 		e := reject(ErrAuthorizerUnavailable, "token_review_failed")
 		a.audit.rejected(MethodToken, "token_review_failed", e)
 		return tokenVerdict{}, e
 	}
-	v := classify(st)
+	v := classify(st, a.cfg.Audience)
 	ttl := FailureTTL
 	if v.kind == nil {
 		ttl = min(a.cfg.TTL, unverifiedRemainingLife(token, now))
@@ -136,11 +142,11 @@ func (a *Authenticator) verdict(ctx context.Context, token string) (tokenVerdict
 	return v, nil
 }
 
-func classify(st TokenStatus) tokenVerdict {
+func classify(st TokenStatus, audience string) tokenVerdict {
 	switch {
 	case !st.Authenticated:
 		return tokenVerdict{reason: "token_not_authenticated", kind: ErrUnauthenticated}
-	case !slices.Contains(st.Audiences, Audience):
+	case !slices.Contains(st.Audiences, audience):
 		return tokenVerdict{reason: "wrong_audience", kind: ErrUnauthenticated}
 	case st.Username == AgentUsername:
 		return tokenVerdict{caller: CallerAgent}

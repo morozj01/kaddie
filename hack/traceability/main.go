@@ -31,11 +31,12 @@ func expectedIDs() []string {
 	add("GT", 42, 38) // GT38 was dropped (GitOps R7)
 	add("UT", 31)
 	add("HS", 12)
+	add("TT", 24)
 	return ids
 }
 
 var (
-	idRe       = regexp.MustCompile(`^(?:HT|GT|UT|HS|T)\d+$`)
+	idRe       = regexp.MustCompile(`^(?:HT|GT|UT|HS|TT|T)\d+$`)
 	testFuncRe = regexp.MustCompile(`(?m)^func (Test\w+)\(t \*testing\.T\)`)
 	refRe      = regexp.MustCompile(`^([\w./-]+\.go):(Test\w+)$`)
 )

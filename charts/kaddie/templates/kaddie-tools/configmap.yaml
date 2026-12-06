@@ -1,0 +1,12 @@
+{{- if .Values.tools.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaddie-tools
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.tools.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- include "kaddie.tools.config" . | nindent 4 }}
+{{- end }}

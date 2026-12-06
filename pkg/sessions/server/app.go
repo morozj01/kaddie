@@ -16,10 +16,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/morozj01/kaddie/pkg/authn"
+	"github.com/morozj01/kaddie/pkg/killswitch"
 	"github.com/morozj01/kaddie/pkg/session/queue"
 	"github.com/morozj01/kaddie/pkg/sessions/ha"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
-	"github.com/morozj01/kaddie/pkg/sessions/killswitch"
 	"github.com/morozj01/kaddie/pkg/sessions/quota"
 	"github.com/morozj01/kaddie/pkg/sessions/rebuild"
 	"github.com/morozj01/kaddie/pkg/sessions/retention"

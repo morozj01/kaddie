@@ -48,7 +48,27 @@ func targetsAgentReadRole(t target) bool {
 		len(t.names) == 1 && t.names[0] == agentReadRole
 }
 
+// PatchesAgentReadRole reports whether p is the one proposal api.enabled
+// never stops (base §10.1): an Api proposal whose single request patches the
+// ClusterRole kaddie-agent-read. It says nothing about whether the patch
+// passes the read-role rule; EvaluateStatic reports that.
+func PatchesAgentReadRole(p *v1alpha1.SREProposal) bool {
+	if p.Spec.Type != v1alpha1.ProposalTypeAPI || p.Spec.API == nil || len(p.Spec.API.Requests) != 1 {
+		return false
+	}
+	t, err := targetOf(p.Spec.API.Requests[0].RequestFields)
+	return err == nil && targetsAgentReadRole(t)
+}
+
 var readVerbs = []string{"get", "list", "watch"}
+
+// ReadableResource reports whether the read-role rule lets kaddie-agent-read
+// hold a read rule for a group's resource as far as the kaddie.org group is
+// concerned: of that group only sreproposals is readable (base §5.4.4). Every
+// other group passes here; its other limits are readRoleViolations' business.
+func ReadableResource(group, resource string) bool {
+	return group != v1alpha1.Group || resource == "sreproposals"
+}
 
 // readRoleViolations returns what is wrong with one rule of kaddie-agent-read
 // (base §5.4.4), as fixed phrases; none means the rule passes. It is the one
@@ -82,7 +102,7 @@ func readRoleViolations(r rbacv1.PolicyRule) []string {
 	if slices.Contains(r.APIGroups, rbacGroup) {
 		out = append(out, "RBAC API group")
 	}
-	if slices.Contains(r.APIGroups, "kaddie.org") && slices.ContainsFunc(r.Resources, func(res string) bool { return res != "sreproposals" }) {
+	if slices.Contains(r.APIGroups, v1alpha1.Group) && slices.ContainsFunc(r.Resources, func(res string) bool { return !ReadableResource(v1alpha1.Group, res) }) {
 		out = append(out, "kaddie.org resource other than sreproposals")
 	}
 	return slices.Compact(out)
