@@ -1,10 +1,10 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/morozj01/kaddie/pkg/agent"
+	agenttools "github.com/morozj01/kaddie/pkg/agent/tools"
 	"github.com/morozj01/kaddie/pkg/llm"
 	"github.com/morozj01/kaddie/pkg/llm/anthropic"
 )
@@ -27,8 +27,7 @@ func newProvider(cfg Config) (llm.Provider, error) {
 }
 
 // newToolsClient builds the kaddie-tools client from cfg.Endpoints.Tools,
-// cfg.ToolsTokenFile and cfg.CAFile. The client lands with T5.3.
+// cfg.ToolsTokenFile and cfg.CAFile.
 func newToolsClient(cfg Config) (agent.Tools, error) {
-	_ = cfg
-	return nil, errors.New("kaddie-tools client not wired")
+	return agenttools.New(agenttools.Config{Endpoint: cfg.Endpoints.Tools, TokenFile: cfg.ToolsTokenFile, CAFile: cfg.CAFile})
 }

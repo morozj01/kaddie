@@ -1,0 +1,14 @@
+{{- if and .Values.tools.enabled (ge (int .Values.tools.replicas) 2) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kaddie-tools
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.tools.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "kaddie.tools.selectorLabels" . | nindent 6 }}
+{{- end }}

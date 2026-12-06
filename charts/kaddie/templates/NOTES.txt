@@ -15,6 +15,13 @@ SREConfig means Halted for every component. When you are ready to enable it:
 
 Helm doesn't own SREConfig/default: upgrades, uninstalls and reinstalls leave
 it, and its settings, untouched.
+{{- if .Values.tools.enabled }}
+
+kaddie-tools needs the redaction key Secret {{ .Values.tools.redactionKeySecretName }}. The chart never
+creates it: without it kaddie-tools exits at startup. Create it once:
+
+  kubectl -n kaddie-system create secret generic {{ .Values.tools.redactionKeySecretName }} --from-literal=hmacKey="$(openssl rand -base64 32)"
+{{- end }}
 {{- if not .Values.rbac.operators }}
 
 No human is bound to the kaddie-operator ClusterRole (rbac.operators is
