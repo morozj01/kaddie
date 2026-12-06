@@ -25,8 +25,6 @@ const (
 )
 
 const (
-	// defaultKeyFile is where the kaddie-tools Deployment mounts the
-	// kaddie-redaction-key Secret's hmacKey.
 	defaultKeyFile = "/var/run/secrets/kaddie/redaction/hmacKey"
 	defaultTLSDir  = "/var/run/secrets/kaddie/tls"
 )
@@ -36,7 +34,6 @@ const (
 const keyHelp = `kaddie-tools: the key is the hmacKey entry of the Secret kaddie-redaction-key in kaddie-system. Create it with:
   kubectl -n kaddie-system create secret generic kaddie-redaction-key --from-literal=hmacKey="$(openssl rand -base64 32)"`
 
-// tlsHelp names the Secret and where it comes from.
 const tlsHelp = `kaddie-tools: the serving certificate is the tls.crt and tls.key of the Secret kaddie-tools-tls in kaddie-system. The chart's Certificate kaddie-tools-tls creates it through cert-manager. Check it with:
   kubectl -n kaddie-system get certificate kaddie-tools-tls`
 

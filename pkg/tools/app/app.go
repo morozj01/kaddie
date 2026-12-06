@@ -58,13 +58,9 @@ const (
 
 var crdGVR = schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}
 
-// Config is what New needs.
 type Config struct {
-	// Rest is kaddie-tools' own identity. New raises its QPS and burst.
-	Rest *rest.Config
-	// Key is the redaction HMAC key.
-	Key []byte
-	// Namespace holds the SREProposals the harness reads.
+	Rest      *rest.Config
+	Key       []byte
 	Namespace string
 	Limits    server.Limits
 	Log       *slog.Logger
@@ -78,15 +74,10 @@ type Config struct {
 	ProposalExpiry time.Duration
 }
 
-// App is an assembled kaddie-tools.
 type App struct {
-	// Server serves the API, /healthz and /readyz.
-	Server *server.Server
-	// Registry holds every metric of the process.
-	Registry *prometheus.Registry
-	// Discovery is the type snapshot behind the tools.
-	Discovery *discovery.Service
-	// CatalogHash is the catalog this replica serves.
+	Server      *server.Server
+	Registry    *prometheus.Registry
+	Discovery   *discovery.Service
 	CatalogHash string
 
 	log     *slog.Logger
@@ -196,11 +187,8 @@ func New(cfg Config) (*App, error) {
 	return a, nil
 }
 
-// MetricsHandler serves /metrics.
 func (a *App) MetricsHandler() http.Handler { return server.MetricsHandler(a.Registry) }
 
-// ready is /readyz (§4.3): the SREConfig read, the proposal cache and the first
-// discovery snapshot, plus extra. The redaction key is checked before New.
 func (a *App) ready(extra func() error) error {
 	switch {
 	case !a.modeOK.Load():
@@ -251,7 +239,6 @@ func (a *App) Run(ctx context.Context) error {
 	}
 }
 
-// confirmModeRead sets modeOK once a read of SREConfig/default has succeeded.
 func (a *App) confirmModeRead(ctx context.Context) {
 	for ctx.Err() == nil {
 		if _, err := a.sw.Mode(ctx); err == nil {

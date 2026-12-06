@@ -28,18 +28,15 @@ type Static struct {
 	// Pin is the header and case file context_assembled recorded. Every later
 	// request reuses it. Nil renders them from the state, which is how a test
 	// renders a state on its own.
-	Pin           *Pin
-	PromptVersion string
-	// PromptHash is the hash of parts 1a-1d recorded in context_assembled
-	// and every llm_turn.
+	Pin             *Pin
+	PromptVersion   string
 	PromptHash      string
 	System          string
 	Tools           []llm.ToolDef
 	Policy          string
 	RunInstructions string
 	// WrapUp is the B.4 template; BudgetPlaceholder names the spent budget.
-	WrapUp string
-	// Summarize is the summarization prompt (prompts/v1/summarize.txt).
+	WrapUp          string
 	Summarize       string
 	LiveProposals   LiveProposals
 	Context         ContextConfig
@@ -55,13 +52,10 @@ type Pin struct {
 	CaseFile *CaseFile
 }
 
-// NewPin renders the header and takes the case file from st.
 func NewPin(st State, s Static) *Pin {
 	return &Pin{Header: RenderHeader(st, s.LiveProposals, s.Context.HeaderBytes), CaseFile: st.CaseFile}
 }
 
-// NewStatic assembles parts 1a-1d from the shipped set, the tools offered and
-// the run's source.
 func NewStatic(set prompts.Set, source string, defs []llm.ToolDef, live LiveProposals, cfg Config) (Static, error) {
 	instr, err := set.RunInstructions(source)
 	if err != nil {
@@ -123,7 +117,6 @@ func PromptHash(set prompts.Set, defs []llm.ToolDef, policy, runInstructions str
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
-// Parts are what one render drew from the records, for context_assembled.
 type Parts struct {
 	Request llm.Request
 	Header  string
@@ -136,7 +129,6 @@ type Parts struct {
 // request. After a budget_hit it ends with the wrap-up message (harness §4.3).
 func Render(st State, s Static) llm.Request { return RenderParts(st, s).Request }
 
-// RenderParts is Render, also returning the header and tail it used.
 func RenderParts(st State, s Static) Parts {
 	pin := s.Pin
 	if pin == nil {
@@ -189,9 +181,6 @@ func RenderParts(st State, s Static) Parts {
 
 func textBlock(s string) llm.Block { return llm.Block{Text: &s} }
 
-// appendUserText adds text to the conversation as the user's: to the last
-// message when that is the user's (the tool results of the last turn), else as
-// a message of its own.
 func appendUserText(msgs []llm.Message, text string) []llm.Message {
 	if last := &msgs[len(msgs)-1]; last.Role == llm.RoleUser {
 		last.Blocks = append(last.Blocks, textBlock(text))
@@ -200,9 +189,6 @@ func appendUserText(msgs []llm.Message, text string) []llm.Message {
 	return append(msgs, llm.Message{Role: llm.RoleUser, Blocks: []llm.Block{textBlock(text)}})
 }
 
-// turnMessages renders one turn: the assistant message, then, when it called
-// tools, one user message with every result, so a call never appears without
-// its result.
 func turnMessages(t Turn) []llm.Message {
 	var blocks []llm.Block
 	if t.Text != "" {
@@ -225,9 +211,6 @@ func turnMessages(t Turn) []llm.Message {
 	return append(out, llm.Message{Role: llm.RoleUser, Blocks: results})
 }
 
-// objectArgs is the arguments as the model sent them when they were a JSON
-// object; anything else (the harness stores unparsable arguments as a JSON
-// string) goes back as an empty object, since the result says why it failed.
 func objectArgs(raw json.RawMessage) json.RawMessage {
 	if t := bytes.TrimSpace(raw); len(t) > 0 && t[0] == '{' {
 		return raw
@@ -235,8 +218,6 @@ func objectArgs(raw json.RawMessage) json.RawMessage {
 	return json.RawMessage(`{}`)
 }
 
-// resultOf renders a call's result. Output from kaddie-tools goes in a data
-// block; the harness's own refusals are plain text.
 func resultOf(c CallExchange) *llm.ToolResult {
 	r := &llm.ToolResult{ToolUseID: c.ID}
 	res := c.Result

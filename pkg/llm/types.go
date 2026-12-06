@@ -5,7 +5,6 @@ package llm
 
 import "encoding/json"
 
-// Role is who wrote a message.
 type Role string
 
 const (
@@ -21,22 +20,18 @@ type TextBlock struct {
 	CacheBreak bool
 }
 
-// ToolDef is one tool offered to the model: its wire name, description and
-// JSON Schema for its input.
 type ToolDef struct {
 	Name        string
 	Description string
 	InputSchema json.RawMessage
 }
 
-// ToolUse is a tool call the model made.
 type ToolUse struct {
 	ID        string
 	Name      string
 	Arguments json.RawMessage
 }
 
-// ToolResult answers one ToolUse.
 type ToolResult struct {
 	ToolUseID string
 	Content   string
@@ -50,13 +45,11 @@ type Block struct {
 	ToolResult *ToolResult
 }
 
-// Message is one turn of the conversation.
 type Message struct {
 	Role   Role
 	Blocks []Block
 }
 
-// Request is one LLM call.
 type Request struct {
 	// System holds parts 1a, 1c and 1d of harness §4.8.2, in order.
 	System []TextBlock
@@ -69,7 +62,6 @@ type Request struct {
 	AllowCompaction bool
 }
 
-// Usage is the provider-reported token count of one call.
 type Usage struct {
 	InputTokens  int64
 	OutputTokens int64
@@ -91,7 +83,6 @@ type Response struct {
 	Compaction *Compaction
 }
 
-// CompactionMode says whether and how a provider compacts context itself.
 type CompactionMode int
 
 const (
@@ -104,7 +95,6 @@ const (
 	CompactionOpaque
 )
 
-// Caps is what a provider declares about itself.
 type Caps struct {
 	Compaction CompactionMode
 }

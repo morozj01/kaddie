@@ -25,18 +25,15 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/server"
 )
 
-// Index field names.
 const (
 	IndexSession = "spec.sessionId"
 	IndexRun     = "spec.runId"
 )
 
-// Redactor is pkg/redact's RedactObject.
 type Redactor interface {
 	RedactObject(ctx context.Context, gvk schema.GroupVersionKind, obj map[string]any) (map[string]any, error)
 }
 
-// Store reads proposals from a Reader that serves the two indexes.
 type Store struct {
 	Reader    client.Reader
 	Namespace string
@@ -45,7 +42,6 @@ type Store struct {
 
 var proposalGVK = v1alpha1.GroupVersion.WithKind("SREProposal")
 
-// List implements server.Proposals.
 func (s *Store) List(ctx context.Context, by server.ProposalBy, id string) (api.Proposals, error) {
 	field := IndexSession
 	if by == server.ByRun {
@@ -100,8 +96,6 @@ func (s *Store) view(ctx context.Context, p *v1alpha1.SREProposal) (api.Proposal
 	return v, nil
 }
 
-// OpenReadProposals implements discovery.ReadProposals: the types whose read
-// proposals no human has acted on yet.
 func (s *Store) OpenReadProposals() []discovery.TypeRef {
 	var list v1alpha1.SREProposalList
 	if err := s.Reader.List(context.Background(), &list, client.InNamespace(s.Namespace)); err != nil {
@@ -200,8 +194,6 @@ func indexer(value func(*v1alpha1.SREProposal) string) client.IndexerFunc {
 	}
 }
 
-// OnReadProposalChange calls fn when a read proposal is added, changes or
-// goes, so discovery rebuilds without waiting for its timer.
 func OnReadProposalChange(ctx context.Context, c cache.Cache, fn func()) error {
 	inf, err := c.GetInformer(ctx, &v1alpha1.SREProposal{})
 	if err != nil {

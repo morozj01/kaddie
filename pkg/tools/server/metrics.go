@@ -61,7 +61,6 @@ func (m *Metrics) Register(r prometheus.Registerer) error {
 	return nil
 }
 
-// setCatalog marks hash as the one served.
 func (m *Metrics) setCatalog(hash string) {
 	m.CatalogInfo.Reset()
 	m.CatalogInfo.WithLabelValues(hash).Set(1)

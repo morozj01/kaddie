@@ -19,10 +19,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/session"
 )
 
-// caseFileSchema is the document of harness §4.6.3. Every object is closed, so
-// the model cannot add a field, and `version` is not a field: the harness sets
-// it. Lengths count characters. The proposal names are checked against the
-// session's records, which a schema can't do.
 const caseFileSchema = `{
   "type": "object",
   "additionalProperties": false,
@@ -75,16 +71,12 @@ const caseFileSchema = `{
 
 const updateCaseFileDescription = "Replace the session's case file with the document given. The case file is your structured note for the next run of this session: findings with evidence, hypotheses, the proposals you drafted and why, open questions and next steps. Send the whole document each time, not a change. Text fields are short: findings 500 characters, hypotheses 300, proposal intents 200, questions and steps 300. Proposal names must be proposals this session created. The document is rejected if it breaks these rules or exceeds the size limit; the reasons come back to you and the previous case file stands."
 
-// maxReasons bounds the reasons a rejection reports.
 const maxReasons = 10
 
-// caseFileToolSchema is the tool's input schema: one `document` argument.
 func caseFileToolSchema() json.RawMessage {
 	return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["document"],"properties":{"document":` + caseFileSchema + `}}`)
 }
 
-// CaseFileRejected is a document the harness refused. Reasons go back to the
-// model; the previous version stands.
 type CaseFileRejected struct{ Reasons []string }
 
 func (e *CaseFileRejected) Error() string {
@@ -98,7 +90,6 @@ type CaseFileValidator struct {
 	MaxBytes int
 }
 
-// NewCaseFileValidator compiles the schema.
 func NewCaseFileValidator(maxBytes int) (*CaseFileValidator, error) {
 	schema, err := compileSchema(json.RawMessage(caseFileSchema))
 	if err != nil {
@@ -191,8 +182,6 @@ func nameList(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-// invisibleReasons walks the decoded document for characters a reader can't
-// see or that steer how text is read.
 func invisibleReasons(v any, at string) []string {
 	switch v := v.(type) {
 	case string:
@@ -224,10 +213,6 @@ func firstInvisible(s string) (rune, bool) {
 	return 0, false
 }
 
-// invisible reports characters that render as nothing or change how text is
-// ordered or read: controls other than newline and tab, format characters
-// (zero-width, bidi, tag), line and paragraph separators, private use,
-// surrogates and the blank fillers some scripts carry.
 func invisible(r rune) bool {
 	switch r {
 	case '\n', '\t':
@@ -238,8 +223,6 @@ func invisible(r rune) bool {
 	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Co, unicode.Cs, unicode.Zl, unicode.Zp)
 }
 
-// StripInvisible removes invisible and control characters, for text no schema
-// guards: a summary.
 func StripInvisible(s string) string {
 	return strings.Map(func(r rune) rune {
 		if invisible(r) && r != utf8.RuneError {
@@ -249,7 +232,6 @@ func StripInvisible(s string) string {
 	}, strings.ToValidUTF8(s, ""))
 }
 
-// updateCaseFile is the update_case_file tool: validate, number, record.
 func updateCaseFile(v *CaseFileValidator) MemoryTool {
 	return MemoryTool{
 		Def: llm.ToolDef{Name: ToolUpdateCaseFile, Description: updateCaseFileDescription, InputSchema: caseFileToolSchema()},

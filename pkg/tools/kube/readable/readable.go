@@ -16,19 +16,16 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/kube/discovery"
 )
 
-// Types resolves a kind argument to a readable type (design L13).
 type Types interface {
 	// ResolveReadable returns an *api.Error for an unknown or ambiguous kind
 	// (InvalidArguments) and for a type that isn't readable (Forbidden).
 	ResolveReadable(ctx context.Context, kind string, group *string) (discovery.Type, error)
-	// Denied tells discovery the API server refused a read of t.
 	Denied(t discovery.Type)
 }
 
 // Core is the group argument of the core API group.
 func Core() *string { g := ""; return &g }
 
-// Group returns a pointer to a group name, for ResolveReadable.
 func Group(name string) *string { return &name }
 
 // KubeError maps an API-server error to the model-facing error. The server

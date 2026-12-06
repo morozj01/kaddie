@@ -23,18 +23,12 @@ import (
 )
 
 const (
-	defaultTimeout = 30 * time.Second
-	// maxResponseBytes bounds what the client reads. A result is at most
-	// maxResultBytes of content (64 KiB by default) plus JSON escaping; the
-	// catalog and a proposal list are far smaller than this.
+	defaultTimeout   = 30 * time.Second
 	maxResponseBytes = 4 << 20
-	// retryPause is the wait before the one retry. A RateLimited error that
-	// names retryAfterSeconds waits that long instead, up to maxRetryWait.
-	retryPause   = 200 * time.Millisecond
-	maxRetryWait = 2 * time.Second
+	retryPause       = 200 * time.Millisecond
+	maxRetryWait     = 2 * time.Second
 )
 
-// Config configures a Client.
 type Config struct {
 	// Endpoint is the base URL of kaddie-tools, such as
 	// https://kaddie-tools.kaddie-system.svc:8443. Plain http is accepted for
@@ -61,8 +55,6 @@ type Client struct {
 	fresh *http.Client
 }
 
-// New returns a Client. It reads the CA bundle now and refuses a bundle
-// without a certificate.
 func New(cfg Config) (*Client, error) {
 	u, err := url.Parse(strings.TrimRight(cfg.Endpoint, "/"))
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
@@ -106,7 +98,6 @@ func New(cfg Config) (*Client, error) {
 	}, nil
 }
 
-// noRedirect keeps the token on the one host it was made for.
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 func loopback(host string) bool {
@@ -117,7 +108,6 @@ func loopback(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// Catalog is GET /v1/catalog.
 func (c *Client) Catalog(ctx context.Context, ids api.IDs) (api.Catalog, error) {
 	var out api.Catalog
 	err := c.do(ctx, http.MethodGet, api.PathCatalog, ids, "", nil, &out)
@@ -149,12 +139,10 @@ func (c *Client) Call(ctx context.Context, ids api.IDs, catalogHash, wireName st
 	return out, err
 }
 
-// SessionProposals is GET /v1/proposals?session=.
 func (c *Client) SessionProposals(ctx context.Context, ids api.IDs) (api.Proposals, error) {
 	return c.proposals(ctx, ids, "session", ids.Session)
 }
 
-// RunProposals is GET /v1/proposals?run=.
 func (c *Client) RunProposals(ctx context.Context, ids api.IDs) (api.Proposals, error) {
 	return c.proposals(ctx, ids, "run", ids.Run)
 }
@@ -165,9 +153,6 @@ func (c *Client) proposals(ctx context.Context, ids api.IDs, by, id string) (api
 	return out, err
 }
 
-// do sends the request and decodes a 2xx body into out. An error body is
-// returned as *api.Error. A transport failure, RateLimited or a 503 other
-// than Halted is tried once more on a new connection.
 func (c *Client) do(ctx context.Context, method, path string, ids api.IDs, catalogHash string, body []byte, out any) error {
 	err := c.once(ctx, c.http, method, path, ids, catalogHash, body, out)
 	wait, retry := retryAfter(ctx, err)
@@ -182,7 +167,6 @@ func (c *Client) do(ctx context.Context, method, path string, ids api.IDs, catal
 	return c.once(ctx, c.fresh, method, path, ids, catalogHash, body, out)
 }
 
-// retryAfter says whether err is worth one more try, and after how long.
 func retryAfter(ctx context.Context, err error) (time.Duration, bool) {
 	if err == nil || ctx.Err() != nil {
 		return 0, false
@@ -204,7 +188,6 @@ func retryAfter(ctx context.Context, err error) (time.Duration, bool) {
 	return retryPause, errors.As(err, &t)
 }
 
-// transportError is a request that got no usable HTTP response.
 type transportError struct{ err error }
 
 func (e *transportError) Error() string { return "tools client: " + e.err.Error() }
@@ -259,8 +242,6 @@ func (c *Client) once(ctx context.Context, hc *http.Client, method, path string,
 	return nil
 }
 
-// token reads the projected token, trimmed. It never leaves the process in an
-// error text.
 func (c *Client) token() (string, error) {
 	b, err := os.ReadFile(c.tokenFile)
 	if err != nil {

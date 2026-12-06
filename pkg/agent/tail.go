@@ -30,9 +30,6 @@ func Tail(earlier []session.Record, records, bytes int) []session.Record {
 	return earlier[best:]
 }
 
-// unitHeads gives, for each record, the index of the first record of its unit:
-// the llm_turn that announced a call, or the earliest record carrying a call
-// ID, within one run.
 func unitHeads(recs []session.Record) []int {
 	type key struct{ run, call string }
 	first := map[key]int{}
@@ -69,13 +66,10 @@ func pair[K comparable](first map[K]int, k K, i int) int {
 	return i
 }
 
-// RenderRecord renders one record of an earlier run for the tail: a header
-// line naming it, then its data as stored.
 func RenderRecord(r session.Record) string {
 	return "[seq " + strconv.FormatUint(r.Seq, 10) + " " + r.Type + " run " + r.Run + "]\n" + string(r.Data) + "\n"
 }
 
-// RenderTail renders the tail as the content of one data block.
 func RenderTail(recs []session.Record) string {
 	var out []byte
 	for _, r := range recs {

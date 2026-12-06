@@ -25,15 +25,12 @@ import (
 	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
 )
 
-// Config locates kaddie-sessions and the credentials the agent presents.
 type Config struct {
-	// Endpoint is the base URL, e.g. https://kaddie-sessions.kaddie-system.svc:8443.
 	Endpoint string
 	// TokenFile holds the projected ServiceAccount token (audience
 	// kaddie-sessions); it is re-read on every request.
 	TokenFile string
-	// CAFile is the CA certificate that verifies the server.
-	CAFile string
+	CAFile    string
 	// Timeout bounds one request. A ClaimRun request adds its wait.
 	Timeout time.Duration
 	// MaxRetries bounds the retries of one operation; 0 means 5.
@@ -51,7 +48,6 @@ const (
 	maxErrorBody      = 64 << 10
 )
 
-// Client talks to kaddie-sessions.
 type Client struct {
 	cfg   Config
 	base  *url.URL
@@ -59,8 +55,6 @@ type Client struct {
 	sleep func(ctx context.Context, d time.Duration) error
 }
 
-// New builds a client. It fails when the CA file can't be read or holds no
-// certificate, so a missing mount stops the agent at startup.
 func New(cfg Config) (*Client, error) {
 	base, err := url.Parse(cfg.Endpoint)
 	if err != nil || base.Scheme != "https" || base.Host == "" {
@@ -104,7 +98,6 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Error is an error body kaddie-sessions answered with.
 type Error struct {
 	Status     int
 	Code       string
@@ -130,7 +123,6 @@ func Code(err error) string {
 // run, or it ended. The agent must stop writing to it.
 func StaleLease(err error) bool { return Code(err) == "StaleLease" }
 
-// Run is one claimed run: the claim and the lease operations bound to it.
 type Run struct {
 	Claim agentwire.ClaimResponse
 
@@ -155,7 +147,6 @@ func (c *Client) ClaimRun(ctx context.Context, threadID string, wait time.Durati
 	return &Run{Claim: resp, c: c}, nil
 }
 
-// Heartbeat renews the lease.
 func (r *Run) Heartbeat(ctx context.Context) error {
 	_, err := r.c.do(ctx, http.MethodPost, agentwire.PathHeartbeat, r.Claim.RunID, r.Claim.LeaseToken, struct{}{}, &agentwire.HeartbeatResponse{}, r.c.cfg.Timeout)
 	return err
@@ -184,7 +175,6 @@ func (r *Run) Append(ctx context.Context, recs []agentwire.AppendRecord) (agentw
 	return resp, nil
 }
 
-// EndRun ends the run.
 func (r *Run) EndRun(ctx context.Context, req agentwire.EndRequest) error {
 	_, err := r.c.do(ctx, http.MethodPost, agentwire.PathEnd, r.Claim.RunID, r.Claim.LeaseToken, req, &struct{}{}, r.c.cfg.Timeout)
 	return err
@@ -258,8 +248,6 @@ func (c *Client) once(ctx context.Context, method, path, lease string, payload [
 	return resp.StatusCode, 0, nil
 }
 
-// maxResponseBytes bounds a response body: a ReadRun page is at most 1 MiB
-// of records plus the envelope.
 const maxResponseBytes = 4 << 20
 
 func retryAfterOf(resp *http.Response) time.Duration {

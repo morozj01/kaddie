@@ -14,8 +14,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/api"
 )
 
-// sectionOverhead reserves the section titles and the notes that name what
-// was cut, so the header stays within its cap.
 const sectionOverhead = 400
 
 const (
@@ -117,7 +115,6 @@ func RenderHeader(st State, live LiveProposals, limit int) string {
 	return b.String()
 }
 
-// HeaderHash is the content hash recorded as headerHash.
 func HeaderHash(header string) string {
 	sum := sha256.Sum256([]byte(header))
 	return "sha256:" + hex.EncodeToString(sum[:])
@@ -170,8 +167,6 @@ type proposalEntry struct {
 	rec     *Created
 }
 
-// proposalEntries joins the session's proposal_created records with the live
-// objects kaddie-tools returned, newest first.
 func proposalEntries(st State, live LiveProposals) []proposalEntry {
 	byName := map[string]*proposalEntry{}
 	var order []string

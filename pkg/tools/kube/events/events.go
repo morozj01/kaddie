@@ -30,8 +30,6 @@ const (
 	// MaxEvents is get_events' ceiling (base §10.2).
 	MaxEvents = 100
 
-	// A busy object's events are read in pages, up to maxScanned, so the
-	// newest MaxEvents can be picked from them.
 	pageSize   = 500
 	maxScanned = 2000
 
@@ -58,19 +56,16 @@ func (k KubeLister) List(ctx context.Context, namespace string, opts metav1.List
 	return k.Client.CoreV1().Events(namespace).List(ctx, opts)
 }
 
-// TextRedactor is pkg/redact's RedactText.
 type TextRedactor interface {
 	RedactText(ctx context.Context, text string) (string, error)
 }
 
-// Deps are what get_events needs.
 type Deps struct {
 	Events   Lister
 	Types    readable.Types
 	Redactor TextRedactor
 }
 
-// Tools returns get_events.
 func Tools(d Deps) []catalog.Builtin {
 	return []catalog.Builtin{{
 		Def: api.ToolDef{
@@ -94,7 +89,6 @@ type args struct {
 	Name      string  `json:"name"`
 }
 
-// Event is one entry of the result.
 type Event struct {
 	Type           string    `json:"type,omitempty"`
 	Reason         string    `json:"reason,omitempty"`
@@ -230,8 +224,6 @@ func firstSeen(ev corev1.Event) time.Time {
 	return ev.CreationTimestamp.Time
 }
 
-// shape builds the result entry, redacting every string a writer of events
-// controls. Any failure drops the whole result (fail closed).
 func (d Deps) shape(ctx context.Context, ev *corev1.Event) (Event, error) {
 	component := ev.Source.Component
 	if component == "" {

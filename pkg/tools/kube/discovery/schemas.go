@@ -11,21 +11,16 @@ import (
 	"k8s.io/client-go/openapi"
 )
 
-// Column is a printer column of a custom resource.
 type Column struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	JSONPath string `json:"jsonPath"`
 }
 
-// SchemaSource describes a type's schema. The summary is the type's own
-// fields, never an instance.
 type SchemaSource interface {
 	Schema(ctx context.Context, t Type) (summary map[string]any, columns []Column, err error)
 }
 
-// KubeSchemas reads a custom resource's schema from its CRD and any other
-// type's from the API server's OpenAPI v3 documents.
 type KubeSchemas struct {
 	CRDs    *CRDs
 	OpenAPI func() openapi.Client
@@ -129,9 +124,6 @@ func nested(m map[string]any, keys ...string) any {
 	return cur
 }
 
-// summarize reduces a schema to what a model needs to read an object of the
-// type: names, types, one-line descriptions, required and enum, to depth
-// levels. $ref resolves into schemas.
 func summarize(s map[string]any, schemas map[string]any, depth int, top bool) map[string]any {
 	s = resolve(s, schemas)
 	out := map[string]any{}

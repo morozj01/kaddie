@@ -40,19 +40,16 @@ const (
 	namePattern = `^[A-Za-z0-9][-A-Za-z0-9_.:]*$`
 )
 
-// Redactor is pkg/redact's RedactObject.
 type Redactor interface {
 	RedactObject(ctx context.Context, gvk schema.GroupVersionKind, obj map[string]any) (map[string]any, error)
 }
 
-// Deps are what get_metrics needs.
 type Deps struct {
 	Dynamic  dynamic.Interface
 	Types    readable.Types
 	Redactor Redactor
 }
 
-// Tools returns get_metrics.
 func Tools(d Deps) []catalog.Builtin {
 	return []catalog.Builtin{{
 		Def: api.ToolDef{
@@ -150,8 +147,6 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	return catalog.Result{ContentType: "application/json", Content: content, Attribution: attribution.List(namespaced, a.Namespace)}, nil
 }
 
-// summarize keeps the identity and the usage of a PodMetrics or NodeMetrics:
-// the labels the metrics-server copies from the pod are left out.
 func summarize(apiVersion, kind string, obj map[string]any) map[string]any {
 	out := map[string]any{"apiVersion": apiVersion, "kind": kind}
 	if md, ok := obj["metadata"].(map[string]any); ok {

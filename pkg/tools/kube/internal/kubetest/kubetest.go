@@ -21,8 +21,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/kube/discovery"
 )
 
-// Planted secrets: each is matched by a signature of base §10.3, so none may
-// reach a result.
 const (
 	Token       = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB"
 	URIPassword = "s3cr3tP4ssw0rdValue"
@@ -31,10 +29,8 @@ const (
 	PEM         = "-----BEGIN PRIVATE KEY-----\n" + PEMBody + "\n-----END PRIVATE KEY-----"
 )
 
-// Planted is every substring above that must never appear in a result.
 var Planted = []string{Token, URIPassword, Bearer, PEMBody}
 
-// Leaks returns the planted secrets found in text.
 func Leaks(text string) []string {
 	var found []string
 	for _, p := range Planted {
@@ -45,7 +41,6 @@ func Leaks(text string) []string {
 	return found
 }
 
-// PlantedText holds every secret in log-line and message shapes.
 func PlantedText() string {
 	return "connecting to postgres://app:" + URIPassword + "@db:5432/orders\n" +
 		"deploy key " + Token + "\n" +
@@ -59,7 +54,6 @@ func (noCRDs) CRD(context.Context, schema.GroupKind) (*apiextensionsv1.CustomRes
 	return nil, nil
 }
 
-// Redactor is the real pkg/redact redactor with no CRDs.
 func Redactor(t testing.TB) *redact.Redactor {
 	t.Helper()
 	r, err := redact.New(redact.Config{Key: []byte(strings.Repeat("k", 40)), CRDs: noCRDs{}})
@@ -69,18 +63,13 @@ func Redactor(t testing.TB) *redact.Redactor {
 	return r
 }
 
-// Types is a fake discovery snapshot: every type added is resolved the way
-// discovery.Service does, by kind or resource, optionally in one group.
 type Types struct {
-	types []discovery.Type
-	// DeniedTypes records the types a tool told discovery the API server refused.
+	types       []discovery.Type
 	DeniedTypes []discovery.Type
 }
 
-// NewTypes returns a Types holding ts.
 func NewTypes(ts ...discovery.Type) *Types { return &Types{types: ts} }
 
-// Without returns a copy of f lacking the type of kind in group.
 func (f *Types) Without(group, kind string) *Types {
 	out := &Types{}
 	for _, t := range f.types {
@@ -91,7 +80,6 @@ func (f *Types) Without(group, kind string) *Types {
 	return out
 }
 
-// SetStatus sets the status of the type of kind in group.
 func (f *Types) SetStatus(group, kind string, st discovery.Status) {
 	for i := range f.types {
 		if f.types[i].Group == group && f.types[i].Kind == kind {
@@ -125,19 +113,14 @@ func (f *Types) ResolveReadable(_ context.Context, kind string, group *string) (
 
 func (f *Types) Denied(t discovery.Type) { f.DeniedTypes = append(f.DeniedTypes, t) }
 
-// Readable is a readable type.
 func Readable(group, version, resource, kind string, namespaced bool) discovery.Type {
 	return discovery.Type{Group: group, Version: version, Resource: resource, Kind: kind, Namespaced: namespaced, Status: discovery.Readable}
 }
 
-// Forbidden is the API server's 403 for a read of resource.
 func Forbidden(group, resource string) error {
 	return apierrors.NewForbidden(schema.GroupResource{Group: group, Resource: resource}, "x", errors.New("RBAC: denied"))
 }
 
-// Run calls the tool named wire the way the server does: the arguments are
-// validated against the tool's schema first, and an invalid call is an
-// InvalidArguments error that never reaches the handler.
 func Run(builtins []catalog.Builtin, wire, args string) (catalog.Result, error) {
 	cat, err := catalog.New(builtins, nil)
 	if err != nil {
@@ -153,7 +136,6 @@ func Run(builtins []catalog.Builtin, wire, args string) (catalog.Result, error) 
 	return e.Handle(context.Background(), catalog.Call{Session: "s", Run: "r", Args: json.RawMessage(args)})
 }
 
-// Reason returns the reason of an *api.Error, or "" for anything else.
 func Reason(err error) string {
 	var ae *api.Error
 	if errors.As(err, &ae) {

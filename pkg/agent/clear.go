@@ -15,8 +15,6 @@ func Placeholder(tool string, bytes int) string {
 
 func resultSize(r *session.ToolResultData) int { return len(r.Content) + len(r.Error) }
 
-// Clearing is a plan to clear tool results: the seqs of the tool_result
-// records and the rendered bytes it saves.
 type Clearing struct {
 	Seqs       []uint64
 	SavedBytes int

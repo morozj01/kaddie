@@ -10,9 +10,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/schema"
 )
 
-// limitsSection is tools.defaults.limits (kaddie-tools tab §5.1). The v1
-// built-in tools use timeout, maxResultBytes and maxArgumentBytes; the rest
-// belong to external sources (v1.1) and are checked and kept.
 type limitsSection struct {
 	Timeout          string `json:"timeout"`
 	MaxConcurrent    int    `json:"maxConcurrent"`
@@ -26,7 +23,6 @@ type config struct {
 	Defaults struct {
 		Limits limitsSection `json:"limits"`
 	} `json:"defaults"`
-	// Sources are the external sources of v1.1. A v1 binary refuses any.
 	Sources   []map[string]any `json:"sources"`
 	AgentRead struct {
 		Ownership string `json:"ownership"`
@@ -46,13 +42,11 @@ func defaultConfig() *config {
 	return &c
 }
 
-// settings is config.yaml resolved.
 type settings struct {
 	Timeout          time.Duration
 	MaxResultBytes   int
 	MaxArgumentBytes int
-	// ProposalExpiry is proposals.expirySeconds; zero means never.
-	ProposalExpiry time.Duration
+	ProposalExpiry   time.Duration
 }
 
 type configError struct{ key, problem string }
@@ -63,8 +57,6 @@ func bad(key, format string, args ...any) error {
 	return &configError{key: key, problem: fmt.Sprintf(format, args...)}
 }
 
-// minResultBytes keeps the truncation marker (about 150 bytes) from being the
-// whole result.
 const minResultBytes = 1024
 
 func loadSettings(path string) (*settings, error) {

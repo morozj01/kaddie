@@ -21,15 +21,12 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/kube/readable"
 )
 
-// Types resolves a kind argument to a readable type (design L13).
 type Types = readable.Types
 
-// Redactor is pkg/redact's RedactObject.
 type Redactor interface {
 	RedactObject(ctx context.Context, gvk schema.GroupVersionKind, obj map[string]any) (map[string]any, error)
 }
 
-// Deps are what the object tools need.
 type Deps struct {
 	Dynamic  dynamic.Interface
 	Types    Types
@@ -57,7 +54,6 @@ const (
 	namePattern = `^[A-Za-z0-9][-A-Za-z0-9_.:]*$`
 )
 
-// Tools returns list_resources and get_resource in catalog order.
 func Tools(d Deps) []catalog.Builtin {
 	kindProps := `"kind":{"type":"string","minLength":1,"maxLength":253,"description":"Kind or plural resource name, any case."},` +
 		`"group":{"type":"string","maxLength":253,"description":"API group; empty for the core group. Omit to search every group."},`

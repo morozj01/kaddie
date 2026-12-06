@@ -18,14 +18,10 @@ import (
 const (
 	shutdownTimeout = 10 * time.Second
 	readHeaderLimit = 10 * time.Second
-	// readLimit bounds reading a whole request, the largest being 512 KiB.
-	readLimit = 30 * time.Second
-	idleLimit = 120 * time.Second
+	readLimit       = 30 * time.Second
+	idleLimit       = 120 * time.Second
 )
 
-// newAPIServer is the HTTPS server for the agent. WriteTimeout stays unset: a
-// tool call may run for the configured call timeout, and the handler already
-// bounds it.
 func newAPIServer(addr string, h http.Handler, tlsCfg *tls.Config) *http.Server {
 	return &http.Server{
 		Addr: addr, Handler: h, TLSConfig: tlsCfg,

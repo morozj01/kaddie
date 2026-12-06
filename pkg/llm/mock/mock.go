@@ -13,7 +13,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/llm"
 )
 
-// ErrScriptExhausted is returned by a call made after the last step.
 var ErrScriptExhausted = errors.New("mock llm: script exhausted")
 
 // Step is one scripted call: it returns Err when set, else Response. A
@@ -25,7 +24,6 @@ type Step struct {
 	Err      error
 }
 
-// Provider replays its steps in order.
 type Provider struct {
 	model string
 	caps  llm.Caps
@@ -42,7 +40,6 @@ func New(model string, steps ...Step) *Provider {
 	return &Provider{model: model, steps: slices.Clone(steps)}
 }
 
-// WithCaps sets what the provider reports about itself.
 func (p *Provider) WithCaps(c llm.Caps) *Provider {
 	p.caps = c
 	return p

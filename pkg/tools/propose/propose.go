@@ -47,14 +47,11 @@ type Cluster interface {
 	client.Writer
 }
 
-// Deps are what the proposal tools need.
 type Deps struct {
 	Cluster   Cluster
 	Namespace string
-	// Redactor redacts what get_proposal returns.
-	Redactor Redactor
-	// Schemas resolves object schemas for EvaluateStatic's field rules.
-	Schemas schema.Provider
+	Redactor  Redactor
+	Schemas   schema.Provider
 	// Expiry is proposals.expirySeconds; zero means never. A proposal past it
 	// no longer counts as open for the duplicate check.
 	Expiry time.Duration
@@ -92,12 +89,8 @@ const (
 	nameFragment = `"type":"string","minLength":1,"maxLength":253`
 )
 
-// Patterns for a request's address. They mirror proposal's addressOf, so a
-// request it would call invalid is refused here as InvalidArguments instead of
-// reaching the rule engine as a request with no target. The schema compiler
-// uses RE2, so a name that is neither "." nor ".." is spelled out by its
-// leading dots. The patterns sit inside JSON strings, so each regexp backslash
-// is doubled.
+// The schema compiler uses RE2, so a name that is neither "." nor ".." is
+// spelled out by its leading dots.
 const (
 	dnsLabel   = `[a-z0-9]([-a-z0-9]*[a-z0-9])?`
 	dnsLabel35 = `[a-z]([-a-z0-9]*[a-z0-9])?`
@@ -108,7 +101,6 @@ const (
 	namePattern       = `^([^/%.][^/%]*|\\.[^/%.][^/%]*|\\.\\.[^/%.][^/%]*|\\.\\.\\.[^/%]*)?$`
 )
 
-// Tools returns propose and get_proposal in catalog order.
 func Tools(d Deps) []catalog.Builtin {
 	return []catalog.Builtin{
 		{
@@ -170,9 +162,8 @@ func (d Deps) propose(ctx context.Context, c catalog.Call) (catalog.Result, erro
 		Justification:   a.Justification,
 		RiskExplanation: a.RiskExplanation,
 		Evidence:        a.Evidence,
-		// The IDs are the authenticated call's, never the arguments'.
-		SessionID: c.Session,
-		RunID:     c.Run,
+		SessionID:       c.Session,
+		RunID:           c.Run,
 	}
 	draft := &v1alpha1.SREProposal{ObjectMeta: metav1.ObjectMeta{Namespace: d.Namespace}, Spec: spec}
 
@@ -211,7 +202,6 @@ func (d Deps) propose(ctx context.Context, c catalog.Call) (catalog.Result, erro
 	return d.created(obj, findings)
 }
 
-// preCheck is step 1: the live SREConfig read.
 func (d Deps) preCheck(ctx context.Context, p *v1alpha1.SREProposal) error {
 	var cfg v1alpha1.SREConfig
 	err := d.Cluster.Get(ctx, client.ObjectKey{Name: v1alpha1.SREConfigName}, &cfg)
@@ -234,12 +224,6 @@ func (d Deps) preCheck(ctx context.Context, p *v1alpha1.SREProposal) error {
 	return nil
 }
 
-// unaddressed returns the reason codes of findings that explanation doesn't
-// name. This is the mechanical meaning of a riskExplanation "addressing each
-// finding": code can't judge whether a reason is good, only that the model
-// wrote one about every flagged reason, so each distinct reason code must
-// appear in the text as a whole word. Whether the reasoning holds is for the
-// person, who sees it next to the findings, labelled as the model's.
 func unaddressed(findings []proposal.Finding, explanation string) []proposal.Reason {
 	var out []proposal.Reason
 	for _, f := range findings {
@@ -253,8 +237,6 @@ func unaddressed(findings []proposal.Finding, explanation string) []proposal.Rea
 	return out
 }
 
-// riskExplanationRequired is the refusal that carries the findings, so the
-// model can redraft or explain.
 func riskExplanationRequired(findings []proposal.Finding, missing []proposal.Reason, gaveOne bool) *api.Error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "this proposal is flagged high risk, with %d finding(s):\n", len(findings))
@@ -279,8 +261,6 @@ func riskExplanationRequired(findings []proposal.Finding, missing []proposal.Rea
 	return e
 }
 
-// createError returns the API server's rejection of the create at once
-// (base §6.1, §10.2); the server redacts its text before it leaves.
 func createError(err error) error {
 	var status apierrors.APIStatus
 	if !errors.As(err, &status) {
@@ -302,8 +282,6 @@ func createError(err error) error {
 	return err
 }
 
-// created is the pinned result: ContentTypeProposalCreated and a
-// ProposalCreated, with the spec as submitted.
 func (d Deps) created(obj *v1alpha1.SREProposal, findings []proposal.Finding) (catalog.Result, error) {
 	spec, err := catalog.JSON(obj.Spec)
 	if err != nil {
@@ -331,10 +309,6 @@ func (d Deps) created(obj *v1alpha1.SREProposal, findings []proposal.Finding) (c
 	}, nil
 }
 
-// namespacesOf attributes a proposal to the namespaces its requests name
-// (kaddie-tools tab §11): the namespace field, a Namespace object's own name,
-// and a create body's metadata.namespace. A request naming none is
-// cluster-scoped, and every operator may see those (harness §2.4).
 func namespacesOf(spec *v1alpha1.SREProposalSpec) api.Attribution {
 	var ns []string
 	if spec.API != nil {

@@ -19,7 +19,6 @@ import (
 // recomputes the hash from each candidate's spec and never trusts the label.
 const LabelContentHash = "kaddie.org/content-hash"
 
-// hashLen is a label value's length limit.
 const hashLen = 63
 
 // State is where a proposal stands, from its status (base §4.1, §5.3).
@@ -81,13 +80,10 @@ func StateOf(p *v1alpha1.SREProposal, expiry time.Duration, now time.Time) State
 	return StateOpen
 }
 
-// blocksRedraft is the duplicate rule: an identical proposal is refused while
-// one is open (a person has yet to decide) or a person declined it.
 func (s State) blocksRedraft() bool {
 	return s == StateOpen || s == StateDismissed || s == StateReviewerClosed
 }
 
-// declined says a human turned the proposal down.
 func (s State) declined() bool { return s == StateDismissed || s == StateReviewerClosed }
 
 // ContentHash is the label value of a spec: sha256 over the canonical JSON of
@@ -119,16 +115,11 @@ func ContentHash(spec *v1alpha1.SREProposalSpec) (string, error) {
 	return hex.EncodeToString(sum[:])[:hashLen], nil
 }
 
-// duplicate is an existing proposal that makes a new one pointless.
 type duplicate struct {
 	Name  string
 	State State
 }
 
-// findDuplicate lists the proposals labelled with spec's hash and returns the
-// first, oldest first, that still blocks a redraft and really has the same
-// content. List-then-create: two calls racing through different replicas can
-// both pass (harness §8.1), which is accepted.
 func findDuplicate(ctx context.Context, c client.Reader, namespace, hash string, expiry time.Duration, now time.Time) (*duplicate, error) {
 	var list v1alpha1.SREProposalList
 	if err := c.List(ctx, &list, client.InNamespace(namespace), client.MatchingLabels{LabelContentHash: hash}); err != nil {
@@ -152,7 +143,6 @@ func findDuplicate(ctx context.Context, c client.Reader, namespace, hash string,
 	return found, nil
 }
 
-// refuse is the Duplicate error: the existing name, and what a person did.
 func (d *duplicate) refuse() *api.Error {
 	msg := fmt.Sprintf("an identical proposal already exists: %s, which is %s. A person decides on it; do not resubmit it.", d.Name, d.State)
 	if d.State.declined() {

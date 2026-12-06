@@ -12,27 +12,20 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/api"
 )
 
-// toolEntry is one tool the model may call: its definition and the compiled
-// schema calls are parsed against.
 type toolEntry struct {
-	def     llm.ToolDef
-	display string
-	source  string
-	memory  *MemoryTool
-	schema  *jsonschema.Schema
-	// schemaErr is why schema is nil: calls to the tool are refused.
+	def       llm.ToolDef
+	display   string
+	source    string
+	memory    *MemoryTool
+	schema    *jsonschema.Schema
 	schemaErr error
 }
 
-// toolIndex is part 1b: the tools offered, in order, and how to find them.
 type toolIndex struct {
 	defs   []llm.ToolDef
 	byName map[string]*toolEntry
 }
 
-// newToolIndex joins kaddie-tools' catalog with the session-memory tools, as
-// harness §4.8.2 orders part 1b. A catalog entry that shares a memory tool's
-// name is dropped, so the model never sees two tools of one name.
 func newToolIndex(cat api.Catalog, memory []MemoryTool) (toolIndex, []string) {
 	idx := toolIndex{byName: map[string]*toolEntry{}}
 	var warnings []string
@@ -76,7 +69,6 @@ func compileSchema(raw json.RawMessage) (*jsonschema.Schema, error) {
 	}
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
-	// A schema may not pull in anything from outside itself.
 	c.UseLoader(jsonschema.SchemeURLLoader{})
 	const url = "kaddie-tool-schema.json"
 	if err := c.AddResource(url, doc); err != nil {
@@ -87,9 +79,6 @@ func compileSchema(raw json.RawMessage) (*jsonschema.Schema, error) {
 
 const maxParseMessage = 1 << 10
 
-// parse strictly checks a call's arguments against the tool's schema
-// (base §10.1): arguments that are not a JSON object, or that break the
-// schema, are an error the model is told about.
 func (e *toolEntry) parse(args json.RawMessage) error {
 	if e.schemaErr != nil {
 		return fmt.Errorf("the schema of tool %s is unusable, so it cannot be called", e.def.Name)

@@ -21,7 +21,6 @@ const (
 	PathEnd       = "/v1/agent/runs/{run}/end"
 )
 
-// MaxWaitSeconds caps ClaimRequest.WaitSeconds.
 const MaxWaitSeconds = 30
 
 type ClaimRequest struct {

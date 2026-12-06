@@ -19,11 +19,8 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/api"
 )
 
-// Actor is the actor kaddie-sessions stamps on the records the agent appends.
 const Actor = "kaddie-agent"
 
-// Tools is what the harness needs of kaddie-tools (harness §8, kaddie-tools
-// tab §13). Every method but Call is the harness's own read.
 type Tools interface {
 	Catalog(ctx context.Context, ids api.IDs) (api.Catalog, error)
 	Mode(ctx context.Context, ids api.IDs) (api.Mode, error)
@@ -42,7 +39,6 @@ type Conn interface {
 	EndRun(ctx context.Context, req agentwire.EndRequest) error
 }
 
-// Claimed is a run this agent holds.
 type Claimed struct {
 	agentwire.ClaimResponse
 	Conn Conn
@@ -87,7 +83,6 @@ type ContextConfig struct {
 	TailBytes             int
 }
 
-// DefaultContext is the sample ConfigMap's context block.
 func DefaultContext() ContextConfig {
 	return ContextConfig{
 		ClearAt: 0.60, SummarizeAt: 0.85, KeepRecentToolResults: 3, KeepRecentTurns: 4,
@@ -96,13 +91,11 @@ func DefaultContext() ContextConfig {
 	}
 }
 
-// LLMConfig is the part of the llm block the harness itself reads.
 type LLMConfig struct {
 	ContextWindowTokens int
 	MaxOutputTokens     int
 }
 
-// Config configures the harness.
 type Config struct {
 	Budgets Budgets
 	Context ContextConfig

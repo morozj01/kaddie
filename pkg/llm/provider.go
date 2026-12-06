@@ -9,9 +9,7 @@ import (
 // no sampling parameters and bound each call by their configured timeout
 // (harness §4.8.1).
 type Provider interface {
-	// Name is the adapter name, recorded as the llm_turn model's provider.
 	Name() string
-	// Model is the provider model ID every call uses.
 	Model() string
 	Caps() Caps
 	Complete(ctx context.Context, req Request) (Response, error)

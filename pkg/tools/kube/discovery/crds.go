@@ -12,7 +12,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-// CRDGetter reads a CustomResourceDefinition with the agent's read role.
 type CRDGetter interface {
 	Get(ctx context.Context, name string, opts metav1.GetOptions) (*apiextensionsv1.CustomResourceDefinition, error)
 }
@@ -25,13 +24,8 @@ type crdEntry struct {
 	at  time.Time
 }
 
-// CRDs reads CustomResourceDefinitions for describe_type and, as a
-// redact.CRDSource, for the schema targets of custom resources. Reads are
-// reused for a short while: redaction asks once per object.
 type CRDs struct {
-	Client CRDGetter
-	// Resource maps a group and kind to its plural resource name, which with
-	// the group names the CRD. Service.ResourceOf is the usual one.
+	Client   CRDGetter
 	Resource func(group, kind string) (string, bool)
 	TTL      time.Duration
 

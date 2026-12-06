@@ -9,7 +9,6 @@ import (
 	"github.com/morozj01/kaddie/pkg/llm/anthropic"
 )
 
-// newProvider selects the LLM adapter by llm.provider.
 func newProvider(cfg Config) (llm.Provider, error) {
 	switch cfg.LLM.Provider {
 	case anthropic.Name:
@@ -26,8 +25,6 @@ func newProvider(cfg Config) (llm.Provider, error) {
 	}
 }
 
-// newToolsClient builds the kaddie-tools client from cfg.Endpoints.Tools,
-// cfg.ToolsTokenFile and cfg.CAFile.
 func newToolsClient(cfg Config) (agent.Tools, error) {
 	return agenttools.New(agenttools.Config{Endpoint: cfg.Endpoints.Tools, TokenFile: cfg.ToolsTokenFile, CAFile: cfg.CAFile})
 }

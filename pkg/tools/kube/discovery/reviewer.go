@@ -8,14 +8,10 @@ import (
 	"k8s.io/client-go/kubernetes"
 )
 
-// Reviewer says whether kaddie-tools' own identity may list a resource across
-// the cluster. A rule that lands in the read role makes this true; removing it
-// makes it false again.
 type Reviewer interface {
 	CanList(ctx context.Context, group, resource string) (bool, error)
 }
 
-// KubeReviewer asks the API server with SelfSubjectAccessReview.
 type KubeReviewer struct{ Client kubernetes.Interface }
 
 func (k KubeReviewer) CanList(ctx context.Context, group, resource string) (bool, error) {

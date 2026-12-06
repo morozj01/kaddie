@@ -13,7 +13,6 @@ import (
 	"github.com/morozj01/kaddie/prompts"
 )
 
-// Mounted credentials (arch §5.1, the sample Deployment).
 const (
 	defaultConfigPath     = "/etc/kaddie-agent/config.yaml"
 	defaultLLMKeyFile     = "/var/run/secrets/kaddie/llm/apiKey"
@@ -24,8 +23,6 @@ const (
 	toolsTokenAudience    = "kaddie-tools"
 )
 
-// fileConfig is config.yaml, in the shape of the sample ConfigMap. Unknown
-// keys are an error, so a typo can't silently leave a default in place.
 type fileConfig struct {
 	LLM struct {
 		Provider            string `json:"provider"`
@@ -83,24 +80,19 @@ func defaultFileConfig() *fileConfig {
 	return &c
 }
 
-// LLM is the model configuration (harness §4.8.1). newProvider reads it.
 type LLM struct {
-	Provider          string
-	Endpoint          string
-	Model             string
-	CredentialsSecret string
-	// KeyFile is where the kubelet mounts the Secret's apiKey.
+	Provider            string
+	Endpoint            string
+	Model               string
+	CredentialsSecret   string
 	KeyFile             string
 	ContextWindowTokens int
 	MaxOutputTokens     int
 	Timeout             time.Duration
 }
 
-// Endpoints are the in-cluster services the agent calls.
 type Endpoints struct{ Sessions, Tools string }
 
-// Config is the resolved configuration: what config.yaml says plus where the
-// pod's credentials are mounted. newProvider and newToolsClient take it whole.
 type Config struct {
 	LLM       LLM
 	Agent     agent.Config
@@ -120,7 +112,6 @@ func bad(key, format string, args ...any) error {
 	return &configError{key: key, problem: fmt.Sprintf(format, args...)}
 }
 
-// paths are the credential locations; flags override them in tests.
 type paths struct{ llmKey, tokenDir, ca, metrics string }
 
 func defaultPaths() paths {
@@ -213,9 +204,6 @@ func (fc *fileConfig) resolve(p paths) (*Config, error) {
 	}, nil
 }
 
-// checkLLMCredential is decision 14: a missing Secret, or a Secret without the
-// key, stops the agent at startup with a message naming both. The chart
-// mounts the Secret optional, so the pod starts and says so here.
 func (c *Config) checkLLMCredential() error {
 	b, err := os.ReadFile(c.LLM.KeyFile)
 	switch {

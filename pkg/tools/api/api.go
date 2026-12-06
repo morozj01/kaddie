@@ -18,7 +18,6 @@ const (
 	HeaderCatalog = "Kaddie-Catalog"
 )
 
-// IDs are the session and run every request names in the headers above.
 type IDs struct {
 	Session string
 	Run     string
@@ -37,7 +36,6 @@ const (
 // MaxRequestBytes caps a request body (§13.1): it fits the largest proposal.
 const MaxRequestBytes = 512 << 10
 
-// Tool kinds.
 const (
 	KindBuiltin  = "builtin"
 	KindExternal = "external"
@@ -68,7 +66,6 @@ type Catalog struct {
 	Unavailable []Unavailable `json:"unavailable"`
 }
 
-// CallRequest is the body of POST /v1/tools/{wireName}:call.
 type CallRequest struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
@@ -170,7 +167,6 @@ type Error struct {
 	Details   map[string]any `json:"details,omitempty"`
 }
 
-// ErrorBody wraps Error on the wire.
 type ErrorBody struct {
 	Error Error `json:"error"`
 }
@@ -219,7 +215,6 @@ func Status(reason string) (status int, retryable bool) {
 	return r.status, r.retryable
 }
 
-// NewError builds an Error with the table's retryability.
 func NewError(reason, message string) *Error {
 	_, retryable := Status(reason)
 	return &Error{Reason: reason, Message: message, Retryable: retryable}
