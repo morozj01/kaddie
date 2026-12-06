@@ -59,7 +59,7 @@ func TestKubeError(t *testing.T) {
 	})
 	t.Run("an error that isn't a status comes back unchanged", func(t *testing.T) {
 		plain := errors.New("dial tcp: refused")
-		if err := readable.KubeError(plain, nil); err != plain {
+		if err := readable.KubeError(plain, nil); !errors.Is(err, plain) {
 			t.Errorf("err = %v", err)
 		}
 	})

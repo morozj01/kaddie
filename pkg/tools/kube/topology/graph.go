@@ -35,7 +35,7 @@ func build(lists map[string][]unstructured.Unstructured) ([]*Node, []Service) {
 	sortNodes(all, order)
 
 	parent := map[*Node]*Node{}
-	var roots []*Node
+	roots := []*Node{}
 	for _, n := range all {
 		var p *Node
 		for _, o := range owners[n] {

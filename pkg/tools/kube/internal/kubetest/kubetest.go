@@ -26,7 +26,7 @@ import (
 const (
 	Token       = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB"
 	URIPassword = "s3cr3tP4ssw0rdValue"
-	Bearer      = "Zm9vYmFyLWJlYXJlci10b2tlbi12YWx1ZQ"
+	Bearer      = "Zm9vYmFyLWJlYXJlci10b2tlbi12YWx1ZQ" //nolint:gosec // a planted test secret
 	PEMBody     = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDplantedkeymaterial"
 	PEM         = "-----BEGIN PRIVATE KEY-----\n" + PEMBody + "\n-----END PRIVATE KEY-----"
 )

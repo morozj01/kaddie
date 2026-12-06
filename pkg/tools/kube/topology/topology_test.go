@@ -324,3 +324,13 @@ func TestGetTopology_NamespaceIsRequiredAndValidated(t *testing.T) {
 		}
 	}
 }
+
+func TestGetTopology_AnEmptyNamespaceHasEmptyListsNotNull(t *testing.T) {
+	res, err := newRig(t).run(`{"namespace":"empty"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(res.Content, "null") {
+		t.Errorf("content: %s", res.Content)
+	}
+}
