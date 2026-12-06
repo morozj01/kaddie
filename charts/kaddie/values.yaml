@@ -148,3 +148,40 @@ sessions:
     resync: 60s
     statusMinInterval: 10s
     maxInstancesPerTrigger: 10000
+
+tools:
+  # Renders the kaddie-tools Deployment and its Service, ConfigMap and
+  # PodDisruptionBudget. Every install needs it: kaddie-agent reads the
+  # cluster only through it. false only leaves it out, for tests of the rest
+  # of the chart.
+  enabled: true
+  # Stateless and leaderless: any replica answers any call.
+  replicas: 2
+  # Images are pinned by digest. The all-zero digest below is a placeholder
+  # that renders but pulls nothing: set the real digest at install time.
+  image:
+    repository: ghcr.io/morozj01/kaddie-tools
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  imagePullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  # About 90 percent of resources.limits.memory, so the Go runtime collects
+  # before the kernel kills the pod.
+  goMemLimit: 921MiB
+  terminationGracePeriodSeconds: 30
+  # The Secret holding the redaction HMAC key as hmacKey. The chart never
+  # creates it: kaddie-tools refuses to start without it, and says how to
+  # create it.
+  redactionKeySecretName: kaddie-redaction-key
+  # Rendered into /etc/kaddie-tools/config.yaml (kaddie-tools tab §5).
+  defaults:
+    limits:
+      timeout: 10s
+      maxConcurrent: 4
+      callsPerMinute: 60
+      maxResultBytes: 65536
+      maxResponseBytes: 8388608
+      maxArgumentBytes: 16384
+  # External tool sources arrive with T9.1 (v1.1). Must stay empty.
+  sources: []

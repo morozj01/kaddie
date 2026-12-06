@@ -454,6 +454,96 @@
           }
         }
       }
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            }
+          }
+        },
+        "imagePullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "resources": {
+          "type": "object"
+        },
+        "goMemLimit": {
+          "type": "string",
+          "pattern": "^[0-9]+(KiB|MiB|GiB|B)?$"
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "redactionKeySecretName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "timeout": {
+                  "type": "string"
+                },
+                "maxConcurrent": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "callsPerMinute": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maxResultBytes": {
+                  "type": "integer",
+                  "minimum": 1024
+                },
+                "maxResponseBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maxArgumentBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {
+            "type": "object"
+          }
+        }
+      }
     }
   }
 }

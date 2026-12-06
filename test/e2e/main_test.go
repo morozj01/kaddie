@@ -65,6 +65,10 @@ var defaultValues = []string{
 	"--set", "rbac.operators[0].kind=Group",
 	"--set", "rbac.operators[0].name=" + operatorGroup,
 	"--set", "sessions.enabled=false",
+	// The tools image is a zero-digest placeholder that pulls nothing, so a
+	// Deployment of it would hang helm --wait. Tests that need kaddie-tools
+	// build and load the image, then pass tools.enabled=true.
+	"--set", "tools.enabled=false",
 	// The kind clusters have no cert-manager yet, so tests create the TLS
 	// Secrets themselves (implementation plan T6.13).
 	"--set", "tls.mode=existing",
