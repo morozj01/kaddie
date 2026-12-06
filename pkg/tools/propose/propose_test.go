@@ -13,6 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -204,7 +205,7 @@ func TestProposeCreatesTheProposalAndReturnsTheSeamResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(hash) != 63 || p.Labels[propose.LabelContentHash] != hash {
+	if len(hash) != validation.LabelValueMaxLength || p.Labels[propose.LabelContentHash] != hash {
 		t.Errorf("label %q, want %q", p.Labels[propose.LabelContentHash], hash)
 	}
 

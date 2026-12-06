@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
@@ -18,8 +19,6 @@ import (
 // tab §12.4). Anyone with update rights can edit a label, so the check
 // recomputes the hash from each candidate's spec and never trusts the label.
 const LabelContentHash = "kaddie.org/content-hash"
-
-const hashLen = 63
 
 // State is where a proposal stands, from its status (base §4.1, §5.3).
 type State string
@@ -87,7 +86,7 @@ func (s State) blocksRedraft() bool {
 func (s State) declined() bool { return s == StateDismissed || s == StateReviewerClosed }
 
 // ContentHash is the label value of a spec: sha256 over the canonical JSON of
-// the spec's type and its api or git block, as hex cut to 63 characters. It
+// the spec's type and its api or git block, as hex cut to a label value's 63 characters. It
 // leaves out what the model words freely (justification, riskExplanation,
 // evidence) and the correlation IDs, so a redraft with other words, or from
 // another run, is the same proposal. A request body is normalised as JSON, so
@@ -112,7 +111,7 @@ func ContentHash(spec *v1alpha1.SREProposalSpec) (string, error) {
 		return "", fmt.Errorf("content hash: %w", err)
 	}
 	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])[:hashLen], nil
+	return hex.EncodeToString(sum[:])[:validation.LabelValueMaxLength], nil
 }
 
 type duplicate struct {
