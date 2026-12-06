@@ -88,7 +88,7 @@ func (e *toolEntry) parse(args json.RawMessage) error {
 	}
 	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(args))
 	if err != nil {
-		return fmt.Errorf("the arguments are not valid JSON: %v", err)
+		return fmt.Errorf("the arguments are not valid JSON: %w", err)
 	}
 	if _, ok := inst.(map[string]any); !ok {
 		return fmt.Errorf("the arguments must be a JSON object")

@@ -153,12 +153,12 @@ func TestClient_RereadsTheTokenOnEveryRequest(t *testing.T) {
 
 func TestClient_CatalogModeAndProposals(t *testing.T) {
 	r := newRig(t, func(w http.ResponseWriter, req *http.Request) {
-		switch {
-		case req.URL.Path == api.PathCatalog:
+		switch req.URL.Path {
+		case api.PathCatalog:
 			reply(w, 200, api.Catalog{CatalogHash: "sha256:x", Tools: []api.ToolDef{{WireName: "get_resource"}}})
-		case req.URL.Path == api.PathMode:
+		case api.PathMode:
 			reply(w, 200, api.Mode{Mode: "Halted", ObservedAt: time.Unix(5, 0).UTC()})
-		case req.URL.Path == api.PathProposals:
+		case api.PathProposals:
 			q := req.URL.Query()
 			reply(w, 200, api.Proposals{Items: []api.ProposalView{{Name: "s=" + q.Get("session") + ",r=" + q.Get("run")}}})
 		default:

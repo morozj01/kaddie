@@ -16,7 +16,7 @@ import (
 const (
 	defaultConfigPath     = "/etc/kaddie-agent/config.yaml"
 	defaultLLMKeyFile     = "/var/run/secrets/kaddie/llm/apiKey"
-	defaultTokenDir       = "/var/run/secrets/kaddie/tokens"
+	defaultTokenDir       = "/var/run/secrets/kaddie/tokens" //nolint:gosec // G101: a directory of projected tokens, not a credential.
 	defaultCAFile         = "/var/run/secrets/kaddie/ca/ca.crt"
 	defaultMetricsAddr    = ":9090"
 	sessionsTokenAudience = "kaddie-sessions"

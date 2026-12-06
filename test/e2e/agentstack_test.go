@@ -28,6 +28,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/wait"
@@ -240,8 +242,13 @@ func apply(t *testing.T, obj client.Object) {
 		t.Fatal(err)
 	}
 	obj.GetObjectKind().SetGroupVersionKind(gvk)
+	u, err := runtime.DefaultUnstructuredConverter.ToUnstructured(obj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := client.ApplyConfigurationFromUnstructured(&unstructured.Unstructured{Object: u})
 	err = wait.PollUntilContextTimeout(ctx, time.Second, time.Minute, true, func(ctx context.Context) (bool, error) {
-		err := admin.Patch(ctx, obj, client.Apply, client.ForceOwnership, client.FieldOwner("kaddie-e2e"))
+		err := admin.Apply(ctx, cfg, client.ForceOwnership, client.FieldOwner("kaddie-e2e"))
 		if err != nil {
 			t.Logf("applying %s %s: %v", gvk.Kind, obj.GetName(), err)
 		}

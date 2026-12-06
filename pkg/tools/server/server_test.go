@@ -81,7 +81,6 @@ type rig struct {
 	store   *catalog.Store
 	metrics *server.Metrics
 	logs    *bytes.Buffer
-	logMu   sync.Mutex
 }
 
 type syncWriter struct {

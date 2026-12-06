@@ -42,7 +42,7 @@ func bigResults(h *harness) {
 	}
 }
 
-const summaryReply = "SUMMARY-SENTINEL pods p1 to p3 were healthy.​"
+const summaryReply = "SUMMARY-SENTINEL pods p1 to p3 were healthy.\u200b"
 const summaryStored = "SUMMARY-SENTINEL pods p1 to p3 were healthy."
 
 // clearingAndSummarizationRun scripts a run that fills the window: clearing
@@ -520,7 +520,7 @@ func TestAnEmptySummaryIsNotStoredAndEndsContextExhausted(t *testing.T) {
 	h := newMockHarness(t, func(c *Config) {
 		compactConfig(c)
 		c.Context.KeepRecentTurns = 1
-	}, mcalls("one", 8000, 10, pod(1)), mcalls("two", 16000, 10, pod(2)), msay(" ​ ", 16000, 10))
+	}, mcalls("one", 8000, 10, pod(1)), mcalls("two", 16000, 10, pod(2)), msay(" \u200b ", 16000, 10))
 	bigResults(h)
 	h.mustRun()
 	if end := h.mustEnd(); end.Reason != ReasonContextExhausted {
@@ -547,7 +547,7 @@ func TestASummarizationCallThatFailsEndsFailedProviderError(t *testing.T) {
 
 func TestSummaryTextIsCutAt16KiBAndStrippedOfInvisibleCharacters(t *testing.T) {
 	long := strings.Repeat("é", MaxSummaryBytes) // 2 bytes each
-	got := SummaryText("  a‮b\x00c​d" + long)
+	got := SummaryText("  a\u202eb\x00c\u200bd" + long)
 	if !strings.HasPrefix(got, "abcd") || len(got) > MaxSummaryBytes || !strings.HasSuffix(got, "é") {
 		t.Errorf("summary = %.30q (%d bytes)", got, len(got))
 	}

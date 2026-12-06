@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -257,7 +258,8 @@ func TestHT35_AChangedCatalogChangesThePromptHash(t *testing.T) {
 		h.mustRun()
 		return records[session.ContextAssembledData](h.conn, session.TypeContextAssembled)[0].PromptHash
 	}
-	if hash("a") == hash("b") || hash("a") != hash("a") {
+	a1, a2, b := hash("a"), hash("a"), hash("b")
+	if a1 == b || a1 != a2 {
 		t.Error("the prompt hash does not follow the tool definitions")
 	}
 }
@@ -542,13 +544,13 @@ func TestALostLeaseAbandonsTheRunWithoutEndingIt(t *testing.T) {
 	}
 }
 
-func isLeaseLost(err error) bool { return err == ErrLeaseLost }
+func isLeaseLost(err error) bool { return errors.Is(err, ErrLeaseLost) }
 
 func TestSessionStoreStaleLeaseOnAppendAbandonsTheRun(t *testing.T) {
 	h := newHarness(t, say("x"))
 	h.conn.stale.Store(true)
 	h.tools.setMode("Enabled")
-	if err := h.run(); !agentsessionsStale(err) && err != ErrLeaseLost {
+	if err := h.run(); !agentsessionsStale(err) && !errors.Is(err, ErrLeaseLost) {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -422,7 +422,7 @@ func TestTools_T28_RemovingARuleReturnsTheTypeToTypeOnly(t *testing.T) {
 	eventually(t, "the read is refused", func() error {
 		_, e := r.call("list_resources", `{"kind":"Gadget","namespace":"t28-ns"}`)
 		if e == nil || e.Reason != api.ReasonForbidden {
-			return fmt.Errorf("got %v", e)
+			return fmt.Errorf("got %w", e)
 		}
 		return nil
 	})

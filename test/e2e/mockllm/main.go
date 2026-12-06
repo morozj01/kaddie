@@ -39,26 +39,31 @@ func main() {
 			os.Exit(2)
 		}
 	}
-	mock := NewMock(s)
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
-	defer stop()
-	api := &http.Server{Addr: *addr, Handler: mock.Handler(), ReadHeaderTimeout: 10 * time.Second}
-	admin := &http.Server{Addr: *adminAddr, Handler: mock.AdminHandler(), ReadHeaderTimeout: 10 * time.Second}
-	errc := make(chan error, 2)
-	go func() {
-		errc <- api.ListenAndServeTLS(filepath.Join(*tlsDir, "tls.crt"), filepath.Join(*tlsDir, "tls.key"))
-	}()
-	go func() { errc <- admin.ListenAndServe() }()
-	log.Info("mockllm serving", "api", *addr, "admin", *adminAddr, "steps", len(s.Steps))
-	select {
-	case err := <-errc:
+	if err := serve(NewMock(s), *tlsDir, *addr, *adminAddr, len(s.Steps), log); err != nil {
 		log.Error("mockllm stopped", "error", err.Error())
 		os.Exit(1)
+	}
+}
+
+func serve(mock *Mock, tlsDir, addr, adminAddr string, steps int, log *slog.Logger) error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	api := &http.Server{Addr: addr, Handler: mock.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	admin := &http.Server{Addr: adminAddr, Handler: mock.AdminHandler(), ReadHeaderTimeout: 10 * time.Second}
+	errc := make(chan error, 2)
+	go func() {
+		errc <- api.ListenAndServeTLS(filepath.Join(tlsDir, "tls.crt"), filepath.Join(tlsDir, "tls.key"))
+	}()
+	go func() { errc <- admin.ListenAndServe() }()
+	log.Info("mockllm serving", "api", addr, "admin", adminAddr, "steps", steps)
+	select {
+	case err := <-errc:
+		return err
 	case <-ctx.Done():
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = api.Shutdown(shutdown)
 	_ = admin.Shutdown(shutdown)
+	return nil
 }

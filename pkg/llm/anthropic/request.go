@@ -29,7 +29,7 @@ func (p *Provider) params(req llm.Request) (sdk.MessageNewParams, error) {
 	if maxTokens <= 0 {
 		maxTokens = p.cfg.MaxOutputTokens
 	}
-	out := sdk.MessageNewParams{Model: sdk.Model(p.cfg.Model), MaxTokens: int64(maxTokens)}
+	out := sdk.MessageNewParams{Model: p.cfg.Model, MaxTokens: int64(maxTokens)}
 
 	cacheBreak := -1
 	for i, b := range req.System {

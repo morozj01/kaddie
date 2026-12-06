@@ -34,7 +34,7 @@ func recall(ctx context.Context, env MemoryEnv, args json.RawMessage) (MemoryRes
 		ToSeq   uint64 `json:"toSeq"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
-		return MemoryResult{}, fmt.Errorf("fromSeq and toSeq must be whole numbers: %v", err)
+		return MemoryResult{}, fmt.Errorf("fromSeq and toSeq must be whole numbers: %w", err)
 	}
 	if in.ToSeq < in.FromSeq {
 		return MemoryResult{}, fmt.Errorf("toSeq %d is below fromSeq %d", in.ToSeq, in.FromSeq)
@@ -67,7 +67,7 @@ read:
 			if out.Len()+len(text) > MaxRecallBytes-recallReserve {
 				if count == 0 {
 					out.WriteString(cutUTF8(text, MaxRecallBytes-recallReserve))
-					count, last = 1, rec.Seq
+					count = 1
 					cut = "[Record " + strconv.FormatUint(rec.Seq, 10) + " is larger than the limit and is shown cut. Call recall_records again from " + strconv.FormatUint(rec.Seq+1, 10) + " for the rest.]"
 				} else {
 					cut = "[Stopped at the 64 KiB limit after record " + strconv.FormatUint(last, 10) + ". Call recall_records again from " + strconv.FormatUint(last+1, 10) + " for the rest.]"

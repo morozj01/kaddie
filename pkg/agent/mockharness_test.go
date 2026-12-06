@@ -3,7 +3,6 @@ package agent
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -61,7 +60,7 @@ func mcalls(text string, in, out int64, calls ...llm.ToolUse) mock.Step {
 func seedRecords(t *testing.T, h *harness, recs []session.Record) {
 	t.Helper()
 	for _, r := range recs {
-		h.conn.seed(t, r.Run, r.Actor, r.Type, json.RawMessage(r.Data))
+		h.conn.seed(t, r.Run, r.Actor, r.Type, r.Data)
 	}
 }
 

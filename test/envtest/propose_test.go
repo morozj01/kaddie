@@ -4,6 +4,7 @@ package envtest
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -50,7 +51,7 @@ func newProposeRig(t *testing.T, tag string) *proposeRig {
 
 func (r *proposeRig) call(tool, args string) (api.CallResult, *api.Error) {
 	res, err := r.client.Call(ctx, r.ids, r.catalog.CatalogHash, tool, json.RawMessage(args))
-	if e, ok := err.(*api.Error); ok {
+	if e := (*api.Error)(nil); errors.As(err, &e) {
 		return res, e
 	}
 	if err != nil {
@@ -330,7 +331,7 @@ func TestTools_APIServerRejectionAndTheProposeBindingAreReportedAtOnce(t *testin
 	eventually(t, "the binding is gone", func() error {
 		_, e := r.propose(t, deployArgs("l2-ns", "scale", ""))
 		if e == nil || e.Reason != api.ReasonRejected {
-			return fmt.Errorf("got %v", e)
+			return fmt.Errorf("got %w", e)
 		}
 		return nil
 	})
