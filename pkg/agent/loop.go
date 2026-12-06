@@ -280,8 +280,9 @@ func (r *Run) run(ctx context.Context) error {
 			return r.abandon(ctx, err)
 		}
 	}
-	// Each attempt records what it assembled: it fetched the catalog and the
-	// live proposals itself.
+	// Each attempt pins its header and case file and records what it assembled:
+	// it fetched the catalog and the live proposals itself.
+	r.static.Pin = NewPin(r.st, r.static)
 	if resumed || r.st.Assembled == nil {
 		if err := r.assembled(ctx); err != nil {
 			return r.abandon(ctx, err)

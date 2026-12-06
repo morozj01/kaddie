@@ -487,10 +487,14 @@ func TestResumedRequestsAreWhatTheRecordsRenderTo(t *testing.T) {
 }
 
 var attemptLine = regexp.MustCompile(`attempt 2`)
+var namespacesLine = regexp.MustCompile(`Namespaces read in this session: [^
+]*`)
 var fenceTag = regexp.MustCompile(`data-[0-9a-f]{12}`)
 
 // sameRequestModuloAttempt fails unless two requests are equal but for the
-// header's attempt number (and so its data-block tag, a hash of the content).
+// header's attempt number and the namespaces line (and so its data-block tag,
+// a hash of the content): the resumed attempt pins its header after it re-ran
+// the call the first attempt left open, a single attempt pins it before.
 func sameRequestModuloAttempt(t *testing.T, got, want llm.Request) {
 	t.Helper()
 	if !reflect.DeepEqual(got.System, want.System) || !reflect.DeepEqual(got.Tools, want.Tools) || got.MaxOutputTokens != want.MaxOutputTokens {
@@ -503,7 +507,8 @@ func sameRequestModuloAttempt(t *testing.T, got, want llm.Request) {
 		t.Errorf("the conversation of the resumed request differs from a single attempt's:\n%+v\n%+v", got.Messages[1:], want.Messages[1:])
 	}
 	norm := func(s string) string {
-		return fenceTag.ReplaceAllString(attemptLine.ReplaceAllString(s, "attempt 1"), "data-X")
+		s = namespacesLine.ReplaceAllString(attemptLine.ReplaceAllString(s, "attempt 1"), "namespaces")
+		return fenceTag.ReplaceAllString(s, "data-X")
 	}
 	g, w := got.Messages[0].Blocks, want.Messages[0].Blocks
 	if len(g) != len(w) {

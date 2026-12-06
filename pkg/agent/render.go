@@ -25,6 +25,10 @@ const sessionFraming = "What follows is this session's context. Everything insid
 // harness §4.8.2, fixed for the run, and the live proposals the header shows.
 // Render(State, Static) is a function of these two alone.
 type Static struct {
+	// Pin is the header and case file context_assembled recorded. Every later
+	// request reuses it. Nil renders them from the state, which is how a test
+	// renders a state on its own.
+	Pin           *Pin
 	PromptVersion string
 	// PromptHash is the hash of parts 1a-1d recorded in context_assembled
 	// and every llm_turn.
@@ -40,6 +44,20 @@ type Static struct {
 	LiveProposals   LiveProposals
 	Context         ContextConfig
 	MaxOutputTokens int
+}
+
+// Pin is the part of a run's first message that stays as it was when the
+// attempt assembled its context (harness §4.6.5, HT27): a proposal or case file
+// the run makes later changes the records, not the prompt, so the cache prefix
+// holds and context_assembled keeps describing every call.
+type Pin struct {
+	Header   string
+	CaseFile *CaseFile
+}
+
+// NewPin renders the header and takes the case file from st.
+func NewPin(st State, s Static) *Pin {
+	return &Pin{Header: RenderHeader(st, s.LiveProposals, s.Context.HeaderBytes), CaseFile: st.CaseFile}
 }
 
 // NewStatic assembles parts 1a-1d from the shipped set, the tools offered and
@@ -120,11 +138,15 @@ func Render(st State, s Static) llm.Request { return RenderParts(st, s).Request 
 
 // RenderParts is Render, also returning the header and tail it used.
 func RenderParts(st State, s Static) Parts {
-	header := RenderHeader(st, s.LiveProposals, s.Context.HeaderBytes)
+	pin := s.Pin
+	if pin == nil {
+		pin = NewPin(st, s)
+	}
+	header := pin.Header
 	tail := Tail(st.Earlier, s.Context.TailRecords, s.Context.TailBytes)
 
 	first := []llm.Block{textBlock(sessionFraming), textBlock(Fence("session-header", []Attr{{"session", st.Session}}, header))}
-	if cf := st.CaseFile; cf != nil {
+	if cf := pin.CaseFile; cf != nil {
 		doc := cutUTF8(string(cf.Document), s.Context.CaseFileBytes)
 		first = append(first, textBlock(Fence("case-file", []Attr{{"version", strconv.Itoa(cf.Version)}}, doc)))
 	}
