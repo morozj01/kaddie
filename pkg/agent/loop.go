@@ -236,12 +236,12 @@ func (r *Run) run(ctx context.Context) error {
 	case err != nil:
 		return r.stopped(ctx)
 	case halted:
-		return r.end(ctx, session.OutcomeAborted, ReasonHalted, "The run was aborted: the kill switch is engaged.")
+		return r.endHalted(ctx)
 	}
 
 	if r.cat, err = r.catalog(ctx); err != nil {
-		if ctx.Err() != nil {
-			return r.stopped(ctx)
+		if ctx.Err() != nil || isHalted(err) {
+			return r.abandon(ctx, err)
 		}
 		r.log.Error("the tool catalog could not be fetched", "error", err.Error())
 		return r.end(ctx, session.OutcomeFailed, ReasonToolsUnavailable, "The run could not start: kaddie-tools did not serve its tool catalog.")
@@ -260,8 +260,8 @@ func (r *Run) run(ctx context.Context) error {
 
 	live := LiveProposals{}
 	if p, err := r.a.Tools.SessionProposals(ctx, r.ids); err != nil {
-		if ctx.Err() != nil {
-			return r.stopped(ctx)
+		if ctx.Err() != nil || isHalted(err) {
+			return r.abandon(ctx, err)
 		}
 		r.log.Warn("the session's proposals could not be read", "error", err.Error())
 		live.Unavailable = true
@@ -301,10 +301,15 @@ func (r *Run) stopped(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// abandon wraps an error that stopped the run without ending it.
+// abandon wraps an error that stopped the run without ending it. A Halted
+// answer from kaddie-tools, from whichever call, ends it Aborted: the one place
+// that fails closed on it (harness §4.7.2 step 1).
 func (r *Run) abandon(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return r.stopped(ctx)
+	}
+	if isHalted(err) {
+		return r.endHalted(ctx)
 	}
 	if agentsessions.StaleLease(err) {
 		return ErrLeaseLost
@@ -315,6 +320,9 @@ func (r *Run) abandon(ctx context.Context, err error) error {
 func (r *Run) halted(ctx context.Context) (bool, error) {
 	var m api.Mode
 	err := r.retryTools(ctx, func() (err error) { m, err = r.a.Tools.Mode(ctx, r.ids); return })
+	if isHalted(err) {
+		return true, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -423,6 +431,24 @@ func (r *Run) Append(ctx context.Context, recs ...Rec) error {
 	return nil
 }
 
+// isHalted says whether kaddie-tools answered Halted.
+func isHalted(err error) bool {
+	var e *api.Error
+	return errors.As(err, &e) && e.Reason == api.ReasonHalted
+}
+
+// haltedAnswer is err when it is a Halted answer, else nil.
+func haltedAnswer(err error) error {
+	if isHalted(err) {
+		return err
+	}
+	return nil
+}
+
+func (r *Run) endHalted(ctx context.Context) error {
+	return r.end(ctx, session.OutcomeAborted, ReasonHalted, "The run was aborted: the kill switch is engaged.")
+}
+
 // end ends the run. Returns nil when it did.
 func (r *Run) end(ctx context.Context, outcome session.Outcome, reason, summary string) error {
 	summary = truncateRunes(strings.TrimSpace(summary), MaxSummaryRunes)
@@ -454,7 +480,7 @@ func (r *Run) loop(ctx context.Context) error {
 			r.log.Error("kaddie-tools could not confirm the mode", "error", err.Error())
 			return r.end(ctx, session.OutcomeFailed, ReasonToolsUnavailable, "The run stopped: kaddie-tools could not confirm the control mode before the next model call.")
 		case halted:
-			return r.end(ctx, session.OutcomeAborted, ReasonHalted, "The run was aborted: the kill switch is engaged.")
+			return r.endHalted(ctx)
 		case contextBudget(r.st.BudgetHit):
 			return r.end(ctx, session.OutcomeFailed, ReasonContextExhausted, contextExhaustedSummary)
 		}
@@ -640,6 +666,7 @@ func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) er
 	call := newCallData(c)
 	var res session.ToolResultData
 	var extra []Rec
+	var halted error
 	entry := r.idx.byName[c.Name]
 	metricTool := "unknown"
 
@@ -665,10 +692,7 @@ func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) er
 			break
 		}
 		var done bool
-		var err error
-		if res, extra, done, err = r.execute(ctx, entry, &call, c); err != nil {
-			return err
-		} else if !done {
+		if res, extra, done, halted = r.execute(ctx, entry, &call, c); !done {
 			return r.stopped(ctx)
 		}
 	}
@@ -680,7 +704,10 @@ func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) er
 	recs := []Rec{{Type: session.TypeToolCall, Data: call}}
 	recs = append(recs, extra...)
 	recs = append(recs, Rec{Type: session.TypeToolResult, Data: res})
-	return r.Append(ctx, recs...)
+	if err := r.Append(ctx, recs...); err != nil {
+		return err
+	}
+	return halted
 }
 
 func newCallData(c session.ToolCallRef) session.ToolCallData {
@@ -703,8 +730,9 @@ func refused(msg string) session.ToolResultData {
 }
 
 // execute runs a parsed call. done is false when the context ended first, so
-// nothing is recorded.
-func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallData, c session.ToolCallRef) (res session.ToolResultData, extra []Rec, done bool, err error) {
+// nothing is recorded. halted is a Halted answer from kaddie-tools: the result
+// is still recorded, then the run ends.
+func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallData, c session.ToolCallRef) (res session.ToolResultData, extra []Rec, done bool, halted error) {
 	if e.memory != nil {
 		out, err := e.memory.Run(ctx, MemoryEnv{State: r.st, Read: r.claim.Conn.ReadRun}, c.Arguments)
 		if ctx.Err() != nil {
@@ -725,14 +753,18 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 		return res, nil, false, nil
 	}
 	if cerr != nil {
+		halted = haltedAnswer(cerr)
 		if is, _ := proposalTool(e.def.Name); is {
-			if res, extra, ok := r.reconcileProposal(ctx, cerr); ok {
-				r.a.Metrics.proposal("Created", "")
-				return res, extra, true, nil
+			if halted == nil {
+				var ok bool
+				if res, extra, ok, halted = r.reconcileProposal(ctx, cerr); ok {
+					r.a.Metrics.proposal("Created", "")
+					return res, extra, true, nil
+				}
 			}
 			r.a.Metrics.proposalFailed(cerr)
 		}
-		return session.ToolResultData{Outcome: session.ToolOutcomeError, Error: toolError(cerr)}, nil, true, nil
+		return session.ToolResultData{Outcome: session.ToolOutcomeError, Error: toolError(cerr)}, nil, true, halted
 	}
 	if out.Source != "" {
 		call.Source = out.Source

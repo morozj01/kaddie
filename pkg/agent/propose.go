@@ -55,25 +55,25 @@ const lostAnswerMessage = "This proposal was created, but the answer was lost on
 // proposal_created record, so the proposal is recorded and counted against the
 // cap as resume does (harness §4.4, §4.7.2 step 3). ok is false when there is
 // nothing to reconcile or the run's proposals could not be read; the call's own
-// error then stands.
-func (r *Run) reconcileProposal(ctx context.Context, cerr error) (res session.ToolResultData, recs []Rec, ok bool) {
+// error then stands. halted is a Halted answer to the read.
+func (r *Run) reconcileProposal(ctx context.Context, cerr error) (res session.ToolResultData, recs []Rec, ok bool, halted error) {
 	var apiErr *api.Error
 	if errors.As(cerr, &apiErr) && apiErr.Reason != api.ReasonDuplicate {
-		return res, nil, false
+		return res, nil, false, nil
 	}
 	views, err := r.runProposals(ctx)
 	if err != nil {
-		return res, nil, false
+		return res, nil, false, haltedAnswer(err)
 	}
 	unrecorded := unrecordedProposals(r.st.Created, views)
 	if len(unrecorded) == 0 {
-		return res, nil, false
+		return res, nil, false, nil
 	}
 	for _, v := range unrecorded {
 		recs = append(recs, Rec{Type: session.TypeProposalCreated, Data: createdFrom(v)})
 	}
 	first := unrecorded[0]
-	return session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: ackContent(first.Name, first.UID, lostAnswerMessage)}, recs, true
+	return session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: ackContent(first.Name, first.UID, lostAnswerMessage)}, recs, true, nil
 }
 
 // proposalRecords turns a successful proposal call into its tool_result and
