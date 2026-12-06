@@ -726,6 +726,10 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 	}
 	if cerr != nil {
 		if is, _ := proposalTool(e.def.Name); is {
+			if res, extra, ok := r.reconcileProposal(ctx, cerr); ok {
+				r.a.Metrics.proposal("Created", "")
+				return res, extra, true, nil
+			}
 			r.a.Metrics.proposalFailed(cerr)
 		}
 		return session.ToolResultData{Outcome: session.ToolOutcomeError, Error: toolError(cerr)}, nil, true, nil

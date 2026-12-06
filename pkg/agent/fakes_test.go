@@ -220,7 +220,9 @@ type fakeTools struct {
 	live     []api.ProposalView
 	// runLive are the run's proposals the API server holds, for resume.
 	runLive []api.ProposalView
-	modeN   int
+	// runErr, when set, is what RunProposals answers.
+	runErr error
+	modeN  int
 }
 
 func (f *fakeTools) Catalog(context.Context, api.IDs) (api.Catalog, error) { return f.catalog, nil }
@@ -264,6 +266,9 @@ func (f *fakeTools) SessionProposals(context.Context, api.IDs) (api.Proposals, e
 func (f *fakeTools) RunProposals(context.Context, api.IDs) (api.Proposals, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.runErr != nil {
+		return api.Proposals{}, f.runErr
+	}
 	return api.Proposals{Items: append([]api.ProposalView(nil), f.runLive...)}, nil
 }
 

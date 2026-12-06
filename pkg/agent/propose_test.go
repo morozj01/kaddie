@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -235,5 +236,88 @@ func TestAProposeCallInTheWrapUpIsNotRun(t *testing.T) {
 	}
 	if slices.Contains(h.tools.called(), ToolPropose) {
 		t.Error("a proposal was created after the budget was spent")
+	}
+}
+
+// proposingButLosingTheAnswer is kaddie-tools creating every proposal and the
+// answer never reaching the agent: lose returns what the call got instead.
+func (h *harness) proposingButLosingTheAnswer(lose func() error) {
+	n := 0
+	h.tools.catalog = withPropose(testCatalog())
+	h.tools.handler = func(name string, _ json.RawMessage) (api.CallResult, error) {
+		if name != ToolPropose {
+			return api.CallResult{Tool: name, Content: "ok " + name}, nil
+		}
+		n++
+		h.acceptProposal(fmt.Sprintf("proposal-%d", n))
+		return api.CallResult{}, lose()
+	}
+}
+
+func TestHT10_AProposeWhoseAnswerIsLostIsRecordedFromTheRunsProposalsAndCounts(t *testing.T) {
+	for name, lose := range map[string]func() error{
+		"a transport failure":                   func() error { return errors.New("tools client: connection reset by peer") },
+		"the retry answering Duplicate":         func() error { return api.NewError(api.ReasonDuplicate, "an open proposal already does this") },
+		"a response that is not the usual JSON": func() error { return errors.New("tools client: the response is not the expected JSON") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newMockHarness(t, nil, mcalls("four", 100, 10, proposeCalls(4)...), msay("done", 100, 10))
+			h.proposingButLosingTheAnswer(lose)
+			h.mustRun()
+
+			if got := slices.DeleteFunc(h.tools.called(), func(n string) bool { return n != ToolPropose }); len(got) != 3 {
+				t.Errorf("kaddie-tools got %d propose calls, want 3: the cap holds when answers are lost", len(got))
+			}
+			created := records[session.ProposalCreatedData](h.conn, session.TypeProposalCreated)
+			if len(created) != 3 {
+				t.Fatalf("proposal_created records = %d, want 3", len(created))
+			}
+			for i, id := range []string{"p1", "p2", "p3"} {
+				res := toolResultByCall(t, h, id)
+				var ack proposalAck
+				if err := json.Unmarshal([]byte(res.Content), &ack); err != nil || res.Outcome != session.ToolOutcomeOk || ack.Name != fmt.Sprintf("proposal-%d", i+1) || ack.UID != fmt.Sprintf("uid-proposal-%d", i+1) {
+					t.Errorf("call %s = %+v (%v), want the proposal it created", id, res, err)
+				}
+				if created[i].Name != fmt.Sprintf("proposal-%d", i+1) || len(created[i].Evidence) != 1 {
+					t.Errorf("proposal_created %d = %+v", i, created[i])
+				}
+			}
+			if res := toolResultByCall(t, h, "p4"); res.Outcome != session.ToolOutcomeRefused || !strings.Contains(res.Error, "limit of 3 proposals") {
+				t.Errorf("the fourth call = %+v", res)
+			}
+			if c := foldAll(t, h.conn.all(), "run_1").Counters; c.Proposals != 3 {
+				t.Errorf("proposals counted = %d, want 3", c.Proposals)
+			}
+		})
+	}
+}
+
+func TestAProposeCallThatFailsWithNoUnrecordedProposalStaysAnError(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err      error
+		runErr   error
+		wantText string
+	}{
+		"nothing was created":   {err: errors.New("tools client: connection reset by peer"), wantText: "kaddie-tools could not be reached"},
+		"the lookup also fails": {err: errors.New("tools client: connection reset by peer"), runErr: errors.New("tools client: down"), wantText: "kaddie-tools could not be reached"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newMockHarness(t, nil, mcalls("", 100, 10, call("p1", ToolPropose, proposeArgs)), msay("done", 100, 10))
+			h.tools.catalog = withPropose(testCatalog())
+			h.tools.runErr = tc.runErr
+			h.tools.handler = func(string, json.RawMessage) (api.CallResult, error) {
+				if tc.runErr != nil {
+					h.acceptProposal("proposal-1")
+				}
+				return api.CallResult{}, tc.err
+			}
+			h.mustRun()
+			if res := toolResultByCall(t, h, "p1"); res.Outcome != session.ToolOutcomeError || !strings.Contains(res.Error, tc.wantText) {
+				t.Errorf("result = %+v", res)
+			}
+			if n := len(records[session.ProposalCreatedData](h.conn, session.TypeProposalCreated)); n != 0 {
+				t.Errorf("proposal_created records = %d, want none", n)
+			}
+		})
 	}
 }

@@ -37,13 +37,7 @@ func Resume(ctx context.Context, r *Run) error {
 		ReconciledProposals: []string{}, ReexecutedToolCalls: []string{}, InterruptedToolCalls: []string{},
 	}
 
-	var views []api.ProposalView
-	err := r.retryTools(ctx, func() (err error) {
-		var p api.Proposals
-		p, err = r.a.Tools.RunProposals(ctx, r.ids)
-		views = p.Items
-		return err
-	})
+	views, err := r.runProposals(ctx)
 	if err != nil {
 		return fmt.Errorf("reading the run's proposals to reconcile them: %w", err)
 	}
@@ -108,6 +102,16 @@ func Resume(ctx context.Context, r *Run) error {
 		"reconciledProposals", strings.Join(rep.ReconciledProposals, ","),
 		"reexecutedToolCalls", len(rep.ReexecutedToolCalls), "interruptedToolCalls", len(rep.InterruptedToolCalls))
 	return r.Append(ctx, Rec{Type: session.TypeRunResumed, Data: rep})
+}
+
+// runProposals are the proposals kaddie-tools holds for this run.
+func (r *Run) runProposals(ctx context.Context) (views []api.ProposalView, err error) {
+	err = r.retryTools(ctx, func() error {
+		p, err := r.a.Tools.RunProposals(ctx, r.ids)
+		views = p.Items
+		return err
+	})
+	return views, err
 }
 
 // appendResolved records a call the agent did not run again: its tool_call,
