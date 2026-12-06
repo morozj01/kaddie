@@ -220,10 +220,20 @@ type fakeTools struct {
 	live     []api.ProposalView
 	// runLive are the run's proposals the API server holds, for resume.
 	runLive []api.ProposalView
-	modeN   int
+	// catalogErr and liveErr, when set, are what Catalog and SessionProposals
+	// answer.
+	catalogErr, liveErr error
+	// runErr, when set, is what RunProposals answers.
+	runErr error
+	modeN  int
 }
 
-func (f *fakeTools) Catalog(context.Context, api.IDs) (api.Catalog, error) { return f.catalog, nil }
+func (f *fakeTools) Catalog(context.Context, api.IDs) (api.Catalog, error) {
+	if f.catalogErr != nil {
+		return api.Catalog{}, f.catalogErr
+	}
+	return f.catalog, nil
+}
 
 func (f *fakeTools) Mode(context.Context, api.IDs) (api.Mode, error) {
 	f.mu.Lock()
@@ -259,11 +269,17 @@ func (f *fakeTools) called() []string {
 }
 
 func (f *fakeTools) SessionProposals(context.Context, api.IDs) (api.Proposals, error) {
+	if f.liveErr != nil {
+		return api.Proposals{}, f.liveErr
+	}
 	return api.Proposals{Items: f.live}, nil
 }
 func (f *fakeTools) RunProposals(context.Context, api.IDs) (api.Proposals, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.runErr != nil {
+		return api.Proposals{}, f.runErr
+	}
 	return api.Proposals{Items: append([]api.ProposalView(nil), f.runLive...)}, nil
 }
 

@@ -658,3 +658,27 @@ func TestRequest_SchemaWithoutTypeOrAtAll(t *testing.T) {
 		t.Errorf("missing schema sent as %s", got)
 	}
 }
+
+// The API key travels with every call, so the endpoint is https; plain http is
+// for a loopback host only, as for the tools client.
+func TestNew_EndpointIsHTTPSOrPlainHTTPToLoopback(t *testing.T) {
+	cfg := func(endpoint string) anthropic.Config {
+		return anthropic.Config{Endpoint: endpoint, Model: "m", CredentialsFile: credentials(t, "k"), MaxOutputTokens: 10, Timeout: time.Second}
+	}
+	for _, endpoint := range []string{
+		"https://llm.example.com", "https://llm.example.com:8443/v1",
+		"http://localhost:8080", "http://127.0.0.1:9", "http://[::1]:9/v1", "http://127.0.0.2",
+	} {
+		if _, err := anthropic.New(cfg(endpoint)); err != nil {
+			t.Errorf("endpoint %q: %v", endpoint, err)
+		}
+	}
+	for _, endpoint := range []string{
+		"http://llm.example.com", "http://llm.example.com:8080/v1", "http://10.0.0.5", "http://localhost.example.com",
+		"http://127.0.0.1@llm.example.com", "http://llm.example.com/127.0.0.1",
+	} {
+		if _, err := anthropic.New(cfg(endpoint)); err == nil || !strings.Contains(err.Error(), "https") {
+			t.Errorf("endpoint %q: err = %v, want it refused as not https", endpoint, err)
+		}
+	}
+}
