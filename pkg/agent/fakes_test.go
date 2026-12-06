@@ -35,6 +35,8 @@ type fakeConn struct {
 	heartbeats atomic.Int32
 	ended      *agentwire.EndRequest
 	endCalls   int
+	// appends is the record types of each Append call: one call is one batch.
+	appends [][]string
 }
 
 func newFakeConn(sessionID string, clock func() time.Time) *fakeConn {
@@ -104,7 +106,9 @@ func (f *fakeConn) Append(_ context.Context, recs []agentwire.AppendRecord) (age
 		return agentwire.AppendResponse{}, err
 	}
 	var ds []session.Draft
+	var types []string
 	for _, r := range recs {
+		types = append(types, r.Type)
 		d := session.Draft{Run: f.runID(), Actor: Actor, Type: r.Type, Data: r.Data}
 		if err := session.ValidateAgentDraft(d); err != nil {
 			return agentwire.AppendResponse{}, &agentsessions.Error{Status: 422, Code: "InvalidRecord", Message: err.Error()}
@@ -117,6 +121,7 @@ func (f *fakeConn) Append(_ context.Context, recs []agentwire.AppendRecord) (age
 	}
 	f.tail = tail
 	f.records = append(f.records, recsOut...)
+	f.appends = append(f.appends, types)
 	return agentwire.AppendResponse{FirstSeq: recsOut[0].Seq, LastSeq: recsOut[len(recsOut)-1].Seq}, nil
 }
 
@@ -213,7 +218,9 @@ type fakeTools struct {
 	callArgs []json.RawMessage
 	handler  func(name string, args json.RawMessage) (api.CallResult, error)
 	live     []api.ProposalView
-	modeN    int
+	// runLive are the run's proposals the API server holds, for resume.
+	runLive []api.ProposalView
+	modeN   int
 }
 
 func (f *fakeTools) Catalog(context.Context, api.IDs) (api.Catalog, error) { return f.catalog, nil }
@@ -255,7 +262,9 @@ func (f *fakeTools) SessionProposals(context.Context, api.IDs) (api.Proposals, e
 	return api.Proposals{Items: f.live}, nil
 }
 func (f *fakeTools) RunProposals(context.Context, api.IDs) (api.Proposals, error) {
-	return api.Proposals{}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return api.Proposals{Items: append([]api.ProposalView(nil), f.runLive...)}, nil
 }
 
 func testCatalog() api.Catalog {
