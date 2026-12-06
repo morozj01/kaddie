@@ -3,9 +3,9 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"github.com/morozj01/kaddie/pkg/llm"
+	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
 )
 
 // Session-memory tool names (harness §4.6). They run inside the agent; every
@@ -28,38 +28,26 @@ type MemoryResult struct {
 	Records []Rec
 }
 
-// MemoryTool is a tool the agent serves itself. Run gets the state the run
-// has folded so far.
-type MemoryTool struct {
-	Def llm.ToolDef
-	Run func(ctx context.Context, st State, args json.RawMessage) (MemoryResult, error)
+// MemoryEnv is what a session-memory tool may read: the state the run has
+// folded so far, and the run's own session through ReadRun (records with
+// seq > fromSeq). A tool can name no other session.
+type MemoryEnv struct {
+	State State
+	Read  func(ctx context.Context, fromSeq uint64) (agentwire.ReadResponse, error)
 }
 
-var errNotImplemented = errors.New("this tool is not available yet")
+// MemoryTool is a tool the agent serves itself. An error from Run reaches the
+// model as the tool's error result.
+type MemoryTool struct {
+	Def llm.ToolDef
+	Run func(ctx context.Context, env MemoryEnv, args json.RawMessage) (MemoryResult, error)
+}
 
-// PlaceholderMemory declares update_case_file and recall_records with a no-op
-// error for a body. The case file and recall arrive with T5.6; the wrap-up
-// call already routes update_case_file through this hook.
-func PlaceholderMemory() []MemoryTool {
-	unavailable := func(context.Context, State, json.RawMessage) (MemoryResult, error) {
-		return MemoryResult{}, errNotImplemented
+// SessionMemory is update_case_file and recall_records, with the caps of cfg.
+func SessionMemory(cfg ContextConfig) ([]MemoryTool, error) {
+	v, err := NewCaseFileValidator(cfg.CaseFileBytes)
+	if err != nil {
+		return nil, err
 	}
-	return []MemoryTool{
-		{
-			Def: llm.ToolDef{
-				Name:        ToolUpdateCaseFile,
-				Description: "Replace the session's structured case file with the document given.",
-				InputSchema: json.RawMessage(`{"type":"object"}`),
-			},
-			Run: unavailable,
-		},
-		{
-			Def: llm.ToolDef{
-				Name:        ToolRecallRecords,
-				Description: "Return the session's own records between two sequence numbers.",
-				InputSchema: json.RawMessage(`{"type":"object","properties":{"fromSeq":{"type":"integer","minimum":0},"toSeq":{"type":"integer","minimum":0}},"required":["fromSeq","toSeq"]}`),
-			},
-			Run: unavailable,
-		},
-	}
+	return []MemoryTool{updateCaseFile(v), recallRecords()}, nil
 }

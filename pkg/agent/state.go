@@ -35,6 +35,9 @@ type CallExchange struct {
 	CallSeq   uint64
 	Result    *session.ToolResultData
 	ResultSeq uint64
+	// Cleared is set by a Cleared compaction: the model sees a placeholder in
+	// place of the result's content (harness §4.6.2).
+	Cleared bool
 }
 
 // Turn is one llm_turn of this run.
@@ -60,6 +63,15 @@ type CaseFile struct {
 	Seq      uint64
 	Version  int
 	Document json.RawMessage
+}
+
+// Summary is the latest Summarized compaction of this run: Text stands in for
+// every turn up to To (harness §4.6.2). A later summary covers the earlier one
+// too, so only the latest is kept.
+type Summary struct {
+	Seq      uint64
+	From, To uint64
+	Text     string
 }
 
 // Counters are the per-run counts the budgets read, rebuilt from records.
@@ -89,7 +101,9 @@ type State struct {
 	// Earlier holds the records of earlier runs a verbatim tail may carry.
 	Earlier []session.Record
 
-	Turns     []Turn
+	Turns []Turn
+	// Summary replaces the run's turns up to Summary.To in what the model sees.
+	Summary   *Summary
 	Counters  Counters
 	BudgetHit *session.BudgetHitData
 	Assembled *session.ContextAssembledData
@@ -225,10 +239,22 @@ func Apply(st State, rec session.Record) State {
 		}
 	case session.TypeCompaction:
 		if d, ok := decode[session.CompactionData](rec); ok {
-			if d.Kind == session.CompactionSummarized {
-				st.Counters.Compactions++
-			}
 			st.Counters.InputTokens += d.InputTokens
+			// The next estimate starts from what the compaction left (design L4).
+			st.lastTurnTokens, st.bytesSince = d.TokensAfter, 0
+			switch d.Kind {
+			case session.CompactionSummarized:
+				st.Counters.Compactions++
+				if d.CoversSeq != nil {
+					st.Summary = &Summary{Seq: rec.Seq, From: d.CoversSeq[0], To: d.CoversSeq[1], Text: d.Summary}
+				}
+			case session.CompactionCleared:
+				for _, seq := range d.ClearedToolResults {
+					if ex := st.resultExchange(seq); ex != nil {
+						ex.Cleared = true
+					}
+				}
+			}
 		}
 	}
 	if rec.Type == session.TypeToolCall {
@@ -244,6 +270,18 @@ func (s *State) exchange(callID string) *CallExchange {
 		for j := range s.Turns[i].Calls {
 			if s.Turns[i].Calls[j].ID == callID {
 				return &s.Turns[i].Calls[j]
+			}
+		}
+	}
+	return nil
+}
+
+// resultExchange finds the call whose tool_result has this seq.
+func (s *State) resultExchange(seq uint64) *CallExchange {
+	for i := len(s.Turns) - 1; i >= 0; i-- {
+		for j := range s.Turns[i].Calls {
+			if c := &s.Turns[i].Calls[j]; c.Result != nil && c.ResultSeq == seq {
+				return c
 			}
 		}
 	}

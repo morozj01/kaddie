@@ -46,7 +46,7 @@ type Deps struct {
 	Provider llm.Provider
 	Tools    Tools
 	Claimer  Claimer
-	// Memory are the session-memory tools; nil means PlaceholderMemory.
+	// Memory are the session-memory tools; nil means SessionMemory.
 	Memory  []MemoryTool
 	Log     *slog.Logger
 	Metrics *Metrics
@@ -78,7 +78,9 @@ func New(cfg Config, d Deps) (*Agent, error) {
 		return nil, err
 	}
 	if d.Memory == nil {
-		d.Memory = PlaceholderMemory()
+		if d.Memory, err = SessionMemory(cfg.Context); err != nil {
+			return nil, err
+		}
 	}
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
@@ -439,6 +441,8 @@ func (r *Run) loop(ctx context.Context) error {
 			return r.end(ctx, session.OutcomeFailed, ReasonToolsUnavailable, "The run stopped: kaddie-tools could not confirm the control mode before the next model call.")
 		case halted:
 			return r.end(ctx, session.OutcomeAborted, ReasonHalted, "The run was aborted: the kill switch is engaged.")
+		case contextBudget(r.st.BudgetHit):
+			return r.end(ctx, session.OutcomeFailed, ReasonContextExhausted, contextExhaustedSummary)
 		}
 
 		var spent *Spent
@@ -448,6 +452,9 @@ func (r *Run) loop(ctx context.Context) error {
 					return r.abandon(ctx, err)
 				}
 			}
+		}
+		if stop, err := r.manageContext(ctx); stop {
+			return err
 		}
 		wrap := r.st.BudgetHit != nil
 
@@ -501,10 +508,14 @@ func wrapReason(budget string) string {
 	return ReasonWallClock
 }
 
-// callModel makes one model call through llm.Complete. ok is false when the
-// provider failed; err is set when the run must be abandoned instead.
+// callModel makes the next turn's call.
 func (r *Run) callModel(ctx context.Context) (resp llm.Response, ok bool, err error) {
-	req := Render(r.st, r.static)
+	return r.complete(ctx, Render(r.st, r.static))
+}
+
+// complete makes one LLM call: a turn, or a summarization. ok is false when
+// the provider failed; err is set when the run must be abandoned instead.
+func (r *Run) complete(ctx context.Context, req llm.Request) (resp llm.Response, ok bool, err error) {
 	if r.a.cfg.TranscriptLogging {
 		r.log.Info("llm request", "transcript", transcript(req))
 	}
@@ -656,7 +667,7 @@ func refused(msg string) session.ToolResultData {
 // nothing is recorded.
 func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallData, c session.ToolCallRef) (res session.ToolResultData, extra []Rec, done bool, err error) {
 	if e.memory != nil {
-		out, err := e.memory.Run(ctx, r.st, c.Arguments)
+		out, err := e.memory.Run(ctx, MemoryEnv{State: r.st, Read: r.claim.Conn.ReadRun}, c.Arguments)
 		if ctx.Err() != nil {
 			return res, nil, false, nil
 		}

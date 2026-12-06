@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/morozj01/kaddie/pkg/llm"
 	"github.com/morozj01/kaddie/pkg/session"
 )
 
@@ -129,5 +130,34 @@ func TestEstimateTokensFollowsDesignL4(t *testing.T) {
 	got := EstimateTokens(st, Render(st, Static{}))
 	if got < 1300 || got > 1300+60 {
 		t.Errorf("estimate after 300+ appended bytes = %d, want about 1300", got)
+	}
+}
+
+func TestApplyFoldsCompactionsIntoWhatRenderShows(t *testing.T) {
+	st := NewState("ses_1", "run_1")
+	st = Apply(st, rec(1, "run_1", session.TypeLLMTurn, session.LLMTurn{AssistantText: "TURN-A", InputTokens: 100, ToolCalls: []session.ToolCallRef{{ID: "a", Name: "get_resource", Arguments: json.RawMessage(`{}`)}}}))
+	st = Apply(st, rec(2, "run_1", session.TypeToolCall, session.ToolCallData{CallID: "a", Tool: "get_resource"}))
+	st = Apply(st, rec(3, "run_1", session.TypeToolResult, session.ToolResultData{CallID: "a", Tool: "get_resource", Outcome: session.ToolOutcomeOk, Content: "twelve bytes"}))
+	st = Apply(st, rec(4, "run_1", session.TypeLLMTurn, session.LLMTurn{AssistantText: "TURN-B", InputTokens: 200}))
+
+	st = Apply(st, rec(5, "run_1", session.TypeCompaction, session.CompactionData{Kind: session.CompactionCleared, ClearedToolResults: []uint64{3}, TokensBefore: 900, TokensAfter: 400}))
+	got := Render(st, Static{Context: DefaultContext()}).Messages
+	if res := got[2].Blocks[0].ToolResult; res == nil || res.Content != "<cleared: get_resource, 12 bytes; re-run the tool for current state>" {
+		t.Errorf("a cleared result renders as %+v", got[2].Blocks[0])
+	}
+	if EstimateTokens(st, llm.Request{}) != 400 {
+		t.Errorf("the estimate after clearing is %d, want what the compaction left (400)", EstimateTokens(st, llm.Request{}))
+	}
+
+	st = Apply(st, rec(6, "run_1", session.TypeCompaction, session.CompactionData{Kind: session.CompactionSummarized, CoversSeq: &[2]uint64{1, 3}, Summary: "SUM", TokensAfter: 50, InputTokens: 7000}))
+	req := Render(st, Static{Context: DefaultContext()})
+	if len(req.Messages) != 2 || req.Messages[1].Blocks[0].Text == nil || *req.Messages[1].Blocks[0].Text != "TURN-B" {
+		t.Fatalf("messages after the summary = %+v", req.Messages)
+	}
+	if first := req.Messages[0].Blocks; !strings.Contains(*first[len(first)-1].Text, `kind="summary" fromSeq="1" toSeq="3">`+"\nSUM\n") {
+		t.Errorf("the summary is not in a data block of the first message: %q", *first[len(first)-1].Text)
+	}
+	if st.Counters.Compactions != 1 || st.Counters.InputTokens != 7300 || st.Counters.Turns != 2 {
+		t.Errorf("counters = %+v", st.Counters)
 	}
 }

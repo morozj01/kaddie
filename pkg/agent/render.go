@@ -34,7 +34,9 @@ type Static struct {
 	Policy          string
 	RunInstructions string
 	// WrapUp is the B.4 template; BudgetPlaceholder names the spent budget.
-	WrapUp          string
+	WrapUp string
+	// Summarize is the summarization prompt (prompts/v1/summarize.txt).
+	Summarize       string
 	LiveProposals   LiveProposals
 	Context         ContextConfig
 	MaxOutputTokens int
@@ -55,7 +57,7 @@ func NewStatic(set prompts.Set, source string, defs []llm.ToolDef, live LiveProp
 	return Static{
 		PromptVersion: set.Version, PromptHash: hash,
 		System: set.System, Tools: defs, Policy: policy, RunInstructions: instr,
-		WrapUp: set.WrapUp, LiveProposals: live, Context: cfg.Context, MaxOutputTokens: cfg.LLM.MaxOutputTokens,
+		WrapUp: set.WrapUp, Summarize: set.Summarize, LiveProposals: live, Context: cfg.Context, MaxOutputTokens: cfg.LLM.MaxOutputTokens,
 	}, nil
 }
 
@@ -131,17 +133,21 @@ func RenderParts(st State, s Static) Parts {
 			{"fromSeq", strconv.FormatUint(tail[0].Seq, 10)}, {"toSeq", strconv.FormatUint(tail[len(tail)-1].Seq, 10)},
 		}, RenderTail(tail))))
 	}
+	var covered uint64
+	if sm := st.Summary; sm != nil {
+		covered = sm.To
+		first = append(first, textBlock(Fence("summary", []Attr{
+			{"fromSeq", strconv.FormatUint(sm.From, 10)}, {"toSeq", strconv.FormatUint(sm.To, 10)},
+		}, sm.Text)))
+	}
 	msgs := []llm.Message{{Role: llm.RoleUser, Blocks: first}}
 	for _, t := range st.Turns {
-		msgs = append(msgs, turnMessages(t)...)
+		if t.Seq > covered {
+			msgs = append(msgs, turnMessages(t)...)
+		}
 	}
 	if st.BudgetHit != nil {
-		wrap := textBlock(strings.ReplaceAll(s.WrapUp, prompts.BudgetPlaceholder, st.BudgetHit.Budget))
-		if last := &msgs[len(msgs)-1]; last.Role == llm.RoleUser {
-			last.Blocks = append(last.Blocks, wrap)
-		} else {
-			msgs = append(msgs, llm.Message{Role: llm.RoleUser, Blocks: []llm.Block{wrap}})
-		}
+		msgs = appendUserText(msgs, strings.ReplaceAll(s.WrapUp, prompts.BudgetPlaceholder, st.BudgetHit.Budget))
 	}
 
 	return Parts{
@@ -160,6 +166,17 @@ func RenderParts(st State, s Static) Parts {
 }
 
 func textBlock(s string) llm.Block { return llm.Block{Text: &s} }
+
+// appendUserText adds text to the conversation as the user's: to the last
+// message when that is the user's (the tool results of the last turn), else as
+// a message of its own.
+func appendUserText(msgs []llm.Message, text string) []llm.Message {
+	if last := &msgs[len(msgs)-1]; last.Role == llm.RoleUser {
+		last.Blocks = append(last.Blocks, textBlock(text))
+		return msgs
+	}
+	return append(msgs, llm.Message{Role: llm.RoleUser, Blocks: []llm.Block{textBlock(text)}})
+}
 
 // turnMessages renders one turn: the assistant message, then, when it called
 // tools, one user message with every result, so a call never appears without
@@ -208,6 +225,11 @@ func resultOf(c CallExchange) *llm.ToolResult {
 	tool := c.Name
 	if c.Call != nil {
 		tool = c.Call.Tool
+	}
+	if c.Cleared {
+		r.IsError = res.Outcome != session.ToolOutcomeOk
+		r.Content = Placeholder(tool, resultSize(res))
+		return r
 	}
 	attrs := []Attr{{"tool", tool}}
 	if c.Call != nil && c.Call.Source != "" {
