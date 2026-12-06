@@ -341,7 +341,10 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	content, omitted := truncate(res.Content, s.Limits.MaxResultBytes)
+	content, omitted := res.Content, 0
+	if !isProposalCreated(entry.Def, res) {
+		content, omitted = truncate(res.Content, s.Limits.MaxResultBytes)
+	}
 	out := api.CallResult{
 		Source: entry.Def.Source, Tool: entry.Def.DisplayName, ContentType: res.ContentType,
 		Truncated: omitted > 0, OmittedBytes: omitted, Content: content, Attribution: res.Attribution,

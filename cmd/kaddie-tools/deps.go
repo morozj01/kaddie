@@ -26,7 +26,7 @@ func serve(ctx context.Context, st *settings, f flags, key []byte, certs *certFi
 		return fmt.Errorf("in-cluster kube config: %w", err)
 	}
 	a, err := app.New(app.Config{
-		Rest: restCfg, Key: key, Namespace: f.namespace, Log: log,
+		Rest: restCfg, Key: key, Namespace: f.namespace, Log: log, ProposalExpiry: st.ProposalExpiry,
 		Limits: server.Limits{MaxResultBytes: st.MaxResultBytes, MaxArgumentBytes: st.MaxArgumentBytes, Timeout: st.Timeout},
 		ExtraReady: func() error {
 			if _, err := certs.get(nil); err != nil {

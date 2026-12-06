@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/morozj01/kaddie/pkg/tools/catalog"
 )
 
 // marker is §10.4's line, verbatim.
@@ -34,4 +37,15 @@ func truncate(content string, max int) (out string, omitted int) {
 	b.WriteByte('\n')
 	b.WriteString(marker(omitted, total))
 	return b.String(), omitted
+}
+
+// isProposalCreated says whether a result is exempt from truncation: the
+// ProposalCreated of a built-in proposal tool. The agent parses it whole into
+// the proposal_created record and counts it against the run's cap, so a cut
+// would break both. It is the spec the model just sent plus the name, UID,
+// evidence and a message, so the call's own arguments bound its size and it
+// holds no cluster data. A result an external tool labels with the same
+// content type is still cut: the label is the tool's claim, the kind is ours.
+func isProposalCreated(def api.ToolDef, res catalog.Result) bool {
+	return def.Kind == api.KindBuiltin && def.Source == "" && res.ContentType == api.ContentTypeProposalCreated
 }

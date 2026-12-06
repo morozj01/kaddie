@@ -48,6 +48,18 @@ func targetsAgentReadRole(t target) bool {
 		len(t.names) == 1 && t.names[0] == agentReadRole
 }
 
+// PatchesAgentReadRole reports whether p is the one proposal api.enabled
+// never stops (base §10.1): an Api proposal whose single request patches the
+// ClusterRole kaddie-agent-read. It says nothing about whether the patch
+// passes the read-role rule; EvaluateStatic reports that.
+func PatchesAgentReadRole(p *v1alpha1.SREProposal) bool {
+	if p.Spec.Type != v1alpha1.ProposalTypeAPI || p.Spec.API == nil || len(p.Spec.API.Requests) != 1 {
+		return false
+	}
+	t, err := targetOf(p.Spec.API.Requests[0].RequestFields)
+	return err == nil && targetsAgentReadRole(t)
+}
+
 var readVerbs = []string{"get", "list", "watch"}
 
 // readRoleViolations returns what is wrong with one rule of kaddie-agent-read

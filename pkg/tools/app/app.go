@@ -31,11 +31,13 @@ import (
 	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
 	"github.com/morozj01/kaddie/pkg/authn"
 	"github.com/morozj01/kaddie/pkg/killswitch"
+	proposalschema "github.com/morozj01/kaddie/pkg/proposal/schema"
 	"github.com/morozj01/kaddie/pkg/redact"
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 	"github.com/morozj01/kaddie/pkg/tools/kube/discovery"
 	"github.com/morozj01/kaddie/pkg/tools/kube/objects"
 	"github.com/morozj01/kaddie/pkg/tools/kube/proposals"
+	"github.com/morozj01/kaddie/pkg/tools/propose"
 	"github.com/morozj01/kaddie/pkg/tools/server"
 )
 
@@ -67,6 +69,8 @@ type Config struct {
 	DiscoveryInterval time.Duration
 	// ModeMaxAge defaults to killswitch.DefaultMaxAge.
 	ModeMaxAge time.Duration
+	// ProposalExpiry is proposals.expirySeconds; zero means proposals never expire.
+	ProposalExpiry time.Duration
 }
 
 // App is an assembled kaddie-tools.
@@ -151,6 +155,9 @@ func New(cfg Config) (*App, error) {
 		Text:    red,
 	})
 	builtins = append(builtins, objects.Tools(objects.Deps{Dynamic: dyn, Types: svc, Redactor: red})...)
+	builtins = append(builtins, propose.Tools(propose.Deps{
+		Cluster: control, Namespace: cfg.Namespace, Redactor: red, Schemas: proposalschema.Vendored(), Expiry: cfg.ProposalExpiry,
+	})...)
 	cat, err := catalog.New(builtins, nil)
 	if err != nil {
 		return nil, fmt.Errorf("catalog: %w", err)
