@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/morozj01/kaddie/pkg/canonicaljson"
@@ -229,4 +230,16 @@ func (s *Store) Resolve(wireName, hash string) (*Entry, error) {
 		return nil, ErrCatalogChanged
 	}
 	return nil, ErrCatalogChanged
+}
+
+// JSON is compact JSON for a tool result, with <, > and & left as they are,
+// so a redaction tag reads <redacted:class:hmac8> to the model.
+func JSON(v any) (string, error) {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(b.String(), "\n"), nil
 }

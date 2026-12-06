@@ -140,3 +140,10 @@ func TestStore_ReplaceWithTheSameHashKeepsHistory(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestJSONLeavesRedactionTagsReadable(t *testing.T) {
+	got, err := catalog.JSON(map[string]any{"v": "<redacted:env:0a1b2c3d>"})
+	if err != nil || got != `{"v":"<redacted:env:0a1b2c3d>"}` {
+		t.Errorf("JSON = %q, %v", got, err)
+	}
+}

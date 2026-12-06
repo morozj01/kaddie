@@ -69,11 +69,11 @@ func (d Deps) listAPIResources(context.Context, catalog.Call) (catalog.Result, e
 	if snap == nil {
 		return catalog.Result{}, api.NewError(api.ReasonInternal, "API discovery has not finished yet")
 	}
-	b, err := json.Marshal(snap.Types)
+	content, err := catalog.JSON(snap.Types)
 	if err != nil {
 		return catalog.Result{}, err
 	}
-	return catalog.Result{ContentType: contentJSON, Content: string(b), Attribution: attribution.None()}, nil
+	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attribution.None()}, nil
 }
 
 // Description is describe_type's result.
@@ -115,11 +115,11 @@ func (d Deps) describeType(ctx context.Context, c catalog.Call) (catalog.Result,
 		desc.SchemaNote = "the schema is unavailable: " + err.Error()
 	}
 	desc.Schema, desc.PrinterColumns = summary, cols
-	b, err := json.Marshal(desc)
+	b, err := catalog.JSON(desc)
 	if err != nil {
 		return catalog.Result{}, fmt.Errorf("describe_type: %w", err)
 	}
-	content, err := d.Text.RedactText(ctx, string(b))
+	content, err := d.Text.RedactText(ctx, b)
 	if err != nil {
 		return catalog.Result{}, err
 	}
