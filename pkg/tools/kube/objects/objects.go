@@ -131,6 +131,20 @@ func (d Deps) list(ctx context.Context, c catalog.Call) (catalog.Result, error) 
 	if err != nil {
 		return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
 	}
+	// An aggregated API (metrics.k8s.io) may ignore limit. Cut before any
+	// per-item work, and count what was cut as items that remain.
+	hasMore, remaining := list.GetContinue() != "", list.GetRemainingItemCount()
+	if cut := int64(len(list.Items)) - a.Limit; cut > 0 {
+		list.Items = list.Items[:a.Limit]
+		hasMore = true
+		switch {
+		case remaining != nil:
+			n := *remaining + cut
+			remaining = &n
+		case list.GetContinue() == "":
+			remaining = &cut
+		}
+	}
 	items := make([]map[string]any, 0, len(list.Items))
 	for i := range list.Items {
 		summary, err := d.Redactor.RedactObject(ctx, t.GVK(), summarize(t, list.Items[i].Object))
@@ -139,9 +153,9 @@ func (d Deps) list(ctx context.Context, c catalog.Call) (catalog.Result, error) 
 		}
 		items = append(items, summary)
 	}
-	out := map[string]any{"apiVersion": apiVersion(t), "kind": t.Kind, "items": items, "hasMore": list.GetContinue() != ""}
-	if n := list.GetRemainingItemCount(); n != nil {
-		out["remainingItemCount"] = *n
+	out := map[string]any{"apiVersion": apiVersion(t), "kind": t.Kind, "items": items, "hasMore": hasMore}
+	if remaining != nil {
+		out["remainingItemCount"] = *remaining
 	}
 	content, err := catalog.JSON(out)
 	if err != nil {

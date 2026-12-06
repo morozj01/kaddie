@@ -210,6 +210,52 @@ func TestList_MoreAvailableIsSaid(t *testing.T) {
 	}
 }
 
+// An aggregated API such as metrics.k8s.io ignores limit and returns every
+// item. The tool cuts the list to the limit before any per-item work and says
+// that more exist.
+func TestList_AnAPIThatIgnoresLimitIsCutBeforeAnyPerItemWork(t *testing.T) {
+	r := newRig(t)
+	r.dyn.PrependReactor("list", "pods", func(clienttesting.Action) (bool, runtime.Object, error) {
+		l := &unstructured.UnstructuredList{}
+		for _, n := range []string{"a", "b", "c", "d", "e"} {
+			l.Items = append(l.Items, *pod("ns", n, nil))
+		}
+		return true, l, nil
+	})
+	res, err := r.call("list_resources", `{"kind":"pods","limit":2}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Items              []struct{ Metadata struct{ Name string } }
+		HasMore            bool
+		RemainingItemCount int64
+	}
+	if err := json.Unmarshal([]byte(res.Content), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Items) != 2 || out.Items[0].Metadata.Name != "a" || out.Items[1].Metadata.Name != "b" {
+		t.Errorf("items = %+v, want the first two", out.Items)
+	}
+	if r.red.calls != 2 {
+		t.Errorf("redactor ran %d times, want 2", r.red.calls)
+	}
+	if !out.HasMore || out.RemainingItemCount != 3 {
+		t.Errorf("hasMore = %v, remainingItemCount = %d, want true and 3", out.HasMore, out.RemainingItemCount)
+	}
+}
+
+func TestList_AFullListWithinTheLimitHasNoMore(t *testing.T) {
+	r := newRig(t, pod("ns", "a", nil), pod("ns", "b", nil))
+	res, err := r.call("list_resources", `{"kind":"pods","limit":2}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.Content, `"hasMore":false`) || strings.Contains(res.Content, "remainingItemCount") {
+		t.Errorf("content = %s", res.Content)
+	}
+}
+
 func TestGet_DropsManagedFieldsRedactsAndAttributesTheObject(t *testing.T) {
 	r := newRig(t, pod("payments", "a", nil))
 	res, err := r.call("get_resource", `{"kind":"Pod","namespace":"payments","name":"a"}`)
