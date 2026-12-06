@@ -465,14 +465,27 @@ func TestAnExplanationWithNoFindingsIsStoredAsIs(t *testing.T) {
 	}
 }
 
-func TestMalformedDraftIsAFindingNotARejectionOfRisk(t *testing.T) {
-	r := newRig(t)
-	_, e := r.propose(`{"requests":[{"verb":"delete","apiVersion":"v1","resource":"pods","namespace":"a"}],"justification":"j"}`)
-	if e == nil || e.Reason != api.ReasonRiskExplanationRequired {
-		t.Fatalf("got %v", e)
+func TestAMalformedDraftIsRefusedWhateverTheRiskExplanation(t *testing.T) {
+	// A body under the schema's 65536 characters but over base §4.1's 64 KiB.
+	wide := `{"spec":{"x":"` + strings.Repeat("é", 33000) + `"}}`
+	wideBody, _ := json.Marshal(wide)
+	tests := []struct{ name, args string }{
+		{"no name on a delete", `{"requests":[{"verb":"delete","apiVersion":"v1","resource":"pods","namespace":"a"}],"justification":"j"`},
+		{"a body over 64 KiB", `{"requests":[{"verb":"patch","apiVersion":"apps/v1","resource":"deployments","namespace":"a","name":"d","patchType":"application/merge-patch+json","body":` + string(wideBody) + `}],"justification":"j"`},
 	}
-	if got := reasons(findingsOf(t, e)); len(got) != 1 || got[0] != "Malformed@0" {
-		t.Errorf("findings = %v", got)
+	for _, tt := range tests {
+		for _, explanation := range []string{"", `,"riskExplanation":"Malformed: it can't be avoided."`} {
+			t.Run(fmt.Sprintf("%s/explained=%t", tt.name, explanation != ""), func(t *testing.T) {
+				r := newRig(t)
+				_, e := r.propose(tt.args + explanation + `}`)
+				if e == nil || e.Reason != api.ReasonInvalidArguments || !strings.Contains(e.Message, "proposal format") {
+					t.Fatalf("got %v", e)
+				}
+				if n := len(r.stored()); n != 0 {
+					t.Errorf("%d proposals were created", n)
+				}
+			})
+		}
 	}
 }
 

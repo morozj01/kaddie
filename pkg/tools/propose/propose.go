@@ -171,6 +171,9 @@ func (d Deps) propose(ctx context.Context, c catalog.Call) (catalog.Result, erro
 		return catalog.Result{}, err
 	}
 	findings := proposal.EvaluateStatic(draft, d.Schemas)
+	if e := malformed(findings); e != nil {
+		return catalog.Result{}, e
+	}
 	if len(findings) > 0 {
 		if missing := unaddressed(findings, a.RiskExplanation); len(missing) > 0 {
 			return catalog.Result{}, riskExplanationRequired(findings, missing, a.RiskExplanation != "")
@@ -235,6 +238,35 @@ func unaddressed(findings []proposal.Finding, explanation string) []proposal.Rea
 		}
 	}
 	return out
+}
+
+// malformed refuses a draft that breaks a format rule of base §4.1. Unlike a
+// protection finding, a broken format rule is not a risk a riskExplanation can
+// accept: such a proposal is never created. The details carry every finding,
+// so the model sees the protections it would also have to explain.
+func malformed(findings []proposal.Finding) *api.Error {
+	var broken []proposal.Finding
+	for _, f := range findings {
+		if f.Reason == proposal.Malformed {
+			broken = append(broken, f)
+		}
+	}
+	if len(broken) == 0 {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString("the proposal breaks the proposal format, so it can't be created:\n")
+	for _, f := range broken {
+		where := "the whole proposal"
+		if f.Request != proposal.NoRequest {
+			where = fmt.Sprintf("request %d", f.Request)
+		}
+		fmt.Fprintf(&b, "- %s: %s\n", where, f.Explanation)
+	}
+	b.WriteString("Fix each and resubmit.")
+	e := api.NewError(api.ReasonInvalidArguments, b.String())
+	e.Details = map[string]any{"findings": findings}
+	return e
 }
 
 func riskExplanationRequired(findings []proposal.Finding, missing []proposal.Reason, gaveOne bool) *api.Error {

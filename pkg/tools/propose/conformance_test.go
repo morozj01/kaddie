@@ -14,8 +14,9 @@ import (
 )
 
 // toolsEngine is the engine of kaddie-tools: the findings propose returns for
-// a draft. A proposal propose would create has none. A refusal for findings
-// carries them in its details. Anything else is a failure of the engine.
+// a draft. A proposal propose would create has none. A refusal for findings,
+// for risk or for a broken format, carries them in its details. Anything else
+// is a failure of the engine.
 func toolsEngine(t *testing.T) conformance.Engine {
 	return conformance.Engine{
 		Static: func(p *v1alpha1.SREProposal) []proposal.Finding {
@@ -32,7 +33,7 @@ func toolsEngine(t *testing.T) conformance.Engine {
 			switch {
 			case err == nil:
 				return nil
-			case errors.As(err, &e) && e.Reason == api.ReasonRiskExplanationRequired:
+			case errors.As(err, &e) && (e.Reason == api.ReasonRiskExplanationRequired || e.Reason == api.ReasonInvalidArguments) && e.Details["findings"] != nil:
 				return e.Details["findings"].([]proposal.Finding)
 			}
 			t.Fatalf("propose neither created the proposal nor reported findings: %v", err)
