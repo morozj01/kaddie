@@ -56,7 +56,8 @@ type Deps struct {
 	// the mode or catalog; zero means 500ms.
 	RetryDelay time.Duration
 	// Resume rebuilds an interrupted run before the loop continues; it is
-	// called for every attempt after the first (T5.7).
+	// called for every attempt after the first. Nil means Resume (T5.7);
+	// tests replace it.
 	Resume func(ctx context.Context, r *Run) error
 }
 
@@ -81,6 +82,9 @@ func New(cfg Config, d Deps) (*Agent, error) {
 		if d.Memory, err = SessionMemory(cfg.Context); err != nil {
 			return nil, err
 		}
+	}
+	if d.Resume == nil {
+		d.Resume = Resume
 	}
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
@@ -270,12 +274,15 @@ func (r *Run) run(ctx context.Context) error {
 		return err
 	}
 
-	if r.claim.Attempt > 1 && r.a.Resume != nil {
+	resumed := r.claim.Attempt > 1
+	if resumed {
 		if err := r.a.Resume(ctx, r); err != nil {
 			return r.abandon(ctx, err)
 		}
 	}
-	if r.st.Assembled == nil {
+	// Each attempt records what it assembled: it fetched the catalog and the
+	// live proposals itself.
+	if resumed || r.st.Assembled == nil {
 		if err := r.assembled(ctx); err != nil {
 			return r.abandon(ctx, err)
 		}
@@ -428,6 +435,12 @@ func (r *Run) end(ctx context.Context, outcome session.Outcome, reason, summary 
 }
 
 func (r *Run) loop(ctx context.Context) error {
+	if t := r.lastTurn(); t != nil {
+		// A resumed run's last turn may be the one that ended it.
+		if done, err := r.endAfter(ctx, *t); done {
+			return err
+		}
+	}
 	for {
 		if ctx.Err() != nil {
 			return r.stopped(ctx)
@@ -480,13 +493,29 @@ func (r *Run) loop(ctx context.Context) error {
 				return r.abandon(ctx, err)
 			}
 		}
-		switch {
-		case wrap:
-			return r.end(ctx, session.OutcomeCompleted, wrapReason(r.st.BudgetHit.Budget), orDefault(resp.Text, "The run ended because its "+r.st.BudgetHit.Budget+" budget was spent."))
-		case len(calls) == 0:
-			return r.end(ctx, session.OutcomeCompleted, ReasonDone, orDefault(resp.Text, "The run ended without a summary."))
+		if done, err := r.endAfter(ctx, *r.lastTurn()); done {
+			return err
 		}
 	}
+}
+
+func (r *Run) lastTurn() *Turn {
+	if n := len(r.st.Turns); n > 0 {
+		return &r.st.Turns[n-1]
+	}
+	return nil
+}
+
+// endAfter ends the run when t, its newest turn with every call answered, is
+// the one that finishes it: the wrap-up, or a reply without tool calls.
+func (r *Run) endAfter(ctx context.Context, t Turn) (done bool, err error) {
+	switch {
+	case t.WrapUp:
+		return true, r.end(ctx, session.OutcomeCompleted, wrapReason(r.st.BudgetHit.Budget), orDefault(t.Text, "The run ended because its "+r.st.BudgetHit.Budget+" budget was spent."))
+	case len(t.Calls) == 0:
+		return true, r.end(ctx, session.OutcomeCompleted, ReasonDone, orDefault(t.Text, "The run ended without a summary."))
+	}
+	return false, nil
 }
 
 func orDefault(s, def string) string {
@@ -607,10 +636,7 @@ func recordableArgs(raw json.RawMessage) json.RawMessage {
 // is refused, and record the pair in one batch. During the wrap-up only
 // update_case_file runs (harness §4.3).
 func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) error {
-	call := session.ToolCallData{
-		CallID: c.ID, Tool: cutUTF8(c.Name, maxToolNameBytes), Arguments: c.Arguments,
-		Namespaces: []string{}, Objects: []session.ObjectRef{},
-	}
+	call := newCallData(c)
 	var res session.ToolResultData
 	var extra []Rec
 	entry := r.idx.byName[c.Name]
@@ -632,6 +658,11 @@ func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) er
 			res = refused("This call was refused: " + err.Error() + ".")
 			break
 		}
+		if is, read := proposalTool(c.Name); is && !r.a.cfg.Budgets.ProposalAllowed(r.st.Counters, read) {
+			res = refused(proposalCapRefusal(r.a.cfg.Budgets, read))
+			r.a.Metrics.proposal("Refused", ProposalBudgetReason)
+			break
+		}
 		var done bool
 		var err error
 		if res, extra, done, err = r.execute(ctx, entry, &call, c); err != nil {
@@ -649,6 +680,13 @@ func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) er
 	recs = append(recs, extra...)
 	recs = append(recs, Rec{Type: session.TypeToolResult, Data: res})
 	return r.Append(ctx, recs...)
+}
+
+func newCallData(c session.ToolCallRef) session.ToolCallData {
+	return session.ToolCallData{
+		CallID: c.ID, Tool: cutUTF8(c.Name, maxToolNameBytes), Arguments: c.Arguments,
+		Namespaces: []string{}, Objects: []session.ObjectRef{},
+	}
 }
 
 func (r *Run) toolNames() string {
@@ -686,6 +724,9 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 		return res, nil, false, nil
 	}
 	if cerr != nil {
+		if is, _ := proposalTool(e.def.Name); is {
+			r.a.Metrics.proposalFailed(cerr)
+		}
 		return session.ToolResultData{Outcome: session.ToolOutcomeError, Error: toolError(cerr)}, nil, true, nil
 	}
 	if out.Source != "" {
@@ -697,6 +738,11 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 	call.Namespaces = nonNil(out.Namespaces)
 	call.ClusterWide = out.ClusterWide
 	call.Objects = nonNilObjects(out.Objects)
+	if out.ContentType == api.ContentTypeProposalCreated {
+		res, extra := proposalRecords(out)
+		r.a.Metrics.proposal("Created", "")
+		return res, extra, true, nil
+	}
 	return session.ToolResultData{
 		Outcome: session.ToolOutcomeOk, Content: out.Content,
 		Truncated: out.Truncated, OmittedBytes: out.OmittedBytes,

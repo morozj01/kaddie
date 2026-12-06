@@ -51,6 +51,8 @@ type settings struct {
 	Timeout          time.Duration
 	MaxResultBytes   int
 	MaxArgumentBytes int
+	// ProposalExpiry is proposals.expirySeconds; zero means never.
+	ProposalExpiry time.Duration
 }
 
 type configError struct{ key, problem string }
@@ -102,5 +104,8 @@ func (c *config) resolve() (*settings, error) {
 	case c.Proposals.ExpirySeconds < 0:
 		return nil, bad("proposals.expirySeconds", "must not be negative, got %d", c.Proposals.ExpirySeconds)
 	}
-	return &settings{Timeout: timeout, MaxResultBytes: l.MaxResultBytes, MaxArgumentBytes: l.MaxArgumentBytes}, nil
+	return &settings{
+		Timeout: timeout, MaxResultBytes: l.MaxResultBytes, MaxArgumentBytes: l.MaxArgumentBytes,
+		ProposalExpiry: time.Duration(c.Proposals.ExpirySeconds) * time.Second,
+	}, nil
 }

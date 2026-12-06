@@ -46,6 +46,11 @@ type Handler func(ctx context.Context, c Call) (Result, error)
 type Builtin struct {
 	Def    api.ToolDef
 	Handle Handler
+	// MaxArgumentBytes, when set, replaces the configured per-call argument
+	// cap for this tool. Proposal tools set it: tools.defaults.limits caps
+	// what reaches a source, while a proposal is bounded by the request cap
+	// that fits the largest one (§13.1, base §4.1).
+	MaxArgumentBytes int
 }
 
 // Entry is a Builtin as the catalog holds it.
@@ -55,6 +60,8 @@ type Entry struct {
 	DefHash string
 	Schema  *schema.Schema
 	Handle  Handler
+	// MaxArgumentBytes is the Builtin's own cap; zero means the configured one.
+	MaxArgumentBytes int
 }
 
 // WireNamePattern is §9.2's rule for every wire name.
@@ -104,7 +111,7 @@ func New(builtins []Builtin, unavailable []api.Unavailable) (*Catalog, error) {
 		if err != nil {
 			return nil, err
 		}
-		c.entries[d.WireName] = &Entry{Def: d, DefHash: h, Schema: sch, Handle: b.Handle}
+		c.entries[d.WireName] = &Entry{Def: d, DefHash: h, Schema: sch, Handle: b.Handle, MaxArgumentBytes: b.MaxArgumentBytes}
 		c.tools = append(c.tools, d)
 	}
 	hash, err := Hash(c.tools)

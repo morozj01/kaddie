@@ -69,6 +69,9 @@ var defaultValues = []string{
 	// Deployment of it would hang helm --wait. Tests that need kaddie-tools
 	// build and load the image, then pass tools.enabled=true.
 	"--set", "tools.enabled=false",
+	// Same for the agent: its image is a placeholder until a test installs
+	// the stack (checkpoint5_test.go).
+	"--set", "agent.enabled=false",
 	// The kind clusters have no cert-manager yet, so tests create the TLS
 	// Secrets themselves (implementation plan T6.13).
 	"--set", "tls.mode=existing",

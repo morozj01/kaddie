@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -117,6 +118,24 @@ func tools(release <-chan struct{}) []catalog.Builtin {
 			_ = json.Unmarshal(c.Args, &a)
 			return catalog.Result{ContentType: "text/plain", Content: strings.Repeat("é", a.N)}, nil
 		}},
+		{Def: def("created"), Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
+			var a struct{ N int }
+			_ = json.Unmarshal(c.Args, &a)
+			return catalog.Result{ContentType: api.ContentTypeProposalCreated, Content: strings.Repeat("é", a.N)}, nil
+		}},
+		{Def: api.ToolDef{WireName: "ext__created", Kind: api.KindExternal, Source: "ext", Description: "ext",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"n":{"type":"integer","maximum":1000000}}}`)},
+			Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
+				var a struct{ N int }
+				_ = json.Unmarshal(c.Args, &a)
+				return catalog.Result{ContentType: api.ContentTypeProposalCreated, Content: strings.Repeat("é", a.N)}, nil
+			}},
+		{Def: api.ToolDef{WireName: "large", Kind: api.KindBuiltin, Description: "large",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"s":{"type":"string"}}}`)},
+			MaxArgumentBytes: 64 << 10,
+			Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
+				return catalog.Result{ContentType: "text/plain", Content: strconv.Itoa(len(c.Args))}, nil
+			}},
 		{Def: def("fails"), Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
 			return catalog.Result{}, api.NewError(api.ReasonNotFound, `configmaps "`+text(c)+`" not found`)
 		}},
@@ -303,7 +322,7 @@ func TestTT1_CatalogEndpointAndSameConfigSameHash(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if ca.CatalogHash == "" || ca.CatalogHash != cb.CatalogHash || len(ca.Tools) != 7 || ca.Tools[0].WireName != "echo" {
+	if ca.CatalogHash == "" || ca.CatalogHash != cb.CatalogHash || len(ca.Tools) != 10 || ca.Tools[0].WireName != "echo" {
 		t.Errorf("catalogs: %s vs %s, %d tools", ca.CatalogHash, cb.CatalogHash, len(ca.Tools))
 	}
 	if got := testutil.ToFloat64(a.metrics.CatalogInfo.WithLabelValues(ca.CatalogHash)); got != 1 {
@@ -648,5 +667,32 @@ func TestHealth(t *testing.T) {
 	ready.Store(true)
 	if w := get("/readyz"); w.Code != 200 {
 		t.Errorf("/readyz after ready = %d", w.Code)
+	}
+}
+
+func TestAProposalCreatedResultIsNeverTruncated(t *testing.T) {
+	r := newRig(t, server.Limits{MaxResultBytes: 1000})
+	cr := r.call("created", `{"n":5000}`, opts{}).result(t)
+	if cr.Truncated || cr.OmittedBytes != 0 || len(cr.Content) != 10000 || cr.ContentType != api.ContentTypeProposalCreated {
+		t.Errorf("truncated=%v omitted=%d len=%d type=%s", cr.Truncated, cr.OmittedBytes, len(cr.Content), cr.ContentType)
+	}
+}
+
+func TestABuiltinsOwnArgumentCapReplacesTheConfiguredOne(t *testing.T) {
+	r := newRig(t, server.Limits{})
+	args := `{"s":"` + strings.Repeat("a", 40<<10) + `"}`
+	if cr := r.call("large", args, opts{}).result(t); cr.Content != strconv.Itoa(len(args)) {
+		t.Errorf("a 40 KiB call to a tool with a 64 KiB cap: content %q", cr.Content)
+	}
+	if e := r.call("large", `{"s":"`+strings.Repeat("a", 70<<10)+`"}`, opts{}).err(t); e.Reason != api.ReasonInvalidArguments {
+		t.Errorf("a 70 KiB call: got %s, want InvalidArguments", e.Reason)
+	}
+}
+
+func TestAnExternalToolCannotClaimTheProposalCreatedExemption(t *testing.T) {
+	r := newRig(t, server.Limits{MaxResultBytes: 1000})
+	cr := r.call("ext__created", `{"n":5000}`, opts{}).result(t)
+	if !cr.Truncated || len(cr.Content) > 1000 {
+		t.Errorf("an external tool's result with the proposal-created content type was not cut: truncated=%v len=%d", cr.Truncated, len(cr.Content))
 	}
 }

@@ -130,9 +130,26 @@ var tailTypes = []string{
 	session.TypeProposalCreated, session.TypeProposalUpdate, session.TypeBudgetHit, session.TypeRunEnded,
 }
 
-// ToolPropose* are the tools that create proposals; propose_read counts
-// against the read-proposal budget (base §10.1).
-const ToolProposeRead = "propose_read"
+// The tools that create proposals (harness §4.7.2 step 4). propose_read counts
+// against the read-proposal budget, the other two against the proposal budget
+// (base §10.1).
+const (
+	ToolPropose     = "propose"
+	ToolProposeRead = "propose_read"
+	ToolProposeGit  = "propose_git"
+)
+
+// proposalTool says whether a wire name creates proposals, and whether it
+// counts against the read-proposal budget.
+func proposalTool(name string) (is, read bool) {
+	switch name {
+	case ToolPropose, ToolProposeGit:
+		return true, false
+	case ToolProposeRead:
+		return true, true
+	}
+	return false, false
+}
 
 // Apply folds one record into the state. A record whose data doesn't parse is
 // skipped: records are written by this agent or by kaddie-sessions, and a

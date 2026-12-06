@@ -1,15 +1,25 @@
 package agent
 
-import "github.com/prometheus/client_golang/prometheus"
+import (
+	"errors"
 
-// Metrics are kaddie-agent's Prometheus metrics (base §9.5). The proposal
-// metrics arrive with the propose relay. A nil *Metrics records nothing.
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/morozj01/kaddie/pkg/tools/api"
+)
+
+// Metrics are kaddie-agent's Prometheus metrics (base §9.5). A nil *Metrics
+// records nothing. kaddie_agent_proposals_high_risk_total and
+// kaddie_agent_reads_forbidden_total are not here yet: they need the findings
+// and the 403 reason kaddie-tools reports.
 type Metrics struct {
-	Sessions    *prometheus.CounterVec
-	LLMRequests *prometheus.CounterVec
-	LLMTokens   *prometheus.CounterVec
-	ToolCalls   *prometheus.CounterVec
-	Mode        *prometheus.GaugeVec
+	Sessions         *prometheus.CounterVec
+	LLMRequests      *prometheus.CounterVec
+	LLMTokens        *prometheus.CounterVec
+	ToolCalls        *prometheus.CounterVec
+	Mode             *prometheus.GaugeVec
+	Proposals        *prometheus.CounterVec
+	ProposalsRefused *prometheus.CounterVec
 }
 
 // NewMetrics registers the metrics on reg.
@@ -27,11 +37,17 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		ToolCalls: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kaddie_agent_tool_calls_total", Help: "Tool calls, by tool and outcome (Ok, Error, Refused, Interrupted).",
 		}, []string{"tool", "outcome"}),
+		Proposals: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaddie_agent_proposals_total", Help: "Proposal calls, by outcome (Created, Refused, Error).",
+		}, []string{"outcome"}),
+		ProposalsRefused: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaddie_agent_proposals_refused_total", Help: "Proposals refused, by reason: kaddie-tools' (Duplicate, RiskExplanationRequired, ...) or ProposalBudget.",
+		}, []string{"reason"}),
 		Mode: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "kaddie_control_mode", Help: "1 for the control mode kaddie-tools last reported.",
 		}, []string{"mode"}),
 	}
-	reg.MustRegister(m.Sessions, m.LLMRequests, m.LLMTokens, m.ToolCalls, m.Mode)
+	reg.MustRegister(m.Sessions, m.LLMRequests, m.LLMTokens, m.ToolCalls, m.Mode, m.Proposals, m.ProposalsRefused)
 	return m
 }
 
@@ -64,4 +80,26 @@ func (m *Metrics) mode(mode string) {
 	}
 	m.Mode.Reset()
 	m.Mode.WithLabelValues(mode).Set(1)
+}
+
+// proposal counts a proposal call; reason is set for a refusal.
+func (m *Metrics) proposal(outcome, reason string) {
+	if m == nil {
+		return
+	}
+	m.Proposals.WithLabelValues(outcome).Inc()
+	if reason != "" {
+		m.ProposalsRefused.WithLabelValues(reason).Inc()
+	}
+}
+
+// proposalFailed counts a proposal call kaddie-tools did not serve: a refusal
+// it named, or any other failure.
+func (m *Metrics) proposalFailed(err error) {
+	var apiErr *api.Error
+	if errors.As(err, &apiErr) {
+		m.proposal("Refused", apiErr.Reason)
+		return
+	}
+	m.proposal("Error", "")
 }

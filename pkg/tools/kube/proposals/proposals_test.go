@@ -173,3 +173,30 @@ func TestOpenReadProposalsSkipsActedOnOnes(t *testing.T) {
 		t.Errorf("open read proposals = %+v", got)
 	}
 }
+
+func TestList_ViewCarriesUIDCreationTimestampAndTheSpecsEvidence(t *testing.T) {
+	at := time.Unix(5000, 0)
+	p := apiProposal("p1", "ses_a", "run_1", "j", at)
+	p.UID = "9f1c-uid"
+	p.Spec.Evidence = []v1alpha1.EvidenceRef{{APIGroup: "apps", Kind: "Deployment", Namespace: "a", Name: "api"}}
+	for _, by := range []struct {
+		by server.ProposalBy
+		id string
+	}{{server.BySession, "ses_a"}, {server.ByRun, "run_1"}} {
+		got, err := store(t, tagger{}, p).List(context.Background(), by.by, by.id)
+		if err != nil || len(got.Items) != 1 {
+			t.Fatalf("%s: %+v, %v", by.by, got, err)
+		}
+		v := got.Items[0]
+		var spec struct {
+			Evidence []v1alpha1.EvidenceRef `json:"evidence"`
+			RunID    string                 `json:"runId"`
+		}
+		if err := json.Unmarshal(v.Spec, &spec); err != nil {
+			t.Fatal(err)
+		}
+		if v.UID != "9f1c-uid" || !v.CreationTimestamp.Equal(at) || len(spec.Evidence) != 1 || spec.Evidence[0].Name != "api" || spec.RunID != "run_1" {
+			t.Errorf("%s: view = %+v, spec = %s", by.by, v, v.Spec)
+		}
+	}
+}
