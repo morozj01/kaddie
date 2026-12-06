@@ -14,10 +14,10 @@ var certificateSamples = []string{
 	"certificate-kaddie-sessions-tls.yaml",
 }
 
-// TestT613_CertManagerRequired: in the default mode, rendering for a cluster
+// TestT53_CertManagerRequired: in the default mode, rendering for a cluster
 // without cert-manager.io/v1 fails naming cert-manager and renders nothing;
 // tls.mode=existing renders there and renders no cert-manager object.
-func TestT613_CertManagerRequired(t *testing.T) {
+func TestT53_CertManagerRequired(t *testing.T) {
 	out, err := helmTemplateNoCertManager(chartDir)
 	if err == nil {
 		t.Fatalf("rendered %d bytes without cert-manager.io/v1, want a failure", len(out))
@@ -40,10 +40,10 @@ func TestT613_CertManagerRequired(t *testing.T) {
 	}
 }
 
-// TestT613_CertificatesMatchSamples: the default mode renders the Issuers and
+// TestTLS_CertificatesMatchSamples: the default mode renders the Issuers and
 // Certificates of yaml-samples/certificates/, and the serving certificate of
 // a component only when the component is enabled.
-func TestT613_CertificatesMatchSamples(t *testing.T) {
+func TestTLS_CertificatesMatchSamples(t *testing.T) {
 	objs := render(t, chartDir)
 	for _, file := range certificateSamples {
 		want := sample(t, "certificates", file)
@@ -69,9 +69,9 @@ func TestT613_CertificatesMatchSamples(t *testing.T) {
 	}
 }
 
-// TestT613_RenderIsDeterministic: the chart generates no key material, so two
+// TestTLS_RenderIsDeterministic: the chart generates no key material, so two
 // renders with the same values are identical.
-func TestT613_RenderIsDeterministic(t *testing.T) {
+func TestTLS_RenderIsDeterministic(t *testing.T) {
 	gitopsModes(t, func(t *testing.T, _ bool, args []string) {
 		first, err := helmTemplate(chartDir, args...)
 		if err != nil {
@@ -87,9 +87,9 @@ func TestT613_RenderIsDeterministic(t *testing.T) {
 	})
 }
 
-// TestT613_NoPodMountsTheCAKey: kaddie-sessions mounts only its own serving
+// TestTLS_NoPodMountsTheCAKey: kaddie-sessions mounts only its own serving
 // Secret, never kaddie-ca, whose tls.key only cert-manager reads.
-func TestT613_NoPodMountsTheCAKey(t *testing.T) {
+func TestTLS_NoPodMountsTheCAKey(t *testing.T) {
 	spec := podSpec(t, sessionsDeployment(t))
 	vols := secretVolumes(spec)
 	if vols["tls"] != "kaddie-sessions-tls" {
