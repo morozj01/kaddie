@@ -113,7 +113,9 @@ type Error struct {
 	RetryAfter time.Duration
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("kaddie-sessions %s (HTTP %d): %s", e.Code, e.Status, e.Message) }
+func (e *Error) Error() string {
+	return fmt.Sprintf("kaddie-sessions %s (HTTP %d): %s", e.Code, e.Status, e.Message)
+}
 
 // Code reports the Session Store §7.2 code of err, or "" when err isn't an *Error.
 func Code(err error) string {
