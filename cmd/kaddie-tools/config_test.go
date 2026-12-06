@@ -173,3 +173,16 @@ func TestRun_ExitCodes(t *testing.T) {
 		}
 	})
 }
+
+func TestConfig_ProposalExpiryIsSeconds(t *testing.T) {
+	cfg := chartConfig(t)
+	st, err := loadSettings(writeConfig(t, cfg))
+	if err != nil || st.ProposalExpiry != 0 {
+		t.Fatalf("the default expiry = %v, %v; want never", st.ProposalExpiry, err)
+	}
+	set(cfg, "proposals.expirySeconds", 3600)
+	st, err = loadSettings(writeConfig(t, cfg))
+	if err != nil || st.ProposalExpiry != time.Hour {
+		t.Fatalf("expiry = %v, %v; want 1h", st.ProposalExpiry, err)
+	}
+}

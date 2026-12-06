@@ -138,3 +138,43 @@ func TestPatchPassesReadRole(t *testing.T) {
 		})
 	}
 }
+
+func TestPatchesAgentReadRole(t *testing.T) {
+	patch := func(mod func(*v1alpha1.RequestFields)) v1alpha1.APIRequest {
+		f := v1alpha1.RequestFields{
+			Verb: v1alpha1.RequestVerbPatch, APIVersion: "rbac.authorization.k8s.io/v1", Resource: "clusterroles",
+			Name: "kaddie-agent-read", PatchType: v1alpha1.PatchTypeJSONPatch, Body: `[{"op":"remove","path":"/rules/0"}]`,
+		}
+		if mod != nil {
+			mod(&f)
+		}
+		return v1alpha1.APIRequest{RequestFields: f}
+	}
+	tests := []struct {
+		name string
+		reqs []v1alpha1.APIRequest
+		want bool
+	}{
+		{"the read-role patch", []v1alpha1.APIRequest{patch(nil)}, true},
+		{"a patch that breaks the read-role rule is still that shape", []v1alpha1.APIRequest{patch(func(f *v1alpha1.RequestFields) {
+			f.Body = `[{"op":"add","path":"/rules/-","value":{"apiGroups":[""],"resources":["secrets"],"verbs":["get"]}}]`
+		})}, true},
+		{"two requests", []v1alpha1.APIRequest{patch(nil), patch(nil)}, false},
+		{"another role", []v1alpha1.APIRequest{patch(func(f *v1alpha1.RequestFields) { f.Name = "cluster-admin" })}, false},
+		{"a delete of the role", []v1alpha1.APIRequest{patch(func(f *v1alpha1.RequestFields) { f.Verb, f.PatchType, f.Body = v1alpha1.RequestVerbDelete, "", "" })}, false},
+		{"a subresource", []v1alpha1.APIRequest{patch(func(f *v1alpha1.RequestFields) { f.Subresource = "status" })}, false},
+		{"a Role of that name", []v1alpha1.APIRequest{patch(func(f *v1alpha1.RequestFields) { f.Resource, f.Namespace = "roles", "kaddie-system" })}, false},
+		{"a malformed address", []v1alpha1.APIRequest{patch(func(f *v1alpha1.RequestFields) { f.Resource = "clusterroles/" })}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &v1alpha1.SREProposal{Spec: v1alpha1.SREProposalSpec{Type: v1alpha1.ProposalTypeAPI, API: &v1alpha1.APIProposal{Requests: tt.reqs}}}
+			if got := PatchesAgentReadRole(p); got != tt.want {
+				t.Errorf("PatchesAgentReadRole = %v, want %v", got, tt.want)
+			}
+		})
+	}
+	if PatchesAgentReadRole(&v1alpha1.SREProposal{Spec: v1alpha1.SREProposalSpec{Type: v1alpha1.ProposalTypeGit}}) {
+		t.Error("a Git proposal is not the read-role patch")
+	}
+}
