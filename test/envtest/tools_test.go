@@ -154,10 +154,10 @@ type toolsRig struct {
 	catalog   api.Catalog
 }
 
-// newToolsRig runs the real kaddie-tools assembly with the identity
+// buildTools assembles the real kaddie-tools with the identity
 // system:serviceaccount:kaddie-system:kaddie-tools, whose rights are the two
-// ClusterRoles above, against the envtest API server.
-func newToolsRig(t *testing.T) *toolsRig {
+// ClusterRoles above, against the envtest API server. It doesn't run it.
+func buildTools(t *testing.T) (*app.App, *syncBuffer) {
 	t.Helper()
 	for _, sa := range []string{"kaddie-agent", "kaddie-ui", "kaddie-tools"} {
 		ensureServiceAccount(t, systemNamespace, sa)
@@ -185,19 +185,33 @@ func newToolsRig(t *testing.T) *toolsRig {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return a, logs
+}
+
+func readyz(a *app.App) (int, string) {
+	rec := httptest.NewRecorder()
+	a.Server.Health().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	return rec.Code, rec.Body.String()
+}
+
+func runTools(t *testing.T, a *app.App) {
+	t.Helper()
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() { defer close(done); _ = a.Run(runCtx) }()
 	t.Cleanup(func() { cancel(); <-done })
+}
 
+// newToolsRig runs the assembly of buildTools and serves it over HTTP.
+func newToolsRig(t *testing.T) *toolsRig {
+	t.Helper()
+	a, logs := buildTools(t)
+	runTools(t, a)
 	srv := httptest.NewServer(a.Server.Handler())
 	t.Cleanup(srv.Close)
-	health := a.Server.Health()
 	eventually(t, "readyz", func() error {
-		rec := httptest.NewRecorder()
-		health.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
-		if rec.Code != http.StatusOK {
-			return fmt.Errorf("readyz %d: %s", rec.Code, rec.Body.String())
+		if code, body := readyz(a); code != http.StatusOK {
+			return fmt.Errorf("readyz %d: %s", code, body)
 		}
 		return nil
 	})
@@ -507,6 +521,26 @@ func TestTools_AttributionAndRedaction(t *testing.T) {
 			t.Errorf("limit 101: %v", e)
 		}
 	})
+}
+
+func TestTools_TT4_ReadyOnlyAfterTheConfigIsReadAndTheFirstSnapshotExists(t *testing.T) {
+	a, _ := buildTools(t)
+	if code, _ := readyz(a); code != http.StatusServiceUnavailable {
+		t.Fatalf("readyz before anything ran: %d, want 503", code)
+	}
+	if a.Discovery.Ready() {
+		t.Fatal("discovery is ready before it ran")
+	}
+	runTools(t, a)
+	eventually(t, "readyz", func() error {
+		if code, body := readyz(a); code != http.StatusOK {
+			return fmt.Errorf("readyz %d: %s", code, body)
+		}
+		return nil
+	})
+	if !a.Discovery.Ready() {
+		t.Error("ready, but discovery has no snapshot")
+	}
 }
 
 func TestTools_DescribeABuiltInType(t *testing.T) {
