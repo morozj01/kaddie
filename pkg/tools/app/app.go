@@ -34,8 +34,13 @@ import (
 	"github.com/morozj01/kaddie/pkg/redact"
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 	"github.com/morozj01/kaddie/pkg/tools/kube/discovery"
+	"github.com/morozj01/kaddie/pkg/tools/kube/events"
+	"github.com/morozj01/kaddie/pkg/tools/kube/logs"
+	kubemetrics "github.com/morozj01/kaddie/pkg/tools/kube/metrics"
 	"github.com/morozj01/kaddie/pkg/tools/kube/objects"
 	"github.com/morozj01/kaddie/pkg/tools/kube/proposals"
+	"github.com/morozj01/kaddie/pkg/tools/kube/protections"
+	"github.com/morozj01/kaddie/pkg/tools/kube/topology"
 	"github.com/morozj01/kaddie/pkg/tools/server"
 )
 
@@ -151,6 +156,11 @@ func New(cfg Config) (*App, error) {
 		Text:    red,
 	})
 	builtins = append(builtins, objects.Tools(objects.Deps{Dynamic: dyn, Types: svc, Redactor: red})...)
+	builtins = append(builtins, events.Tools(events.Deps{Events: events.KubeLister{Client: kube}, Types: svc, Redactor: red})...)
+	builtins = append(builtins, logs.Tools(logs.Deps{Source: logs.KubeSource{Client: kube}, Types: svc, Redactor: red, MaxResultBytes: cfg.Limits.MaxResultBytes})...)
+	builtins = append(builtins, topology.Tools(topology.Deps{Dynamic: dyn, Types: svc, Redactor: red})...)
+	builtins = append(builtins, kubemetrics.Tools(kubemetrics.Deps{Dynamic: dyn, Types: svc, Redactor: red})...)
+	builtins = append(builtins, protections.Tools()...)
 	cat, err := catalog.New(builtins, nil)
 	if err != nil {
 		return nil, fmt.Errorf("catalog: %w", err)
