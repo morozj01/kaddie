@@ -1,0 +1,8 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: kaddie-ca
+  namespace: kaddie-system
+spec:
+  ca:
+    secretName: kaddie-ca

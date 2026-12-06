@@ -1,0 +1,19 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kaddie-ca
+  namespace: kaddie-system
+spec:
+  isCA: true
+  commonName: kaddie-ca
+  secretName: kaddie-ca
+  duration: 87600h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: kaddie-selfsigned
+    kind: Issuer
+    group: cert-manager.io

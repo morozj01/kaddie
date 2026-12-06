@@ -23,6 +23,8 @@ import (
 // minKube is the minimum supported Kubernetes version (base §13).
 const minKube = "1.28.0"
 
+const certManagerAPI = "cert-manager.io/v1"
+
 var chartDir = testutil.Path("charts", "kaddie")
 
 // render runs helm template on dir with the given extra arguments and
@@ -36,7 +38,13 @@ func render(t *testing.T, dir string, args ...string) []*unstructured.Unstructur
 	return decode(t, out)
 }
 
+// helmTemplate renders for a cluster that serves cert-manager, which the
+// default tls.mode requires (T6.13).
 func helmTemplate(dir string, args ...string) ([]byte, error) {
+	return helmTemplateNoCertManager(dir, append([]string{"--api-versions", certManagerAPI}, args...)...)
+}
+
+func helmTemplateNoCertManager(dir string, args ...string) ([]byte, error) {
 	full := append([]string{"template", "kaddie", dir, "--kube-version", minKube}, args...)
 	// A later --kube-version wins, so callers can override the default.
 	cmd := exec.Command("helm", full...)

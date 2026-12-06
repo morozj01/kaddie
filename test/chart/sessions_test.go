@@ -438,12 +438,8 @@ func TestSessionsArgsPortsAndProbes(t *testing.T) {
 	}
 }
 
-func TestSessionsTLSSecretAndNoWebhookObjects(t *testing.T) {
-	spec := podSpec(t, sessionsDeployment(t, "--set", "sessions.tls.secretName=my-tls"))
-	tls := volumeNamed(spec, "tls")["secret"].(map[string]any)
-	if tls["secretName"] != "my-tls" {
-		t.Errorf("tls secret = %v", tls)
-	}
+func TestSessionsNoWebhookObjects(t *testing.T) {
+	spec := podSpec(t, sessionsDeployment(t))
 	if volumeNamed(spec, "webhook-kaddie-webhook-alertmanager") != nil {
 		t.Error("a webhook Secret is mounted")
 	}
@@ -594,6 +590,7 @@ func TestSessionsEnabledGatesOnlyTheWorkload(t *testing.T) {
 		{"ConfigMap", "kaddie-sessions"},
 		{"NetworkPolicy", "kaddie-sessions"},
 		{"PersistentVolumeClaim", "kaddie-sessions-store"},
+		{"Certificate", "kaddie-sessions-tls"},
 	}
 	on := render(t, chartDir)
 	off := render(t, chartDir, "--set", "sessions.enabled=false")

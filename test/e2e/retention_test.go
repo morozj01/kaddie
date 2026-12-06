@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
@@ -86,7 +87,30 @@ func requireCreatesSucceedAgain(t *testing.T, tools client.Client, freed int) {
 	if err != nil {
 		t.Fatalf("after retention freed %d slots, %d creates succeeded: %v", freed, created, err)
 	}
+	waitQuotaCountsAll(t)
 	requireQuotaRefusal(t, tools)
+}
+
+// waitQuotaCountsAll waits until the quota's used count equals the stored
+// proposals. After deletes the quota controller recounts from its informer
+// cache, and a recount from a stale cache can briefly set used below the real
+// count, which admits one create past the limit.
+func waitQuotaCountsAll(t *testing.T) {
+	t.Helper()
+	res := corev1.ResourceName("count/sreproposals.kaddie.org")
+	var used, stored int64
+	err := wait.PollUntilContextTimeout(ctx, 500*time.Millisecond, time.Minute, true, func(ctx context.Context) (bool, error) {
+		q := &corev1.ResourceQuota{}
+		if err := admin.Get(ctx, client.ObjectKey{Namespace: systemNamespace, Name: "kaddie-proposals"}, q); err != nil {
+			return false, err
+		}
+		u := q.Status.Used[res]
+		used, stored = u.Value(), int64(len(existing(t)))
+		return used == stored, nil
+	})
+	if err != nil {
+		t.Fatalf("the proposal quota counts %d used, but %d proposals are stored: %v", used, stored, err)
+	}
 }
 
 func existing(t *testing.T) map[string]*v1.SREProposal {

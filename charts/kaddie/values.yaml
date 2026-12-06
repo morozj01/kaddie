@@ -27,6 +27,20 @@ agentRead:
   # for example {group: cert-manager.io, resource: certificates}.
   extraResources: []
 
+tls:
+  # Where the in-cluster serving certificates come from (implementation plan
+  # T6.13). Each component mounts its Secret by a fixed name, for example
+  # kaddie-sessions-tls at /var/run/secrets/kaddie/tls.
+  #   certManager: the chart renders a self-signed Issuer, the CA Certificate
+  #     kaddie-ca, a CA Issuer and one Certificate per server; cert-manager
+  #     issues and renews the Secrets. Rendering fails when the cluster
+  #     doesn't serve cert-manager.io/v1; renderers without a live cluster
+  #     pass --api-versions cert-manager.io/v1.
+  #   existing: the chart renders no cert-manager object. The deployer
+  #     creates one kubernetes.io/tls Secret per server, each with ca.crt,
+  #     and kaddie-ca holding only ca.crt.
+  mode: certManager
+
 proposals:
   # Hard limit on stored SREProposal objects in kaddie-system (base §6.1).
   quota: 1000
@@ -52,10 +66,6 @@ sessions:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
   terminationGracePeriodSeconds: 45
-  tls:
-    # Installer-supplied kubernetes.io/tls Secret mounted at
-    # /var/run/secrets/kaddie/tls.
-    secretName: kaddie-sessions-tls
   networkPolicy:
     # Where the kube-apiserver is reachable from the pod. The default allows
     # any address on the usual API ports: narrow it to the control plane.
