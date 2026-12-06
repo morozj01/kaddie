@@ -92,6 +92,21 @@ const (
 	nameFragment = `"type":"string","minLength":1,"maxLength":253`
 )
 
+// Patterns for a request's address. They mirror proposal's addressOf, so a
+// request it would call invalid is refused here as InvalidArguments instead of
+// reaching the rule engine as a request with no target. The schema compiler
+// uses RE2, so a name that is neither "." nor ".." is spelled out by its
+// leading dots. The strings are JSON, so a regexp "\\." is written with two backslashes.
+const (
+	dnsLabel   = `[a-z0-9]([-a-z0-9]*[a-z0-9])?`
+	dnsLabel35 = `[a-z]([-a-z0-9]*[a-z0-9])?`
+
+	apiVersionPattern = `^(v1|` + dnsLabel + `(\\.` + dnsLabel + `)*/` + dnsLabel35 + `)$`
+	segmentPattern    = `^` + dnsLabel + `$`
+	optSegmentPattern = `^(` + dnsLabel + `)?$`
+	namePattern       = `^([^/%.][^/%]*|\\.[^/%.][^/%]*|\\.\\.[^/%.][^/%]*|\\.\\.\\.[^/%]*)?$`
+)
+
 // Tools returns propose and get_proposal in catalog order.
 func Tools(d Deps) []catalog.Builtin {
 	return []catalog.Builtin{
@@ -103,11 +118,11 @@ func Tools(d Deps) []catalog.Builtin {
 					`"requests":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","additionalProperties":false,` +
 					`"properties":{` +
 					`"verb":{"enum":["create","patch","delete"]},` +
-					`"apiVersion":{"type":"string","minLength":1,"maxLength":253,"description":"group/version, or v1 for the core group"},` +
-					`"resource":{"type":"string","minLength":1,"maxLength":253,"description":"plural resource name"},` +
-					`"subresource":{"type":"string","maxLength":63},` +
-					`"namespace":{"type":"string","maxLength":63,"description":"empty for cluster-scoped resources"},` +
-					`"name":{"type":"string","maxLength":253,"description":"required for patch and delete"},` +
+					`"apiVersion":{"type":"string","minLength":1,"maxLength":253,"pattern":"` + apiVersionPattern + `","description":"group/version, or v1 for the core group"},` +
+					`"resource":{"type":"string","minLength":1,"maxLength":253,"pattern":"` + segmentPattern + `","description":"plural resource name"},` +
+					`"subresource":{"type":"string","maxLength":63,"pattern":"` + optSegmentPattern + `"},` +
+					`"namespace":{"type":"string","maxLength":63,"pattern":"` + optSegmentPattern + `","description":"empty for cluster-scoped resources"},` +
+					`"name":{"type":"string","maxLength":253,"pattern":"` + namePattern + `","description":"required for patch and delete"},` +
 					`"patchType":{"enum":["application/json-patch+json","application/merge-patch+json","application/strategic-merge-patch+json"],"description":"patch only"},` +
 					`"body":{"type":"string","maxLength":65536,"description":"JSON string: the object (create) or the patch document (patch)"}},` +
 					`"required":["verb","apiVersion","resource"]}},` +

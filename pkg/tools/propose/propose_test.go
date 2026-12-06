@@ -23,6 +23,7 @@ import (
 	"github.com/morozj01/kaddie/pkg/tools/api"
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 	"github.com/morozj01/kaddie/pkg/tools/propose"
+	toolschema "github.com/morozj01/kaddie/pkg/tools/schema"
 )
 
 const ns = "kaddie-system"
@@ -466,12 +467,76 @@ func TestAnExplanationWithNoFindingsIsStoredAsIs(t *testing.T) {
 
 func TestMalformedDraftIsAFindingNotARejectionOfRisk(t *testing.T) {
 	r := newRig(t)
-	_, e := r.propose(`{"requests":[{"verb":"delete","apiVersion":"v1","resource":"pods/","namespace":"a","name":"x"}],"justification":"j"}`)
+	_, e := r.propose(`{"requests":[{"verb":"delete","apiVersion":"v1","resource":"pods","namespace":"a"}],"justification":"j"}`)
 	if e == nil || e.Reason != api.ReasonRiskExplanationRequired {
 		t.Fatalf("got %v", e)
 	}
 	if got := reasons(findingsOf(t, e)); len(got) != 1 || got[0] != "Malformed@0" {
 		t.Errorf("findings = %v", got)
+	}
+}
+
+// A request address that proposal.addressOf calls invalid has no target, so no
+// protection would be evaluated for it. The input schema refuses it up front,
+// and the server answers a schema violation with InvalidArguments.
+func (r *rig) validate(args string) error {
+	r.t.Helper()
+	cat, err := catalog.New([]catalog.Builtin{r.tools["propose"]}, nil)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	e, _ := cat.Entry("propose")
+	return e.Schema.Validate(json.RawMessage(args), api.MaxRequestBytes)
+}
+
+func TestRequestAddressesProposalCallsInvalidAreInvalidArguments(t *testing.T) {
+	tests := []struct {
+		name, fields string
+	}{
+		{"resource with a dot-dot segment", `"apiVersion":"v1","resource":"x/../secrets"`},
+		{"resource with a trailing slash", `"apiVersion":"v1","resource":"pods/"`},
+		{"resource in upper case", `"apiVersion":"v1","resource":"Pods"`},
+		{"subresource that walks to another object", `"apiVersion":"v1","resource":"pods","subresource":"../../kube-system/secrets/db"`},
+		{"subresource with a slash", `"apiVersion":"v1","resource":"pods","subresource":"a/b"`},
+		{"apiVersion without a version", `"apiVersion":"apps","resource":"deployments"`},
+		{"apiVersion with two slashes", `"apiVersion":"apps/v1/x","resource":"deployments"`},
+		{"apiVersion with a numeric version", `"apiVersion":"apps/1","resource":"deployments"`},
+		{"apiVersion with a bad group", `"apiVersion":"Apps/v1","resource":"deployments"`},
+		{"namespace that is not a label", `"apiVersion":"v1","resource":"pods","namespace":"a.b"`},
+		{"namespace with a slash", `"apiVersion":"v1","resource":"pods","namespace":"a/b"`},
+		{"name with a slash", `"apiVersion":"v1","resource":"pods","name":"a/b"`},
+		{"name with a percent", `"apiVersion":"v1","resource":"pods","name":"a%2Fb"`},
+		{"name of one dot", `"apiVersion":"v1","resource":"pods","name":"."`},
+		{"name of two dots", `"apiVersion":"v1","resource":"pods","name":".."`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t)
+			err := r.validate(`{"requests":[{"verb":"delete",` + tt.fields + `}],"justification":"j"}`)
+			var se *toolschema.Error
+			if !errors.As(err, &se) {
+				t.Fatalf("got %v, want a schema violation", err)
+			}
+		})
+	}
+}
+
+func TestRequestAddressesProposalCallsValidAreAccepted(t *testing.T) {
+	tests := []struct{ name, fields string }{
+		{"core group", `"apiVersion":"v1","resource":"pods","subresource":"status","namespace":"a-1","name":"web.1"`},
+		{"named group", `"apiVersion":"rbac.authorization.k8s.io/v1","resource":"clusterroles","name":"x"`},
+		{"beta version", `"apiVersion":"autoscaling/v2beta1","resource":"horizontalpodautoscalers","namespace":"a","name":"x"`},
+		{"name starting with dots", `"apiVersion":"v1","resource":"configmaps","namespace":"a","name":"..data"`},
+		{"name of three dots", `"apiVersion":"v1","resource":"configmaps","namespace":"a","name":"..."`},
+		{"no name", `"apiVersion":"v1","resource":"pods","namespace":"a"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t)
+			if err := r.validate(`{"requests":[{"verb":"delete",` + tt.fields + `}],"justification":"j"}`); err != nil {
+				t.Fatalf("refused by the schema: %v", err)
+			}
+		})
 	}
 }
 
