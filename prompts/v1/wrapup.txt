@@ -1,0 +1,1 @@
+The run's <budget> budget is spent. Do not call any tool except update_case_file; any other call will be refused. If your case file needs it, update it now. Then write your summary for a person, as REPORTING describes.
