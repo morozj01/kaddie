@@ -58,6 +58,10 @@ IMAGE_TAG  ?= $(VERSION)
 COMPONENT  ?=
 IMAGE      = $(IMAGE_REPO)/$(COMPONENT):$(IMAGE_TAG)
 
+WEB_DIR      := web
+WEB_EMBED    := cmd/kaddie-ui/dist
+WEB_MODULES  := $(WEB_DIR)/node_modules/.package-lock.json
+
 ##@ General
 
 .PHONY: help
@@ -89,9 +93,24 @@ fmt: $(GOLANGCI_LINT) ## Format Go code.
 	$(GOLANGCI_LINT) fmt ./...
 
 .PHONY: lint
-lint: $(GOLANGCI_LINT) ## Run golangci-lint (and ESLint for web/ once it exists).
+lint: $(GOLANGCI_LINT) ## Run golangci-lint, and ESLint for web/ when its node_modules are installed (make test-spa always does).
 	$(GOLANGCI_LINT) run ./...
-	@if [ -f web/package.json ]; then (cd web && npm run lint); fi
+	@if [ -d $(WEB_DIR)/node_modules ]; then (cd $(WEB_DIR) && npm run lint); fi
+
+.PHONY: web
+web: ## Build the SPA and copy it into cmd/kaddie-ui/dist (overwrites the placeholder index.html).
+	cd $(WEB_DIR) && npm ci && npm run build
+	rm -rf $(WEB_EMBED)
+	mkdir -p $(WEB_EMBED)
+	cp -R $(WEB_DIR)/dist/. $(WEB_EMBED)/
+
+.PHONY: web-clean
+web-clean: ## Remove the SPA build from cmd/kaddie-ui/dist and restore the placeholder index.html.
+	git clean -fdXq -- $(WEB_EMBED)
+	git checkout -- $(WEB_EMBED)/index.html
+
+$(WEB_MODULES): $(WEB_DIR)/package.json $(WEB_DIR)/package-lock.json
+	cd $(WEB_DIR) && npm ci
 
 .PHONY: tidy
 tidy: ## Run go mod tidy.
@@ -133,6 +152,12 @@ e2e: ## Run kind e2e tests (cluster from kind-up). FOCUS=T6,T43 narrows them.
 traceability: ## Check test/TRACEABILITY.md against the tests that claim spec IDs.
 	go run ./hack/traceability
 
+##@ SPA
+
+.PHONY: test-spa
+test-spa: $(WEB_MODULES) ## Lint, typecheck, unit-test and build the SPA, then check the build against the CSP.
+	cd $(WEB_DIR) && npm run lint && npm run typecheck && npm test && npm run build && npm run check-csp
+
 ##@ Clusters
 
 .PHONY: kind-up
@@ -144,7 +169,7 @@ kind-down: ## Delete the e2e kind cluster and the mock OIDC issuer.
 	bash test/infra/kind-down.sh "$(KIND_CLUSTER)"
 
 .PHONY: image
-image: ## Build a component image. COMPONENT=kaddie-sessions (a cmd/ directory name).
+image: $(if $(filter kaddie-ui,$(COMPONENT)),web) ## Build a component image. COMPONENT=kaddie-sessions (a cmd/ directory name); kaddie-ui builds the SPA first.
 	@test -n "$(COMPONENT)" || { echo "COMPONENT is required, e.g. make image COMPONENT=kaddie-sessions" >&2; exit 2; }
 	docker build -f build/Dockerfile --build-arg COMPONENT=$(COMPONENT) \
 	  --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE) .

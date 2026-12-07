@@ -1,0 +1,114 @@
+{{- if .Values.ui.enabled }}
+{{- include "kaddie.ui.validate" . -}}
+{{- $u := .Values.ui -}}
+{{- $paths := include "kaddie.ui.mountPaths" . | fromJson -}}
+{{- $podTLS := include "kaddie.ui.podTLS" . -}}
+{{- $port := include "kaddie.ui.portName" . -}}
+{{- $restricted := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaddie-ui
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.ui.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $u.replicas }}
+  selector:
+    matchLabels:
+      {{- include "kaddie.ui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kaddie.ui.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/kaddie-ui/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: kaddie-ui
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $u.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "kaddie.ui.selectorLabels" . | nindent 14 }}
+      containers:
+        - name: kaddie-ui
+          image: {{ include "kaddie.sessions.imageRef" (dict "name" "ui.image" "image" $u.image) }}
+          imagePullPolicy: {{ $u.imagePullPolicy }}
+          args:
+            - --config={{ $paths.config }}/config.yaml
+          ports:
+            - { name: {{ $port }}, containerPort: 8443 }
+            - { name: metrics, containerPort: 9090 }
+          # Fails until the issuer, kube-apiserver, kaddie-sessions and the
+          # projected token check out (ui §4.5).
+          readinessProbe:
+            httpGet: { path: /readyz, port: {{ $port }}, scheme: {{ if $podTLS }}HTTPS{{ else }}HTTP{{ end }} }
+            periodSeconds: 5
+            timeoutSeconds: 11
+          livenessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $u.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $restricted | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: {{ $paths.config }}, readOnly: true }
+            {{- if $u.oidc.clientSecretName }}
+            - { name: oidc, mountPath: {{ $paths.oidc }}, readOnly: true }
+            {{- end }}
+            {{- if $u.oidc.caSecretName }}
+            - { name: oidc-ca, mountPath: {{ index $paths "oidc-ca" }}, readOnly: true }
+            {{- end }}
+            - { name: sessions-token, mountPath: {{ index $paths "sessions-token" }}, readOnly: true }
+            - { name: kaddie-ca, mountPath: {{ index $paths "kaddie-ca" }}, readOnly: true }
+            - { name: kube-ca, mountPath: {{ index $paths "kube-ca" }}, readOnly: true }
+            {{- if $podTLS }}
+            - { name: tls, mountPath: {{ $paths.tls }}, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: { name: kaddie-ui }
+        {{- if $u.oidc.clientSecretName }}
+        # optional, so a missing Secret or key doesn't hold the pod in
+        # ContainerCreating: kaddie-ui starts, stays unready and names the
+        # Secret and the file it expected (decision 14).
+        - name: oidc
+          secret:
+            secretName: {{ $u.oidc.clientSecretName }}
+            optional: true
+            items: [{ key: clientSecret, path: clientSecret }]
+        {{- end }}
+        {{- if $u.oidc.caSecretName }}
+        - name: oidc-ca
+          secret:
+            secretName: {{ $u.oidc.caSecretName }}
+            items: [{ key: ca.crt, path: ca.crt }]
+        {{- end }}
+        - name: sessions-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: kaddie-sessions, audience: kaddie-sessions, expirationSeconds: 3600 }
+        - name: kaddie-ca
+          secret: { secretName: kaddie-ca, items: [{ key: ca.crt, path: ca.crt }] }
+        # Automount is off, so the in-cluster CA file doesn't exist.
+        - name: kube-ca
+          configMap:
+            name: kube-root-ca.crt
+            items: [{ key: ca.crt, path: ca.crt }]
+        {{- if $podTLS }}
+        - name: tls
+          secret: { secretName: kaddie-ui-tls }
+        {{- end }}
+{{- end }}

@@ -26,6 +26,17 @@ jobs:
       - name: Generated code is up to date
         run: make generate && git diff --exit-code
 
+  spa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: make test-spa
+
   unit:
     runs-on: ubuntu-latest
     steps:

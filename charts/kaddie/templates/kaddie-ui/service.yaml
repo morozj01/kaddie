@@ -1,0 +1,17 @@
+{{- if .Values.ui.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: kaddie-ui
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.ui.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "kaddie.ui.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: {{ include "kaddie.ui.portName" . }}
+      port: 8443
+      targetPort: {{ include "kaddie.ui.portName" . }}
+{{- end }}
