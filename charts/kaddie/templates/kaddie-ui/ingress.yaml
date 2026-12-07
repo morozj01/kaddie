@@ -1,0 +1,35 @@
+{{- if and .Values.ui.enabled .Values.ui.ingress.enabled }}
+{{- include "kaddie.ui.validate" . -}}
+{{- $i := .Values.ui.ingress -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kaddie-ui
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.ui.labels" . | nindent 4 }}
+  {{- with $i.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $i.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if $i.tlsSecretName }}
+  tls:
+    - hosts: [{{ $i.host }}]
+      secretName: {{ $i.tlsSecretName }}
+  {{- end }}
+  rules:
+    - host: {{ $i.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kaddie-ui
+                port:
+                  name: {{ include "kaddie.ui.portName" . }}
+{{- end }}

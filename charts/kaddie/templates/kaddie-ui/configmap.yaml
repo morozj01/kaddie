@@ -1,0 +1,13 @@
+{{- if .Values.ui.enabled }}
+{{- include "kaddie.ui.validate" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaddie-ui
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.ui.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- include "kaddie.ui.config" . | nindent 4 }}
+{{- end }}

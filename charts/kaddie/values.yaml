@@ -246,3 +246,74 @@ tools:
       maxArgumentBytes: 16384
   # External tool sources arrive with T9.1 (v1.1). Must stay empty.
   sources: []
+
+ui:
+  # Renders the kaddie-ui Deployment and its Service, ConfigMap and (with
+  # ingress.enabled) Ingress. kaddie-ui is where humans read sessions and
+  # review and execute proposals as themselves. Off by default because it
+  # needs an OIDC issuer, which has no sensible default: set oidc.issuer and
+  # oidc.clientID, then enable it.
+  enabled: false
+  # Stateless and leaderless: any replica answers any request.
+  replicas: 2
+  # Pinned by digest. The all-zero digest is a placeholder that renders but
+  # pulls nothing: set the real digest at install time.
+  image:
+    repository: ghcr.io/morozj01/kaddie-ui
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  imagePullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  terminationGracePeriodSeconds: 30
+
+  oidc:
+    # The issuer the kube-apiserver trusts, and the client registered for
+    # kaddie-ui. The browser signs in there with the authorization code flow
+    # and PKCE; the ID token of this client is the viewer's kube token, so the
+    # kube-apiserver's --oidc-client-id must match clientID.
+    issuer: ""
+    clientID: ""
+    scopes: [openid, email, groups]
+    # The Secret holding the client secret of a confidential client, as the
+    # key clientSecret, mounted at /var/run/secrets/kaddie/oidc. The chart
+    # never creates it: kaddie-ui stays unready and names it until it exists.
+    # Leave it empty for a public client, which has no secret to mount.
+    clientSecretName: kaddie-ui-oidc
+    # Optional Secret holding the key ca.crt: the CA bundle of an issuer with a
+    # private CA (public issuers are verified with the system roots).
+    caSecretName: ""
+
+  tls:
+    # Where TLS terminates.
+    #   pod:     kaddie-ui serves HTTPS with the Secret kaddie-ui-tls, which
+    #            tls.mode: certManager issues from the chart's CA (or from
+    #            issuerRef) and tls.mode: existing expects from the deployer.
+    #   ingress: kaddie-ui serves plain HTTP on 8443 and the ingress controller
+    #            terminates TLS. The hop from the controller to the pod is then
+    #            unencrypted on the cluster network.
+    terminateAt: pod
+    # The cert-manager issuer for kaddie-ui-tls instead of the chart's CA, for
+    # example a public ACME issuer when the ingress passes TLS through; the
+    # certificate then names ingress.host. Only used with tls.mode certManager
+    # and terminateAt pod.
+    #   issuerRef: {name: letsencrypt, kind: ClusterIssuer, group: cert-manager.io}
+    issuerRef: {}
+
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
+    # Annotations are passed through, for example
+    #   nginx.ingress.kubernetes.io/backend-protocol: HTTPS
+    # when the controller must speak HTTPS to a pod that terminates TLS.
+    annotations: {}
+    # Secret with the ingress's own certificate, when the ingress terminates TLS.
+    tlsSecretName: ""
+
+  inboxRefreshSeconds: 30
+  recurrenceThreshold: 2
+  maxConcurrentPreviews: 8
+  # true lets the SPA post unhandled JavaScript errors (stack and route, nothing
+  # else) to kaddie-ui's own log (ui §10.4).
+  clientErrorReporting: false

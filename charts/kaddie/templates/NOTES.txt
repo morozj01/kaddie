@@ -22,6 +22,28 @@ creates it: without it kaddie-tools exits at startup. Create it once:
 
   kubectl -n kaddie-system create secret generic {{ .Values.tools.redactionKeySecretName }} --from-literal=hmacKey="$(openssl rand -base64 32)"
 {{- end }}
+{{- if .Values.ui.enabled }}
+{{- if .Values.ui.oidc.clientSecretName }}
+
+kaddie-ui signs humans in as a confidential OIDC client. It needs the Secret
+{{ .Values.ui.oidc.clientSecretName }} with the key clientSecret. The chart never creates it:
+kaddie-ui stays unready and names it until it exists. Create it once:
+
+  kubectl -n kaddie-system create secret generic {{ .Values.ui.oidc.clientSecretName }} --from-literal=clientSecret=<client secret>
+
+For a public client, set ui.oidc.clientSecretName to "".
+{{- end }}
+{{- if .Values.ui.oidc.caSecretName }}
+
+kaddie-ui trusts the issuer's CA from the Secret {{ .Values.ui.oidc.caSecretName }} (key ca.crt),
+which the chart doesn't create.
+{{- end }}
+{{- if eq .Values.ui.tls.terminateAt "ingress" }}
+
+ui.tls.terminateAt is ingress: kaddie-ui serves plain HTTP on 8443, so the hop
+from the ingress controller to the pod is unencrypted on the cluster network.
+{{- end }}
+{{- end }}
 {{- if not .Values.rbac.operators }}
 
 No human is bound to the kaddie-operator ClusterRole (rbac.operators is

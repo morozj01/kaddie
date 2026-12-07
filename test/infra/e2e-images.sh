@@ -7,9 +7,11 @@
 #   eval "$(bash test/infra/e2e-images.sh)"   # progress goes to stderr
 #   make e2e FOCUS=Checkpoint5
 #
-# Images: kaddie-sessions, kaddie-store-fs, kaddie-tools and kaddie-agent
-# (build/Dockerfile through `make image`) and the test-only mock LLM
-# (test/e2e/mockllm/Dockerfile). COMPONENTS narrows the set, for example
+# Images: kaddie-sessions, kaddie-store-fs, kaddie-tools, kaddie-agent and
+# kaddie-ui (build/Dockerfile through `make image`; kaddie-ui builds the SPA
+# first), and the test-only mock LLM (test/e2e/mockllm/Dockerfile) and mutating
+# webhook (test/mocks/mutatingwebhook/Dockerfile) and recording proxy
+# (test/e2e/capture). COMPONENTS narrows the set, for example
 # COMPONENTS="kaddie-agent mockllm" after changing only the agent. NO_BUILD=1
 # skips the builds and loads what is already tagged.
 set -euo pipefail
@@ -19,7 +21,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REPO="${IMAGE_REPO:-ghcr.io/morozj01}"
 TAG="${IMAGE_TAG:-e2e}"
 NODE="$CLUSTER-control-plane"
-COMPONENTS="${COMPONENTS:-kaddie-sessions kaddie-store-fs kaddie-tools kaddie-agent mockllm}"
+COMPONENTS="${COMPONENTS:-kaddie-sessions kaddie-store-fs kaddie-tools kaddie-agent kaddie-ui mockllm mockwebhook capture}"
 
 cd "$ROOT"
 env_name() {
@@ -28,7 +30,10 @@ env_name() {
     kaddie-store-fs) echo KADDIE_STORE_FS_IMAGE ;;
     kaddie-tools) echo KADDIE_TOOLS_IMAGE ;;
     kaddie-agent) echo KADDIE_AGENT_IMAGE ;;
+    kaddie-ui) echo KADDIE_UI_IMAGE ;;
     mockllm) echo KADDIE_MOCKLLM_IMAGE ;;
+    mockwebhook) echo KADDIE_MOCKWEBHOOK_IMAGE ;;
+    capture) echo KADDIE_CAPTURE_IMAGE ;;
   esac
 }
 
@@ -47,10 +52,16 @@ pin_digest() {
 for c in $COMPONENTS; do
   name="$c"
   [ "$c" = mockllm ] && name="kaddie-mockllm"
+  [ "$c" = mockwebhook ] && name="kaddie-mockwebhook"
+  [ "$c" = capture ] && name="kaddie-capture"
   if [ -z "${NO_BUILD:-}" ]; then
     echo "e2e-images: building $c" >&2
     if [ "$c" = mockllm ]; then
       docker build -q -f test/e2e/mockllm/Dockerfile -t "$REPO/$name:$TAG" . >&2
+    elif [ "$c" = capture ]; then
+      docker build -q -f test/e2e/capture/Dockerfile -t "$REPO/$name:$TAG" . >&2
+    elif [ "$c" = mockwebhook ]; then
+      docker build -q -f test/mocks/mutatingwebhook/Dockerfile -t "$REPO/$name:$TAG" . >&2
     else
       make image COMPONENT="$c" IMAGE_REPO="$REPO" IMAGE_TAG="$TAG" >&2
     fi

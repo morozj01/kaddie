@@ -1,6 +1,7 @@
 // Package oidc is a minimal mock OpenID Connect issuer for tests (UI spec
-// §12). It serves discovery and a JWKS, and mints RS256 ID tokens for any
-// claims a test asks for through a test-only endpoint. It is never shipped.
+// §12). It serves discovery and a JWKS, mints RS256 ID tokens for any
+// claims a test asks for through a test-only endpoint, and runs the
+// authorization code flow with PKCE (flow.go). It is never shipped.
 //
 // The kube-apiserver of the e2e kind cluster trusts it (test/infra), so a
 // token from it authenticates to the cluster with the configured username
@@ -18,6 +19,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -46,6 +48,9 @@ type Issuer struct {
 	key   *rsa.PrivateKey
 	keyID string
 	now   func() time.Time
+
+	flowOnce sync.Once
+	fs       *flowState
 }
 
 // New returns an issuer for url with a fresh 2048-bit RSA key.
@@ -104,20 +109,16 @@ func (i *Issuer) sign(claims map[string]any) (string, error) {
 	return signingInput + "." + b64(sig), nil
 }
 
-// Handler serves discovery, the JWKS and the test-only token endpoint.
+// Handler serves discovery, the JWKS, the interactive flow (/authorize,
+// /token, /logout) and the test-only token endpoint.
 func (i *Issuer) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{
-			"issuer":                                i.URL,
-			"jwks_uri":                              i.URL + "/keys",
-			"authorization_endpoint":                i.URL + "/authorize",
-			"token_endpoint":                        i.URL + "/token",
-			"response_types_supported":              []string{"code"},
-			"subject_types_supported":               []string{"public"},
-			"id_token_signing_alg_values_supported": []string{"RS256"},
-		})
+		writeJSON(w, i.discovery())
 	})
+	mux.HandleFunc("GET /authorize", i.authorize)
+	mux.HandleFunc("POST /token", i.token)
+	mux.HandleFunc("GET /logout", i.endSession)
 	mux.HandleFunc("GET /keys", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"keys": []map[string]string{{
 			"kty": "RSA",
