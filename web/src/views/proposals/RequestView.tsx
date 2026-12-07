@@ -1,0 +1,126 @@
+import type { FieldChange, Finding, RequestPreview } from '../../api/exec';
+import { CopyButton } from '../../components/CopyLink';
+import { HighRiskFlag } from '../../components/HighRiskFlag';
+import { Text } from '../../components/Text';
+import type { RequestFields } from './model';
+
+const json = (v: unknown): string => JSON.stringify(v) ?? '';
+
+function Diff({ diff }: { diff: FieldChange[] }) {
+  if (diff.length === 0) return <p className="muted">The dry run changes no field.</p>;
+  return (
+    <table className="diff-table">
+      <caption className="visually-hidden">Fields this request changes</caption>
+      <thead>
+        <tr>
+          <th scope="col">Field</th>
+          <th scope="col">Before</th>
+          <th scope="col">After</th>
+          <th scope="col">Made by</th>
+        </tr>
+      </thead>
+      <tbody>
+        {diff.map((c, i) => (
+          <tr key={i}>
+            <th scope="row">
+              <Text value={c.path} />
+            </th>
+            <td>{c.before === undefined ? <span className="muted">(added)</span> : <Text value={json(c.before)} />}</td>
+            <td>{c.after === undefined ? <span className="muted">(removed)</span> : <Text value={json(c.after)} />}</td>
+            <td>{c.admission ? 'A mutating admission webhook' : 'The request'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export interface RequestViewProps {
+  index: number;
+  total: number;
+  request: RequestFields;
+  findings: Finding[];
+  preview?: RequestPreview | undefined;
+  previewState?: 'running' | 'ready' | 'none';
+}
+
+export function RequestView({ index, total, request: r, findings, preview, previewState = 'none' }: RequestViewProps) {
+  const n = index + 1;
+  const resource = r.subresource ? `${r.resource}/${r.subresource}` : r.resource;
+  const target = [r.namespace, r.name].filter(Boolean).join('/');
+  return (
+    <section className="request" aria-label={`Request ${n} of ${total}`}>
+      <h3>
+        Request {n} of {total}: <Text value={`${r.verb} ${resource}${target ? ` ${target}` : ''}`} />
+      </h3>
+      {findings.length > 0 ? <HighRiskFlag reasons={findings.map((f) => f.explanation)} /> : null}
+      <dl className="request-fields">
+        <dt>Verb</dt>
+        <dd>
+          <Text value={r.verb} />
+        </dd>
+        <dt>apiVersion</dt>
+        <dd>
+          <Text value={r.apiVersion} />
+        </dd>
+        <dt>Resource</dt>
+        <dd>
+          <Text value={r.resource} />
+        </dd>
+        <dt>Subresource</dt>
+        <dd>{r.subresource ? <Text value={r.subresource} /> : <span className="muted">none</span>}</dd>
+        <dt>Namespace</dt>
+        <dd>{r.namespace ? <Text value={r.namespace} /> : <span className="muted">none (cluster scope)</span>}</dd>
+        <dt>Name</dt>
+        <dd>{r.name ? <Text value={r.name} /> : <span className="muted">none</span>}</dd>
+        <dt>Patch type</dt>
+        <dd>{r.patchType ? <Text value={r.patchType} /> : <span className="muted">none</span>}</dd>
+      </dl>
+      <p className="field-label">Body, exactly as stored ({r.body.length.toLocaleString('en-US')} characters)</p>
+      {r.body === '' ? (
+        <p className="muted">No body.</p>
+      ) : (
+        <>
+          <div className="request-body" role="region" aria-label={`Body of request ${n}`} tabIndex={0}>
+            <Text value={r.body} block />
+          </div>
+          <CopyButton text={r.body} label="Copy body" ariaLabel={`Copy body of request ${n}`} />
+        </>
+      )}
+      {preview ? (
+        <div className="request-preview">
+          <p className="field-label">Preview</p>
+          <p>
+            {preview.dryRun.reason === 'NotPreviewed' ? (
+              'Not previewed: no dry run runs for a request that can’t be acted on.'
+            ) : preview.dryRun.ok ? (
+              'Dry run succeeded.'
+            ) : (
+              <>
+                Dry run failed
+                {preview.dryRun.status ? ` (${preview.dryRun.status}${preview.dryRun.reason ? ` ${preview.dryRun.reason}` : ''})` : ''}
+                {preview.dryRun.message ? (
+                  <>
+                    : <Text value={preview.dryRun.message} />
+                  </>
+                ) : (
+                  '.'
+                )}
+              </>
+            )}
+          </p>
+          {preview.likelyToFail ? (
+            <p role="note" className="likely-fail">
+              This request will probably fail: the dry run was denied for lack of permission. You may still proceed.
+            </p>
+          ) : null}
+          {preview.dryRun.reason !== 'NotPreviewed' ? <Diff diff={preview.diff} /> : null}
+        </div>
+      ) : previewState === 'running' ? (
+        <p className="muted" aria-busy="true">
+          Preview running…
+        </p>
+      ) : null}
+    </section>
+  );
+}
