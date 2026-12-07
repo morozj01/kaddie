@@ -25,6 +25,9 @@ type Step struct {
 	Text     string    `json:"text,omitempty"`
 	ToolUses []ToolUse `json:"toolUses,omitempty"`
 	Usage    Usage     `json:"usage"`
+	// DelayMs holds the reply back that long, so a test can change the
+	// cluster while a run waits on the model.
+	DelayMs int `json:"delayMs,omitempty"`
 }
 
 // ToolUse is one tool_use block. Input is the arguments object, as written.
@@ -172,6 +175,13 @@ func (m *Mock) messages(w http.ResponseWriter, r *http.Request) {
 	if exhausted {
 		apiError(w, http.StatusBadRequest, "invalid_request_error", fmt.Sprintf("mockllm: the script is exhausted (call %d, %d steps)", idx+1, idx))
 		return
+	}
+	if step.DelayMs > 0 {
+		select {
+		case <-time.After(time.Duration(step.DelayMs) * time.Millisecond):
+		case <-r.Context().Done():
+			return
+		}
 	}
 	writeStream(w, req.Model, idx, step)
 }

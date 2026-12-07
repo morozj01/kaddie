@@ -62,6 +62,12 @@ const (
 	operatorEmail = "operator@example.com"
 )
 
+type stackOption struct {
+	helm             []string
+	onceSecretsExist []func(t *testing.T, ca *testCA)
+	rollouts         []string
+}
+
 type agentStack struct {
 	sessionsAPI string // host:port of a port-forward to kaddie-sessions
 	sessionsCA  *x509.CertPool
@@ -73,8 +79,14 @@ type agentStack struct {
 // mock LLM beside them, and an SREConfig in Enabled mode with api.enabled
 // true. It skips the test when an image variable is unset (see
 // test/infra/e2e-images.sh) and removes everything it added when the test ends.
-func installAgentStack(t *testing.T) *agentStack {
+func installAgentStack(t *testing.T, opts ...stackOption) *agentStack {
 	t.Helper()
+	var opt stackOption
+	for _, o := range opts {
+		opt.helm = append(opt.helm, o.helm...)
+		opt.onceSecretsExist = append(opt.onceSecretsExist, o.onceSecretsExist...)
+		opt.rollouts = append(opt.rollouts, o.rollouts...)
+	}
 	sessionsRepo, sessionsDigest := splitImage(t, sessionsImageEnv)
 	storeRepo, storeDigest := splitImage(t, storeFSImageEnv)
 	toolsRepo, toolsDigest := splitImage(t, toolsImageEnv)
@@ -105,6 +117,7 @@ func installAgentStack(t *testing.T) *agentStack {
 		"--set", "agent.image.digest="+agentDigest,
 		"--set", fmt.Sprintf("agent.llm.endpoint=https://%s:%d", mockDNS, mockAPIPort),
 	)
+	args = append(args, opt.helm...)
 	// No --wait: the pods stay in ContainerCreating until the Secrets below exist.
 	if _, err := helmE(args...); err != nil {
 		t.Fatal(err)
@@ -127,13 +140,16 @@ func installAgentStack(t *testing.T) *agentStack {
 	ca.serving(t, "kaddie-tools-tls", toolsDNS, toolsService)
 	ca.serving(t, "kaddie-mockllm-tls", mockDNS, mockService)
 	deployMock(t, mockRef)
+	for _, f := range opt.onceSecretsExist {
+		f(t, ca)
+	}
 	ensureEnabledSREConfig(t)
 	grantOperatorVisibility(t)
 
 	// The agent trusts system roots only for the LLM; SSL_CERT_FILE makes the
 	// mounted CA the system roots.
 	patchAgentEnv(t)
-	for _, d := range []string{sessionsService, toolsService, agentDeployment, mockService} {
+	for _, d := range append([]string{sessionsService, toolsService, agentDeployment, mockService}, opt.rollouts...) {
 		waitRolledOut(t, d)
 	}
 	if err := waitQuotaReady(); err != nil {
@@ -439,11 +455,24 @@ func (s *agentStack) do(t *testing.T, method, path string, body any) (int, []byt
 	return res.StatusCode, b
 }
 
+// postUntilLeaderElected POSTs, retrying every 2s for up to 90s while sessions
+// answers 503 because it has not yet elected a leader.
+func (s *agentStack) postUntilLeaderElected(t *testing.T, path string, body any) (int, []byte) {
+	t.Helper()
+	for deadline := time.Now().Add(90 * time.Second); ; time.Sleep(2 * time.Second) {
+		code, resp := s.do(t, "POST", path, body)
+		if code != http.StatusServiceUnavailable || time.Now().After(deadline) {
+			return code, resp
+		}
+	}
+}
+
 // startSession is what kaddie-ui's "new session" does: StartSession with the
 // person's first message. The run it queues is the one the agent claims.
 func (s *agentStack) startSession(t *testing.T, message string) (sessionID, runID string) {
 	t.Helper()
-	code, body := s.do(t, "POST", "/v1/sessions", map[string]string{"message": message, "clientRequestId": fmt.Sprintf("e2e-%d", time.Now().UnixNano())})
+	clientID := fmt.Sprintf("e2e-%d", time.Now().UnixNano())
+	code, body := s.postUntilLeaderElected(t, "/v1/sessions", map[string]string{"message": message, "clientRequestId": clientID})
 	if code != http.StatusCreated {
 		t.Fatalf("StartSession: %d %s", code, body)
 	}
@@ -539,6 +568,7 @@ type mockToolUse struct {
 type mockStep struct {
 	Text     string        `json:"text,omitempty"`
 	ToolUses []mockToolUse `json:"toolUses,omitempty"`
+	DelayMs  int           `json:"delayMs,omitempty"`
 }
 
 type mockState struct {

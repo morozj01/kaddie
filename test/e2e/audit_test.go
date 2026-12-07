@@ -35,6 +35,8 @@ type auditEvent struct {
 		Code int `json:"code"`
 	} `json:"responseStatus"`
 	RequestObject json.RawMessage `json:"requestObject"`
+	UserAgent     string          `json:"userAgent"`
+	RequestURI    string          `json:"requestURI"`
 }
 
 // auditEvents returns the ResponseComplete events of the cluster's audit

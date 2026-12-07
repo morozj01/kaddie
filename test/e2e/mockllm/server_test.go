@@ -167,3 +167,15 @@ func adminState(t *testing.T, base string) state {
 	}
 	return st
 }
+
+func TestMock_DelayMsHoldsTheReplyBack(t *testing.T) {
+	p, _, _ := start(t, Script{Steps: []Step{{Text: "slow", DelayMs: 300}}})
+	began := time.Now()
+	r, err := p.Complete(context.Background(), user("hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(began); took < 300*time.Millisecond || r.Text != "slow" {
+		t.Errorf("reply %q after %s, want %q held back at least 300ms", r.Text, took, "slow")
+	}
+}
