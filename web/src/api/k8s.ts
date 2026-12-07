@@ -1,0 +1,135 @@
+import type { ApiClient } from './client';
+import { ApiError } from './errors';
+
+const seg = encodeURIComponent;
+
+const KADDIE_GROUP = 'kaddie.org';
+const KADDIE_VERSION = 'v1alpha1';
+const SYSTEM_NAMESPACE = 'kaddie-system';
+
+export interface LiveProposal {
+  metadata: { name: string; uid: string; resourceVersion?: string; creationTimestamp?: string };
+  spec: {
+    type?: string;
+    api?: { requests?: unknown[] };
+    git?: { repository?: string; baseSHA?: string; edits?: unknown[] };
+    justification?: string;
+    riskExplanation?: string;
+    evidence?: unknown[];
+    sessionId?: string;
+    runId?: string;
+  };
+  status?: {
+    execution?: { phase?: string; actedBy?: string; actedAt?: string; results?: unknown[] };
+    render?: { phase?: string; reason?: string; headTreeSHA?: string; targets?: unknown[]; requests?: unknown[] };
+    approval?: { phase?: string; actedBy?: string };
+    pr?: { state?: string; url?: string; number?: number };
+    pushFailure?: { reason?: string; details?: unknown[] };
+  };
+}
+
+export interface SreConfig {
+  metadata?: { name?: string; resourceVersion?: string };
+  spec?: {
+    mode?: string;
+    reason?: string;
+    changedBy?: string;
+    triggersPaused?: boolean;
+    api?: { enabled?: boolean };
+    repositories?: unknown[];
+  };
+}
+
+export interface ProposalList {
+  items: LiveProposal[];
+  metadata?: { continue?: string };
+}
+
+export interface TriggerItem {
+  metadata: { name: string };
+  spec?: { mode?: string };
+  status?: {
+    firedToday?: number;
+    suppressedToday?: Record<string, number>;
+    conditions?: { type?: string; status?: string; reason?: string; message?: string }[];
+  };
+}
+
+export interface DeploymentItem {
+  metadata: { name: string };
+  spec?: { replicas?: number };
+  status?: { readyReplicas?: number; availableReplicas?: number };
+}
+
+export interface QuotaItem {
+  metadata: { name: string };
+  status?: { hard?: Record<string, string>; used?: Record<string, string> };
+}
+
+const MERGE_PATCH = 'application/merge-patch+json';
+const SRECONFIG_PATH = `/api/k8s/apis/${KADDIE_GROUP}/${KADDIE_VERSION}/sreconfigs/default`;
+
+export interface AccessCheck {
+  verb: string;
+  group?: string;
+  resource: string;
+  subresource?: string;
+  namespace?: string;
+  name?: string;
+}
+
+export const k8sApi = (api: ApiClient) => ({
+  getProposal: (name: string, signal?: AbortSignal) =>
+    api.get<LiveProposal>(
+      `/api/k8s/apis/${KADDIE_GROUP}/${KADDIE_VERSION}/namespaces/${SYSTEM_NAMESPACE}/sreproposals/${seg(name)}`,
+      signal ? { signal } : {},
+    ),
+
+  listProposals: (opts: { limit?: number; continueToken?: string; signal?: AbortSignal } = {}) =>
+    api.get<ProposalList>(`/api/k8s/apis/${KADDIE_GROUP}/${KADDIE_VERSION}/namespaces/${SYSTEM_NAMESPACE}/sreproposals`, {
+      query: { limit: opts.limit ?? 100, continue: opts.continueToken },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    }),
+
+  getSreConfig: (signal?: AbortSignal) => api.get<SreConfig>(SRECONFIG_PATH, signal ? { signal } : {}),
+
+  patchSreConfig: (patch: unknown, opts: { dryRun?: boolean } = {}) =>
+    api.patch<SreConfig>(SRECONFIG_PATH, patch, MERGE_PATCH, opts.dryRun ? { query: { dryRun: 'All' } } : {}),
+
+  listTriggers: (signal?: AbortSignal) =>
+    api.get<{ items: TriggerItem[] }>(`/api/k8s/apis/${KADDIE_GROUP}/${KADDIE_VERSION}/sretriggers`, {
+      query: { limit: 500 },
+      ...(signal ? { signal } : {}),
+    }),
+
+  listSystemDeployments: (signal?: AbortSignal) =>
+    api.get<{ items: DeploymentItem[] }>(`/api/k8s/apis/apps/v1/namespaces/${SYSTEM_NAMESPACE}/deployments`, signal ? { signal } : {}),
+
+  listSystemQuotas: (signal?: AbortSignal) =>
+    api.get<{ items: QuotaItem[] }>(`/api/k8s/api/v1/namespaces/${SYSTEM_NAMESPACE}/resourcequotas`, signal ? { signal } : {}),
+
+  canI: async (c: AccessCheck, signal?: AbortSignal): Promise<boolean> => {
+    const body = {
+      apiVersion: 'authorization.k8s.io/v1',
+      kind: 'SelfSubjectAccessReview',
+      spec: {
+        resourceAttributes: {
+          verb: c.verb,
+          group: c.group ?? '',
+          resource: c.resource,
+          ...(c.subresource ? { subresource: c.subresource } : {}),
+          ...(c.namespace ? { namespace: c.namespace } : {}),
+          ...(c.name ? { name: c.name } : {}),
+        },
+      },
+    };
+    const out = await api.post<{ status?: { allowed?: boolean } }>(
+      '/api/k8s/apis/authorization.k8s.io/v1/selfsubjectaccessreviews',
+      body,
+      signal ? { signal } : {},
+    );
+    if (typeof out?.status?.allowed !== 'boolean') throw new ApiError(502, 'BadReview', 'the access review had no answer');
+    return out.status.allowed;
+  },
+});
+export type K8sApi = ReturnType<typeof k8sApi>;
