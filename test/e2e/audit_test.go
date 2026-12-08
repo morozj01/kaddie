@@ -15,7 +15,9 @@ type auditEvent struct {
 	AuditID string `json:"auditID"`
 	Stage   string `json:"stage"`
 	Verb    string `json:"verb"`
-	User    struct {
+	// RequestReceived is stamped by the API server's clock.
+	RequestReceived time.Time `json:"requestReceivedTimestamp"`
+	User            struct {
 		Username string              `json:"username"`
 		UID      string              `json:"uid"`
 		Groups   []string            `json:"groups"`
