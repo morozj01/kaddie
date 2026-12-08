@@ -98,6 +98,15 @@
         }
       }
     },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metricsNamespaceSelector": {
+          "type": "object"
+        }
+      }
+    },
     "proposals": {
       "type": "object",
       "additionalProperties": false,
@@ -173,9 +182,6 @@
                   }
                 }
               }
-            },
-            "metricsNamespaceSelector": {
-              "type": "object"
             }
           }
         },
@@ -834,6 +840,15 @@
         },
         "clientErrorReporting": {
           "type": "boolean"
+        },
+        "networkPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ingressNamespaceSelector": {
+              "type": "object"
+            }
+          }
         }
       }
     }

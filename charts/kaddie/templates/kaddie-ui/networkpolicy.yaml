@@ -1,0 +1,21 @@
+{{- if .Values.ui.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kaddie-ui
+  namespace: {{ include "kaddie.namespace" . }}
+  labels:
+    {{- include "kaddie.ui.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kaddie.ui.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            {{- toYaml .Values.ui.networkPolicy.ingressNamespaceSelector | nindent 12 }}
+      ports:
+        - { protocol: TCP, port: {{ include "kaddie.ui.apiPort" . }} }
+    {{- include "kaddie.networkPolicy.metricsIngress" . | nindent 4 }}
+{{- end }}

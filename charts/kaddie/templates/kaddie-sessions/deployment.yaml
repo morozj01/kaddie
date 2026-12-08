@@ -49,7 +49,7 @@ spec:
               valueFrom: { fieldRef: { fieldPath: status.podIP } }
           ports:
             - { name: api, containerPort: {{ $s.api.port }} }
-            - { name: metrics, containerPort: 9090 }
+            - { name: metrics, containerPort: {{ include "kaddie.metricsPort" . }} }
           readinessProbe:
             httpGet: { path: /readyz, port: metrics }
             periodSeconds: 5

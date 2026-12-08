@@ -56,6 +56,10 @@ const (
 	mockAPIPort     = 8443
 	mockAdminPort   = 8081
 	mockDNS         = "kaddie-mockllm.kaddie-system.svc"
+	// mockAltService fronts the same pod under a second name and ClusterIP, so
+	// a test can tell which of two LLM endpoints the agent connected to.
+	mockAltService = "kaddie-mockllm-alt"
+	mockAltDNS     = "kaddie-mockllm-alt.kaddie-system.svc"
 	// agentCAFile is where the chart mounts kaddie-ca in the agent pod.
 	agentCAFile = "/var/run/secrets/kaddie/ca/ca.crt"
 
@@ -138,7 +142,7 @@ func installAgentStack(t *testing.T, opts ...stackOption) *agentStack {
 	})
 	ca.serving(t, "kaddie-sessions-tls", sessionsDNS, sessionsService)
 	ca.serving(t, "kaddie-tools-tls", toolsDNS, toolsService)
-	ca.serving(t, "kaddie-mockllm-tls", mockDNS, mockService)
+	ca.serving(t, "kaddie-mockllm-tls", mockDNS, mockService, mockAltDNS, mockAltService)
 	deployMock(t, mockRef)
 	for _, f := range opt.onceSecretsExist {
 		f(t, ca)
@@ -297,6 +301,10 @@ func deployMock(t *testing.T, image string) {
 			{Name: "admin", Port: mockAdminPort, TargetPort: intstr.FromString("admin")},
 		},
 	}}
+	alt := &corev1.Service{ObjectMeta: meta(mockAltService), Spec: corev1.ServiceSpec{
+		Selector: svc.Spec.Selector,
+		Ports:    []corev1.ServicePort{{Name: "api", Port: mockAPIPort, TargetPort: intstr.FromString("api")}},
+	}}
 	dep := &appsv1.Deployment{ObjectMeta: meta(mockService), Spec: appsv1.DeploymentSpec{
 		Replicas: ptrOf(int32(1)),
 		Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app.kubernetes.io/name": mockService}},
@@ -323,11 +331,12 @@ func deployMock(t *testing.T, image string) {
 			},
 		},
 	}}
-	for _, o := range []client.Object{cm, svc, dep} {
+	for _, o := range []client.Object{cm, svc, alt, dep} {
 		apply(t, o)
 	}
 	t.Cleanup(func() {
 		deleteIfPresent(t, dep)
+		deleteIfPresent(t, alt)
 		deleteIfPresent(t, svc)
 		deleteIfPresent(t, cm)
 		deleteIfPresent(t, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "kaddie-mockllm-tls", Namespace: systemNamespace}})

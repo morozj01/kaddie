@@ -35,7 +35,7 @@ spec:
           imagePullPolicy: {{ $a.imagePullPolicy }}
           args: [--config=/etc/kaddie-agent/config.yaml]
           ports:
-            - { name: metrics, containerPort: 9090 }
+            - { name: metrics, containerPort: {{ include "kaddie.metricsPort" . }} }
           readinessProbe:
             httpGet: { path: /readyz, port: metrics }
             periodSeconds: 5
