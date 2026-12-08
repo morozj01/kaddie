@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/session/queue"
 	"github.com/morozj01/kaddie/pkg/sessions/journal"
@@ -44,6 +46,36 @@ func TestStartSessionFromATriggerNamesItsSignal(t *testing.T) {
 	}
 	if decode[session.RunQueued](t, recs[2]).QueuedBy != session.QueuedByTrigger {
 		t.Fatal("queuedBy")
+	}
+}
+
+func TestStartSessionsAreCountedBySourceAndOutcome(t *testing.T) {
+	e := newEnv(t)
+	count := func(source session.Source, outcome string) float64 {
+		return testutil.ToFloat64(e.qm.Sessions.WithLabelValues(string(source), outcome))
+	}
+	e.start("why is web crashing")
+	e.startTrigger("crashloop")
+	for _, in := range []queue.Input{{Source: session.SourceHuman}, {Source: "Robot"}} {
+		if _, err := e.s.StartSession(context.Background(), queue.StartInput{Input: in}); err == nil {
+			t.Fatalf("a start %+v was accepted", in)
+		}
+	}
+	if n := testutil.CollectAndCount(e.qm.Sessions); n != 3 {
+		t.Errorf("%d series, want 3: an invalid source must not become a label", n)
+	}
+	for _, c := range []struct {
+		source  session.Source
+		outcome string
+		want    float64
+	}{
+		{session.SourceHuman, "Started", 1},
+		{session.SourceTrigger, "Started", 1},
+		{session.SourceHuman, "Refused", 1},
+	} {
+		if got := count(c.source, c.outcome); got != c.want {
+			t.Errorf("kaddie_sessions_sessions_total{source=%q,outcome=%q} = %v, want %v", c.source, c.outcome, got, c.want)
+		}
 	}
 }
 

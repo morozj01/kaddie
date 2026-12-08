@@ -37,6 +37,8 @@ type kube struct {
 	host string
 	hc   *http.Client
 	cfg  *rest.Config
+	// onMode sees the mode of every SREConfig read; nil records nothing.
+	onMode func(v1alpha1.Mode)
 }
 
 func newKube(host string, transport http.RoundTripper, token, userAgent string) (*kube, error) {
@@ -165,6 +167,14 @@ func haltedConfig() *v1alpha1.SREConfig {
 }
 
 func (k *kube) getConfig(ctx context.Context) (*v1alpha1.SREConfig, error) {
+	cfg, err := k.readConfig(ctx)
+	if err == nil && k.onMode != nil {
+		k.onMode(cfg.Spec.Mode)
+	}
+	return cfg, err
+}
+
+func (k *kube) readConfig(ctx context.Context) (*v1alpha1.SREConfig, error) {
 	path := "/apis/" + v1alpha1.Group + "/v1alpha1/sreconfigs/" + v1alpha1.SREConfigName
 	r, err := k.do(ctx, http.MethodGet, path, nil, "", nil)
 	if err != nil {

@@ -104,6 +104,9 @@ type ProposalCreated struct {
 	Spec     json.RawMessage     `json:"spec"`
 	Evidence []session.ObjectRef `json:"evidence"`
 	Message  string              `json:"message"`
+	// HighRiskReason is the first finding's code when the proposal was
+	// created flagged high risk; empty otherwise.
+	HighRiskReason string `json:"highRiskReason,omitempty"`
 }
 
 // Mode is GET /v1/mode: the harness's check before every LLM call.
@@ -165,6 +168,9 @@ type Error struct {
 	Message   string         `json:"message"`
 	Retryable bool           `json:"retryable"`
 	Details   map[string]any `json:"details,omitempty"`
+	// Resource names the type a Forbidden read targeted, for
+	// kaddie_agent_reads_forbidden_total. It never reaches the wire.
+	Resource string `json:"-"`
 }
 
 type ErrorBody struct {

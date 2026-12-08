@@ -33,6 +33,10 @@ type harness struct {
 	source        session.Source
 	mem           []MemoryTool
 	resume        func(ctx context.Context, r *Run) error
+	metrics       *Metrics
+	// highRiskReason is the reason kaddie-tools reports for a proposal it
+	// created flagged high risk.
+	highRiskReason string
 }
 
 func (h *harness) clock() time.Time { h.mu.Lock(); defer h.mu.Unlock(); return h.now }
@@ -74,6 +78,7 @@ func (h *harness) agent() *Agent {
 		Provider: h.provider(), Tools: h.tools,
 		Log:        slog.New(slog.NewJSONHandler(h.logs, nil)),
 		Memory:     h.mem,
+		Metrics:    h.metrics,
 		Now:        h.clock,
 		RetryDelay: time.Millisecond,
 		Resume:     h.resume,

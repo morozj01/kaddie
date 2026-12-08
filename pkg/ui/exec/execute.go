@@ -70,7 +70,7 @@ func (e *Engine) execute(w http.ResponseWriter, r *http.Request) {
 			e.d.Metrics.ExecutionHashMismatch.Inc()
 		}
 		server.Annotate(r).Reason = ResultChanged
-		e.d.Log.Info("execute: preview changed, nothing written", "proposal", name, "uid", pv.UID, "previewHash", pv.PreviewHash)
+		e.d.Log.Info("execute: preview changed, nothing written", "proposal", name, "proposalUID", pv.UID, "previewHash", pv.PreviewHash)
 		server.WriteJSON(w, ExecuteResponse{Result: ResultChanged, Preview: pv})
 		return
 	}
@@ -87,7 +87,7 @@ func (e *Engine) execute(w http.ResponseWriter, r *http.Request) {
 	if err := s.kube.recordExecution(wctx, p, exec); err != nil {
 		recorded = false
 		resp.StatusError = truncate("status.execution was not recorded: "+err.Error(), 300)
-		e.d.Log.Error("execute: the outcome was not recorded", "proposal", name, "uid", pv.UID, "phase", phase, "error", err.Error())
+		e.d.Log.Error("execute: the outcome was not recorded", "proposal", name, "proposalUID", pv.UID, "phase", phase, "error", err.Error())
 	}
 	if e.d.Metrics != nil {
 		e.d.Metrics.Executions.WithLabelValues(apiTypeLabel, phase).Inc()
@@ -122,7 +122,7 @@ func (s *session) send(ctx context.Context, log *slog.Logger, name string, p *v1
 			stopped = res.Outcome != outcomeSucceeded
 		}
 		results = append(results, res)
-		log.Info("execute request", "proposal", name, "uid", pv.UID, "previewHash", pv.PreviewHash,
+		log.Info("execute request", "proposal", name, "proposalUID", pv.UID, "previewHash", pv.PreviewHash,
 			"index", i, "outcome", res.Outcome, "apiStatus", status)
 	}
 	return results

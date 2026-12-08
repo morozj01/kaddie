@@ -32,8 +32,8 @@ func Group(name string) *string { return &name }
 // redacts its text before it leaves, because it can echo what the agent sent
 // and the names of objects. onForbidden runs on a 403 (it may be nil). An
 // error that isn't the agent's doing comes back unchanged and becomes
-// Internal.
-func KubeError(err error, onForbidden func()) error {
+// Internal. resource names the type read, for the Forbidden metric.
+func KubeError(err error, resource string, onForbidden func()) error {
 	var status apierrors.APIStatus
 	if !errors.As(err, &status) {
 		return err
@@ -44,7 +44,9 @@ func KubeError(err error, onForbidden func()) error {
 		if onForbidden != nil {
 			onForbidden()
 		}
-		return api.NewError(api.ReasonForbidden, msg)
+		e := api.NewError(api.ReasonForbidden, msg)
+		e.Resource = resource
+		return e
 	case apierrors.IsNotFound(err):
 		return api.NewError(api.ReasonNotFound, msg)
 	case apierrors.IsBadRequest(err), apierrors.IsInvalid(err):

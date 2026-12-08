@@ -142,6 +142,7 @@ func (e *Engine) newSession(token, userAgentSuffix string) (*session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errUnavailable, err)
 	}
+	k.onMode = e.d.Metrics.SetMode
 	dc, err := discovery.NewDiscoveryClientForConfigAndClient(k.cfg, k.hc)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errUnavailable, err)

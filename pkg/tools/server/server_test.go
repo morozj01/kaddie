@@ -138,6 +138,11 @@ func tools(release <-chan struct{}) []catalog.Builtin {
 		{Def: def("fails"), Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
 			return catalog.Result{}, api.NewError(api.ReasonNotFound, `configmaps "`+text(c)+`" not found`)
 		}},
+		{Def: def("forbids"), Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
+			e := api.NewError(api.ReasonForbidden, "no")
+			e.Resource = text(c)
+			return catalog.Result{}, e
+		}},
 		{Def: def("breaks"), Handle: func(_ context.Context, c catalog.Call) (catalog.Result, error) {
 			return catalog.Result{}, errors.New("connection to etcd at " + text(c) + " refused")
 		}},
@@ -321,7 +326,7 @@ func TestTT1_CatalogEndpointAndSameConfigSameHash(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if ca.CatalogHash == "" || ca.CatalogHash != cb.CatalogHash || len(ca.Tools) != 10 || ca.Tools[0].WireName != "echo" {
+	if ca.CatalogHash == "" || ca.CatalogHash != cb.CatalogHash || len(ca.Tools) != 11 || ca.Tools[0].WireName != "echo" {
 		t.Errorf("catalogs: %s vs %s, %d tools", ca.CatalogHash, cb.CatalogHash, len(ca.Tools))
 	}
 	if got := testutil.ToFloat64(a.metrics.CatalogInfo.WithLabelValues(ca.CatalogHash)); got != 1 {
@@ -693,5 +698,23 @@ func TestAnExternalToolCannotClaimTheProposalCreatedExemption(t *testing.T) {
 	cr := r.call("ext__created", `{"n":5000}`, opts{}).result(t)
 	if !cr.Truncated || len(cr.Content) > 1000 {
 		t.Errorf("an external tool's result with the proposal-created content type was not cut: truncated=%v len=%d", cr.Truncated, len(cr.Content))
+	}
+}
+
+func TestAForbiddenReadIsCountedByResourceAndTheResourceNeverReachesTheWire(t *testing.T) {
+	r := newRig(t, server.Limits{})
+	for _, res := range []string{"pods/log", "pods/log", "widgets.example.com", ""} {
+		p := r.call("forbids", `{"text":"`+res+`"}`, opts{})
+		if p.status != http.StatusForbidden || p.err(t).Reason != api.ReasonForbidden {
+			t.Fatalf("%d %s", p.status, p.body)
+		}
+		if res != "" && strings.Contains(string(p.body), res) {
+			t.Errorf("the resource %q is in the response: %s", res, p.body)
+		}
+	}
+	for res, want := range map[string]float64{"pods/log": 2, "widgets.example.com": 1, "unknown": 1} {
+		if got := testutil.ToFloat64(r.metrics.ReadsForbidden.WithLabelValues(res)); got != want {
+			t.Errorf("kaddie_agent_reads_forbidden_total{resource=%q} = %v, want %v", res, got, want)
+		}
 	}
 }

@@ -116,12 +116,12 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	// unreadable, so discovery isn't told.
 	stream, err := d.Source.Open(ctx, a.Namespace, a.Pod, opts)
 	if err != nil {
-		return catalog.Result{}, readable.KubeError(err, nil)
+		return catalog.Result{}, readable.KubeError(err, "pods/log", nil)
 	}
 	defer stream.Close()
 	raw, err := io.ReadAll(io.LimitReader(stream, limit+1))
 	if err != nil {
-		return catalog.Result{}, readable.KubeError(err, nil)
+		return catalog.Result{}, readable.KubeError(err, "pods/log", nil)
 	}
 	text, cut := bound(raw, limit)
 	text, err = d.Redactor.RedactText(ctx, text)

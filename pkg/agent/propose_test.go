@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/morozj01/kaddie/pkg/llm"
 	"github.com/morozj01/kaddie/pkg/session"
 	"github.com/morozj01/kaddie/pkg/tools/api"
@@ -37,8 +40,9 @@ func (h *harness) acceptProposal(name string) api.CallResult {
 	h.tools.mu.Unlock()
 	body, err := json.Marshal(api.ProposalCreated{
 		Name: name, UID: "uid-" + name, Spec: spec,
-		Evidence: []session.ObjectRef{{APIGroup: "apps", Kind: "Deployment", Namespace: "payments", Name: "api"}},
-		Message:  "Proposal " + name + " was created. A human now reviews it.",
+		Evidence:       []session.ObjectRef{{APIGroup: "apps", Kind: "Deployment", Namespace: "payments", Name: "api"}},
+		Message:        "Proposal " + name + " was created. A human now reviews it.",
+		HighRiskReason: h.highRiskReason,
 	})
 	if err != nil {
 		h.t.Fatal(err)
@@ -319,5 +323,35 @@ func TestAProposeCallThatFailsWithNoUnrecordedProposalStaysAnError(t *testing.T)
 				t.Errorf("proposal_created records = %d, want none", n)
 			}
 		})
+	}
+}
+
+func TestProposalsCreatedWithFindingsAreCountedByTheirFirstReason(t *testing.T) {
+	h := newMockHarness(t, nil,
+		mcalls("", 100, 10, call("p1", ToolPropose, proposeArgs)),
+		mcalls("", 100, 10, call("p2", ToolPropose, proposeArgs)),
+		msay("done", 100, 10))
+	reg := prometheus.NewRegistry()
+	h.metrics = NewMetrics(reg)
+	h.proposing()
+	h.highRiskReason = "Secret"
+	h.mustRun()
+
+	if n := testutil.ToFloat64(h.metrics.ProposalsHighRisk.WithLabelValues("Secret")); n != 2 {
+		t.Errorf("kaddie_agent_proposals_high_risk_total{reason=\"Secret\"} = %v, want 2", n)
+	}
+	if n := testutil.ToFloat64(h.metrics.Proposals.WithLabelValues("Created")); n != 2 {
+		t.Errorf("kaddie_agent_proposals_total{outcome=\"Created\"} = %v, want 2", n)
+	}
+}
+
+func TestAProposalCreatedWithoutFindingsIsNotCountedHighRisk(t *testing.T) {
+	h := newMockHarness(t, nil, mcalls("", 100, 10, call("p1", ToolPropose, proposeArgs)), msay("done", 100, 10))
+	h.metrics = NewMetrics(prometheus.NewRegistry())
+	h.proposing()
+	h.mustRun()
+
+	if n := testutil.CollectAndCount(h.metrics.ProposalsHighRisk); n != 0 {
+		t.Errorf("%d high-risk series for a proposal with no findings, want 0", n)
 	}
 }

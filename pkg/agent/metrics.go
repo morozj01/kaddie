@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 
 	"github.com/morozj01/kaddie/pkg/tools/api"
 )
@@ -11,13 +12,22 @@ import (
 // Metrics are kaddie-agent's Prometheus metrics (base §9.5). A nil *Metrics
 // records nothing.
 type Metrics struct {
-	Sessions         *prometheus.CounterVec
-	LLMRequests      *prometheus.CounterVec
-	LLMTokens        *prometheus.CounterVec
-	ToolCalls        *prometheus.CounterVec
-	Mode             *prometheus.GaugeVec
-	Proposals        *prometheus.CounterVec
-	ProposalsRefused *prometheus.CounterVec
+	Sessions          *prometheus.CounterVec
+	LLMRequests       *prometheus.CounterVec
+	LLMTokens         *prometheus.CounterVec
+	ToolCalls         *prometheus.CounterVec
+	Mode              *prometheus.GaugeVec
+	Proposals         *prometheus.CounterVec
+	ProposalsRefused  *prometheus.CounterVec
+	ProposalsHighRisk *prometheus.CounterVec
+}
+
+// NewRegistry is the registry kaddie-agent serves: the Go and process
+// collectors and the agent's own.
+func NewRegistry() (*prometheus.Registry, *Metrics) {
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	return reg, NewMetrics(reg)
 }
 
 func NewMetrics(reg prometheus.Registerer) *Metrics {
@@ -40,11 +50,14 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		ProposalsRefused: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kaddie_agent_proposals_refused_total", Help: "Proposals refused, by reason: kaddie-tools' (Duplicate, RiskExplanationRequired, ...) or ProposalBudget.",
 		}, []string{"reason"}),
+		ProposalsHighRisk: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaddie_agent_proposals_high_risk_total", Help: "Proposals created with findings, by the first finding's reason code.",
+		}, []string{"reason"}),
 		Mode: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "kaddie_control_mode", Help: "1 for the control mode kaddie-tools last reported.",
 		}, []string{"mode"}),
 	}
-	reg.MustRegister(m.Sessions, m.LLMRequests, m.LLMTokens, m.ToolCalls, m.Mode, m.Proposals, m.ProposalsRefused)
+	reg.MustRegister(m.Sessions, m.LLMRequests, m.LLMTokens, m.ToolCalls, m.Mode, m.Proposals, m.ProposalsRefused, m.ProposalsHighRisk)
 	return m
 }
 
@@ -84,6 +97,12 @@ func (m *Metrics) proposal(outcome, reason string) {
 	m.Proposals.WithLabelValues(outcome).Inc()
 	if reason != "" {
 		m.ProposalsRefused.WithLabelValues(reason).Inc()
+	}
+}
+
+func (m *Metrics) highRisk(reason string) {
+	if m != nil && reason != "" {
+		m.ProposalsHighRisk.WithLabelValues(reason).Inc()
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 // Metrics are the run collectors of Session Store §16.1. All methods accept a
 // nil *Metrics.
 type Metrics struct {
+	Sessions   *prometheus.CounterVec
 	Runs       *prometheus.CounterVec
 	RunsActive prometheus.Gauge
 	QueueDepth prometheus.Gauge
@@ -19,6 +20,10 @@ type Metrics struct {
 
 func NewMetrics() *Metrics {
 	return &Metrics{
+		Sessions: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaddie_sessions_sessions_total",
+			Help: "StartSession calls, by source (Human, Trigger) and outcome (Started, Replayed, Refused).",
+		}, []string{"source", "outcome"}),
 		Runs: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kaddie_sessions_runs_total",
 			Help: "Runs that ended, by outcome and reason code.",
@@ -40,12 +45,25 @@ func NewMetrics() *Metrics {
 }
 
 func (m *Metrics) Register(r prometheus.Registerer) error {
-	for _, c := range []prometheus.Collector{m.Runs, m.RunsActive, m.QueueDepth, m.ClaimWait} {
+	for _, c := range []prometheus.Collector{m.Sessions, m.Runs, m.RunsActive, m.QueueDepth, m.ClaimWait} {
 		if err := r.Register(c); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Outcomes of kaddie_sessions_sessions_total.
+const (
+	sessionStarted  = "Started"
+	sessionReplayed = "Replayed"
+	sessionRefused  = "Refused"
+)
+
+func (m *Metrics) session(source session.Source, outcome string) {
+	if m != nil && source.Valid() {
+		m.Sessions.WithLabelValues(string(source), outcome).Inc()
+	}
 }
 
 func (m *Metrics) run(outcome session.Outcome, reason string) {
