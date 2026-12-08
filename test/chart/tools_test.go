@@ -131,12 +131,6 @@ func TestToolsPodDisruptionBudget(t *testing.T) {
 	}
 }
 
-func TestToolsHasNoNetworkPolicy(t *testing.T) {
-	if find(render(t, chartDir), "NetworkPolicy", "kaddie-tools") != nil {
-		t.Error("a kaddie-tools NetworkPolicy is rendered: it arrives with T6.9")
-	}
-}
-
 func TestToolsServiceAndCertificate(t *testing.T) {
 	objs := render(t, chartDir)
 	svc := find(objs, "Service", "kaddie-tools")
@@ -215,6 +209,7 @@ func TestToolsEnabledGatesOnlyTheWorkload(t *testing.T) {
 		{"Service", "kaddie-tools"},
 		{"ConfigMap", "kaddie-tools"},
 		{"PodDisruptionBudget", "kaddie-tools"},
+		{"NetworkPolicy", "kaddie-tools"},
 		{"Certificate", "kaddie-tools-tls"},
 	}
 	on := render(t, chartDir)

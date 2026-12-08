@@ -54,8 +54,8 @@ spec:
             - name: GOMEMLIMIT
               value: {{ $t.goMemLimit | quote }}
           ports:
-            - { name: api, containerPort: 8443 }
-            - { name: metrics, containerPort: 9090 }
+            - { name: api, containerPort: {{ include "kaddie.tools.apiPort" . }} }
+            - { name: metrics, containerPort: {{ include "kaddie.metricsPort" . }} }
             - { name: health, containerPort: 8081 }
           startupProbe:
             httpGet: { path: /healthz, port: health }

@@ -12,6 +12,6 @@ spec:
     {{- include "kaddie.ui.selectorLabels" . | nindent 4 }}
   ports:
     - name: {{ include "kaddie.ui.portName" . }}
-      port: 8443
+      port: {{ include "kaddie.ui.apiPort" . }}
       targetPort: {{ include "kaddie.ui.portName" . }}
 {{- end }}
