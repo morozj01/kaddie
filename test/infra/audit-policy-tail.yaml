@@ -1,0 +1,7 @@
+  # The e2e tests read the log to prove who wrote what (T9, GT6, GT40, T31), so
+  # the kind cluster records one more thing than deploy/audit/policy.yaml: every
+  # other write, at Metadata. kind-up.sh appends this file to the deploy policy,
+  # whose rules therefore run first and unchanged.
+  - level: Metadata
+    verbs: [create, update, patch, delete, deletecollection]
+  - level: None

@@ -1,0 +1,26 @@
+# Suggested kube-apiserver audit policy for Kaddie (base §9.3, harness §11.2).
+# Pass it with --audit-policy-file, or merge its rules ahead of your own: rules
+# are evaluated in order and the first match wins. docs/audit-policy.md explains
+# each rule and maps it onto EKS, GKE and AKS, which do not take a policy file.
+# The chart does not install it.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  # 1. Full record of all SRE CRs, including proposal outcomes, configuration
+  #    changes and triggers (harness §11.2 adds sretriggers).
+  - level: RequestResponse
+    resources:
+      - group: kaddie.org
+        resources: [sreproposals, sreproposals/status, sreconfigs, sretriggers, sretriggers/status]
+  # 2. Any change to what governs the security model, including the agent's read role.
+  - level: RequestResponse
+    verbs: [create, update, patch, delete, deletecollection]
+    resources:
+      - group: rbac.authorization.k8s.io
+      - group: admissionregistration.k8s.io
+      - group: apiextensions.k8s.io
+        resources: [customresourcedefinitions]
+  # 3. Reads kaddie-tools makes for the agent: metadata only. A request as kaddie-agent should never appear.
+  - level: Metadata
+    users: ["system:serviceaccount:kaddie-system:kaddie-tools", "system:serviceaccount:kaddie-system:kaddie-agent"]
