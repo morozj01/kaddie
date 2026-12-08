@@ -56,6 +56,8 @@ KIND_CLUSTER ?= kaddie-e2e
 IMAGE_REPO ?= ghcr.io/morozj01
 IMAGE_TAG  ?= $(VERSION)
 COMPONENT  ?=
+# GO_TAGS stays empty in a release build; only the e2e agent image sets it.
+GO_TAGS    ?=
 IMAGE      = $(IMAGE_REPO)/$(COMPONENT):$(IMAGE_TAG)
 
 WEB_DIR      := web
@@ -121,6 +123,7 @@ tidy: ## Run go mod tidy.
 .PHONY: test
 test: ## Run unit tests (go test). PKG=... narrows the packages.
 	go test -count=1 $(PKG)
+	go test -count=1 -tags adversarialprompts ./prompts/...
 
 .PHONY: test-envtest
 test-envtest: $(SETUP_ENVTEST) envtest-clean ## Run CRD/CEL tests against a real 1.28 kube-apiserver. FOCUS=crd narrows them.
@@ -172,7 +175,7 @@ kind-down: ## Delete the e2e kind cluster and the mock OIDC issuer.
 image: $(if $(filter kaddie-ui,$(COMPONENT)),web) ## Build a component image. COMPONENT=kaddie-sessions (a cmd/ directory name); kaddie-ui builds the SPA first.
 	@test -n "$(COMPONENT)" || { echo "COMPONENT is required, e.g. make image COMPONENT=kaddie-sessions" >&2; exit 2; }
 	docker build -f build/Dockerfile --build-arg COMPONENT=$(COMPONENT) \
-	  --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE) .
+	  --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg GO_TAGS=$(GO_TAGS) -t $(IMAGE) .
 
 .PHONY: kind-load
 kind-load: ## Load a built component image into the e2e kind cluster. COMPONENT=kaddie-sessions.

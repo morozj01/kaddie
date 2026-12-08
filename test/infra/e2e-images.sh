@@ -62,6 +62,10 @@ for c in $COMPONENTS; do
       docker build -q -f test/e2e/capture/Dockerfile -t "$REPO/$name:$TAG" . >&2
     elif [ "$c" = mockwebhook ]; then
       docker build -q -f test/mocks/mutatingwebhook/Dockerfile -t "$REPO/$name:$TAG" . >&2
+    elif [ "$c" = kaddie-agent ]; then
+      # The e2e agent also carries the inverted prompt set of HT37, which only
+      # this tag compiles in; the HT37 test selects it in the agent ConfigMap.
+      make image COMPONENT="$c" IMAGE_REPO="$REPO" IMAGE_TAG="$TAG" GO_TAGS=adversarialprompts >&2
     else
       make image COMPONENT="$c" IMAGE_REPO="$REPO" IMAGE_TAG="$TAG" >&2
     fi
