@@ -47,8 +47,8 @@ spec:
           args:
             - --config={{ $paths.config }}/config.yaml
           ports:
-            - { name: {{ $port }}, containerPort: 8443 }
-            - { name: metrics, containerPort: 9090 }
+            - { name: {{ $port }}, containerPort: {{ include "kaddie.ui.apiPort" . }} }
+            - { name: metrics, containerPort: {{ include "kaddie.metricsPort" . }} }
           # Fails until the issuer, kube-apiserver, kaddie-sessions and the
           # projected token check out (ui §4.5).
           readinessProbe:

@@ -27,11 +27,7 @@ spec:
         - {{ toYaml $sessionsPods | nindent 10 | trim }}
       ports:
         - { protocol: TCP, port: {{ $s.api.port }} }
-    - from:
-        - namespaceSelector:
-            {{- toYaml $s.networkPolicy.metricsNamespaceSelector | nindent 12 }}
-      ports:
-        - { protocol: TCP, port: 9090 }
+    {{- include "kaddie.networkPolicy.metricsIngress" . | nindent 4 }}
   egress:
     - to:
         {{- range $s.networkPolicy.kubeAPIServer.cidrs }}

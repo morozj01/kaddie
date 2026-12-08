@@ -203,14 +203,6 @@ func TestAgentTranscriptLoggingFollowsTheValue(t *testing.T) {
 	}
 }
 
-func TestAgentChartRendersNoNetworkPolicy(t *testing.T) {
-	for _, o := range ofKind(render(t, chartDir), "NetworkPolicy") {
-		if strings.Contains(o.GetName(), "agent") {
-			t.Errorf("NetworkPolicy %s rendered; the agent's arrives with T6.9", o.GetName())
-		}
-	}
-}
-
 func TestAgentChartRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		name string

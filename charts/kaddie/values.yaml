@@ -41,6 +41,13 @@ tls:
   #     and kaddie-ca holding only ca.crt.
   mode: certManager
 
+networkPolicy:
+  # Namespace allowed to scrape the metrics port of every component. One value
+  # for all four NetworkPolicies.
+  metricsNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: monitoring
+
 proposals:
   # Hard limit on stored SREProposal objects in kaddie-system (base §6.1).
   quota: 1000
@@ -72,10 +79,6 @@ sessions:
     kubeAPIServer:
       cidrs: [0.0.0.0/0]
       ports: [443, 6443]
-    # Namespace allowed to scrape the metrics port.
-    metricsNamespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: monitoring
 
   # Rendered verbatim into /etc/kaddie-sessions/config.yaml (Session Store §4).
   api:
@@ -164,8 +167,10 @@ sessions:
 
 agent:
   # Renders the kaddie-agent Deployment and its ConfigMap. Every install needs
-  # it; false only leaves it out, for tests of the rest of the chart. The
-  # NetworkPolicy arrives with T6.9.
+  # it; false only leaves it out, for tests of the rest of the chart. Its
+  # NetworkPolicy admits the metrics scrape and nothing else: the agent
+  # listens for no work, and its egress (the LLM endpoint, kaddie-sessions and
+  # kaddie-tools) is enforced in its own code.
   enabled: true
   # Any number of replicas claim runs: kaddie-sessions hands each run to one
   # agent, so there is no leader election. 0 is break-glass step L4.
@@ -266,6 +271,12 @@ ui:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 256Mi }
   terminationGracePeriodSeconds: 30
+
+  networkPolicy:
+    # Namespace of the ingress controller allowed to reach the UI port.
+    ingressNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ingress-nginx
 
   oidc:
     # The issuer the kube-apiserver trusts, and the client registered for
