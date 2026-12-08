@@ -1,0 +1,36 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"kaddie-e2e-ui-limited\" of ClusterRole \"kaddie-e2e-ui-limited\" to Group \"oidc:e2e-limited\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "d79e42af-c8f4-4c74-acf5-9882e1f11e93",
+  "kind": "Event",
+  "level": "Metadata",
+  "objectRef": {
+    "apiVersion": "v1",
+    "name": "one",
+    "namespace": "e2e-r2",
+    "resource": "configmaps"
+  },
+  "requestReceivedTimestamp": "2026-12-07T00:54:48.800657Z",
+  "requestURI": "/api/v1/namespaces/e2e-r2/configmaps",
+  "responseStatus": {
+    "code": 201,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.54"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-07T00:54:48.803633Z",
+  "user": {
+    "groups": [
+      "oidc:e2e-limited",
+      "system:authenticated"
+    ],
+    "username": "oidc:limited@example.com"
+  },
+  "userAgent": "kaddie-ui/838c965-dirty kaddie-proposal/0f034a77-55db-462d-b210-a76a303a1ddb",
+  "verb": "create"
+}

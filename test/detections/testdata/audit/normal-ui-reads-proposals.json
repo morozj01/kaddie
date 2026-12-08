@@ -1,0 +1,36 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"kaddie-operator\" of ClusterRole \"kaddie-operator\" to Group \"oidc:e2e-operators\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "6f888170-b834-4621-8279-fbbb05102989",
+  "kind": "Event",
+  "level": "RequestResponse",
+  "objectRef": {
+    "apiGroup": "kaddie.org",
+    "apiVersion": "v1alpha1",
+    "namespace": "kaddie-system",
+    "resource": "sreproposals"
+  },
+  "requestReceivedTimestamp": "2026-12-07T00:55:14.985015Z",
+  "requestURI": "/apis/kaddie.org/v1alpha1/namespaces/kaddie-system/sreproposals?limit=100",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.54"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-07T00:55:14.988355Z",
+  "user": {
+    "groups": [
+      "oidc:e2e-operators",
+      "system:authenticated"
+    ],
+    "username": "oidc:operator@example.com"
+  },
+  "userAgent": "kaddie-ui/838c965-dirty",
+  "verb": "list"
+}

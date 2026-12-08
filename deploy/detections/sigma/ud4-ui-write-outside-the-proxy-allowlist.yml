@@ -1,0 +1,36 @@
+title: UD4 kaddie-ui write to a resource outside the proxy allowlist
+id: 38814e6d-2ecb-44e9-bb80-99565018e34e
+status: stable
+description: >-
+  kaddie-ui writes through its proxy only to sretriggers, sreconfigs and the ClusterRole kaddie-agent-read, plus dry runs and the self-review calls it makes for sign-in (ui Appendix A). Execution-engine writes carry the kaddie-proposal suffix and sreproposals/status outcomes are its own; both are excluded.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.ud4
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    verb: [create, update, patch, delete, deletecollection]
+    userAgent|startswith: 'kaddie-ui/'
+  filter_execution_engine:
+    userAgent|contains: 'kaddie-proposal/'
+  filter_dry_run:
+    requestURI|contains: dryRun=All
+  filter_allowed_resources:
+    objectRef.resource:
+      - sretriggers
+      - sreconfigs
+      - sreproposals
+      - selfsubjectreviews
+      - selfsubjectaccessreviews
+      - selfsubjectrulesreviews
+  filter_read_role:
+    objectRef.resource: clusterroles
+    objectRef.name: kaddie-agent-read
+  condition: selection and not 1 of filter_*
+falsepositives:
+  - >-
+    None expected.
+level: high

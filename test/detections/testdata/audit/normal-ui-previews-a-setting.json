@@ -1,0 +1,43 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"kaddie-operator\" of ClusterRole \"kaddie-operator\" to Group \"oidc:e2e-operators\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "cea47528-26d1-484c-a92d-9b292703c871",
+  "kind": "Event",
+  "level": "RequestResponse",
+  "objectRef": {
+    "apiGroup": "kaddie.org",
+    "apiVersion": "v1alpha1",
+    "name": "default",
+    "resource": "sreconfigs"
+  },
+  "requestObject": {
+    "spec": {
+      "api": {
+        "enabled": false
+      }
+    }
+  },
+  "requestReceivedTimestamp": "2026-12-07T00:55:15.795566Z",
+  "requestURI": "/apis/kaddie.org/v1alpha1/sreconfigs/default?dryRun=All",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.54"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-07T00:55:15.798618Z",
+  "user": {
+    "groups": [
+      "oidc:e2e-operators",
+      "system:authenticated"
+    ],
+    "username": "oidc:operator@example.com"
+  },
+  "userAgent": "kaddie-ui/838c965-dirty",
+  "verb": "patch"
+}

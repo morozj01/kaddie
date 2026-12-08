@@ -1,0 +1,49 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"kaddie-sessions\" of ClusterRole \"kaddie-sessions\" to ServiceAccount \"kaddie-sessions/kaddie-system\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "085fc1f8-36b6-4614-8187-ce9ca1287e13",
+  "kind": "Event",
+  "level": "Metadata",
+  "objectRef": {
+    "apiGroup": "coordination.k8s.io",
+    "apiVersion": "v1",
+    "name": "kaddie-sessions-leader",
+    "namespace": "kaddie-system",
+    "resource": "leases",
+    "resourceVersion": "141322",
+    "uid": "2fa517d0-8f9a-4e22-bc39-0fe5adb1106f"
+  },
+  "requestReceivedTimestamp": "2026-12-08T00:36:21.985825Z",
+  "requestURI": "/apis/coordination.k8s.io/v1/namespaces/kaddie-system/leases/kaddie-sessions-leader",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.38"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-08T00:36:22.009588Z",
+  "user": {
+    "extra": {
+      "authentication.kubernetes.io/pod-name": [
+        "kaddie-sessions-64cff56658-8w6m4"
+      ],
+      "authentication.kubernetes.io/pod-uid": [
+        "c20f6cee-f6af-401a-9209-5672453a63ae"
+      ]
+    },
+    "groups": [
+      "system:serviceaccounts",
+      "system:serviceaccounts:kaddie-system",
+      "system:authenticated"
+    ],
+    "uid": "35699063-b964-40b1-9f9b-5c4008b36246",
+    "username": "system:serviceaccount:kaddie-system:kaddie-sessions"
+  },
+  "userAgent": "component/v0.0.0 (linux/amd64) kubernetes/$Format",
+  "verb": "update"
+}

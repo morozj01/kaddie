@@ -1,0 +1,83 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"kaddie-operator\" of ClusterRole \"kaddie-operator\" to Group \"oidc:e2e-operators\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "d3391f2f-4f5f-466e-8237-052d74e80bbf",
+  "kind": "Event",
+  "level": "RequestResponse",
+  "objectRef": {
+    "apiGroup": "kaddie.org",
+    "apiVersion": "v1alpha1",
+    "name": "e2e-ui-46kxh",
+    "namespace": "kaddie-system",
+    "resource": "sreproposals",
+    "resourceVersion": "119402",
+    "subresource": "status",
+    "uid": "14c72f2f-cc94-4216-a7b1-037e7e41774a"
+  },
+  "requestObject": {
+    "apiVersion": "kaddie.org/v1alpha1",
+    "kind": "SREProposal",
+    "metadata": {
+      "creationTimestamp": "2026-12-07T00:54:56Z",
+      "generateName": "e2e-ui-",
+      "generation": 1,
+      "name": "e2e-ui-46kxh",
+      "namespace": "kaddie-system",
+      "resourceVersion": "119402",
+      "uid": "14c72f2f-cc94-4216-a7b1-037e7e41774a"
+    },
+    "spec": {
+      "api": {
+        "requests": [
+          {
+            "apiVersion": "v1",
+            "body": "{\"data\":{\"k\":\"after\"}}",
+            "name": "x",
+            "namespace": "e2e-r4",
+            "patchType": "application/merge-patch+json",
+            "resource": "configmaps",
+            "verb": "patch"
+          }
+        ]
+      },
+      "justification": "e2e: kaddie-ui executes this as the operator.",
+      "type": "Api"
+    },
+    "status": {
+      "execution": {
+        "actedAt": "2026-12-07T00:55:00Z",
+        "actedBy": "oidc:operator@example.com",
+        "phase": "Executed",
+        "results": [
+          {
+            "index": 0,
+            "outcome": "Succeeded"
+          }
+        ]
+      }
+    }
+  },
+  "requestReceivedTimestamp": "2026-12-07T00:55:00.051609Z",
+  "requestURI": "/apis/kaddie.org/v1alpha1/namespaces/kaddie-system/sreproposals/e2e-ui-46kxh/status",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.54"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-07T00:55:00.055221Z",
+  "user": {
+    "groups": [
+      "oidc:e2e-operators",
+      "system:authenticated"
+    ],
+    "username": "oidc:operator@example.com"
+  },
+  "userAgent": "kaddie-ui/838c965-dirty kaddie-proposal/14c72f2f-cc94-4216-a7b1-037e7e41774a",
+  "verb": "update"
+}

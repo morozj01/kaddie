@@ -1,0 +1,35 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"system:basic-user\" of ClusterRole \"system:basic-user\" to Group \"system:authenticated\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "8aebe4bc-d1d7-47e5-8ce8-0a329c9143aa",
+  "kind": "Event",
+  "level": "Metadata",
+  "objectRef": {
+    "apiGroup": "authentication.k8s.io",
+    "apiVersion": "v1",
+    "resource": "selfsubjectreviews"
+  },
+  "requestReceivedTimestamp": "2026-12-07T00:56:41.484853Z",
+  "requestURI": "/apis/authentication.k8s.io/v1/selfsubjectreviews",
+  "responseStatus": {
+    "code": 201,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.61"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-07T00:56:41.485922Z",
+  "user": {
+    "groups": [
+      "oidc:e2e-operators",
+      "system:authenticated"
+    ],
+    "username": "oidc:operator@example.com"
+  },
+  "userAgent": "kaddie-ui/838c965-dirty",
+  "verb": "create"
+}

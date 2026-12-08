@@ -1,0 +1,20 @@
+title: D1 API request authenticated as kaddie-agent
+id: 0d0e0006-decf-4ec3-9a9c-dc7f9b9dd28e
+status: stable
+description: >-
+  kaddie-agent holds no token the API server accepts, so any request in the audit log as it is a stolen or mounted credential (base §9.4 D1).
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d1
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    user.username: system:serviceaccount:kaddie-system:kaddie-agent
+  condition: selection
+falsepositives:
+  - >-
+    None expected. A request that was refused is still logged and still matches.
+level: high

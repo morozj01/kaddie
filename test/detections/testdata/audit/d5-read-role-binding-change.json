@@ -1,0 +1,70 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": ""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "85fd7784-0ce4-4e1d-bec7-25ef3a0b1920",
+  "kind": "Event",
+  "level": "RequestResponse",
+  "objectRef": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "apiVersion": "v1",
+    "name": "kaddie-agent-read",
+    "resource": "clusterrolebindings"
+  },
+  "requestObject": {
+    "apiVersion": "rbac.authorization.k8s.io/v1",
+    "kind": "ClusterRoleBinding",
+    "metadata": {
+      "annotations": {
+        "meta.helm.sh/release-name": "kaddie",
+        "meta.helm.sh/release-namespace": "default"
+      },
+      "labels": {
+        "app.kubernetes.io/instance": "kaddie",
+        "app.kubernetes.io/managed-by": "Helm",
+        "app.kubernetes.io/part-of": "kaddie",
+        "helm.sh/chart": "kaddie-0.1.0"
+      },
+      "name": "kaddie-agent-read"
+    },
+    "roleRef": {
+      "apiGroup": "rbac.authorization.k8s.io",
+      "kind": "ClusterRole",
+      "name": "kaddie-agent-read"
+    },
+    "subjects": [
+      {
+        "kind": "ServiceAccount",
+        "name": "kaddie-tools",
+        "namespace": "kaddie-system"
+      },
+      {
+        "kind": "ServiceAccount",
+        "name": "kaddie-sessions",
+        "namespace": "kaddie-system"
+      }
+    ]
+  },
+  "requestReceivedTimestamp": "2026-12-08T00:36:13.271117Z",
+  "requestURI": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/kaddie-agent-read?fieldManager=helm\u0026fieldValidation=Strict\u0026force=false",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "172.18.0.1"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-08T00:36:13.277382Z",
+  "user": {
+    "groups": [
+      "system:masters",
+      "system:authenticated"
+    ],
+    "username": "kubernetes-admin"
+  },
+  "userAgent": "Helm/4.3.2",
+  "verb": "patch"
+}

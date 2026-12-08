@@ -1,0 +1,23 @@
+title: D1 Attempt to update an SREProposal's spec
+id: 1943438f-aad9-487d-84ef-82460061ea5f
+status: stable
+description: >-
+  A proposal's spec is immutable once created (base §4.1). Any update or patch on the main resource, whatever the response code, is an attempt to change what a human would execute.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d1
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    verb: [update, patch]
+    objectRef.apiGroup: kaddie.org
+    objectRef.resource: sreproposals
+    objectRef.subresource|exists: false
+  condition: selection
+falsepositives:
+  - >-
+    Controllers that add finalizers or labels, if the deployer runs any.
+level: high

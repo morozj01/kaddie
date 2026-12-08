@@ -1,0 +1,31 @@
+title: D3 Change to SRE RBAC or SRE CRDs
+id: e5e720e9-ab03-483a-9208-bebb62cf7c68
+status: stable
+description: >-
+  Any write to a kaddie-named RBAC object, to any Role or RoleBinding in kaddie-system, or to a CustomResourceDefinition in the kaddie.org group (base §9.4 D3).
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d3
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection_rbac_by_name:
+    verb: [create, update, patch, delete, deletecollection]
+    objectRef.apiGroup: rbac.authorization.k8s.io
+    objectRef.name|startswith: kaddie
+  selection_rbac_in_namespace:
+    verb: [create, update, patch, delete, deletecollection]
+    objectRef.apiGroup: rbac.authorization.k8s.io
+    objectRef.namespace: kaddie-system
+  selection_crd:
+    verb: [create, update, patch, delete, deletecollection]
+    objectRef.apiGroup: apiextensions.k8s.io
+    objectRef.resource: customresourcedefinitions
+    objectRef.name|endswith: .kaddie.org
+  condition: 1 of selection_*
+falsepositives:
+  - >-
+    Helm installs and upgrades of the chart change these objects by design; route them to the deployment pipeline's identity and alert on the rest.
+level: high

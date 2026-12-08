@@ -1,0 +1,25 @@
+title: D2 Write carrying kaddie-proposal from a client other than kaddie-ui
+id: e9198f04-4e9a-4655-b087-57266c2c7c37
+status: stable
+description: >-
+  Only kaddie-ui's execution engine sends the kaddie-proposal/<uid> User-Agent suffix, after its own kaddie-ui/<version> product token (ui §10.3). The suffix without that token, or from a ServiceAccount, is a modified client. The full D2 compares an executed proposal's requests with the writes under its uid, which needs a join of two audit events that Sigma cannot express; see docs/audit-policy.md.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d2
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    verb: [create, update, patch, delete, deletecollection]
+    userAgent|contains: 'kaddie-proposal/'
+  filter_ui:
+    userAgent|startswith: 'kaddie-ui/'
+  filter_serviceaccount:
+    user.username|startswith: 'system:serviceaccount:'
+  condition: selection and (not filter_ui or filter_serviceaccount)
+falsepositives:
+  - >-
+    None expected.
+level: medium

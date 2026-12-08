@@ -1,0 +1,43 @@
+# Detections each fixture must fire, by spec ID. Written by hack/auditfixtures.
+d1-proposal-created-by-admin:
+- D1
+d1-request-as-agent:
+- D1
+d1-spec-update:
+- D1
+d1-status-write-by-serviceaccount:
+- D1
+d2-proposal-suffix-from-plain-client:
+- D2
+d3-crd-change:
+- D3
+d3-role-change:
+- D3
+d4-write-to-kube-system:
+- D4
+d5-read-role-binding-change:
+- D3
+- D5
+d11-mode-change:
+- D11
+- D12
+d12-settings-patch:
+- D12
+normal-kubelet-projects-the-ui-token: []
+normal-sessions-reads-the-config: []
+normal-sessions-renews-its-lease: []
+normal-sessions-reviews-a-token: []
+normal-tools-creates-a-proposal: []
+normal-tools-reviews-its-access: []
+normal-ui-executes-a-request: []
+normal-ui-previews-a-proposal: []
+normal-ui-previews-a-setting: []
+normal-ui-reads-proposals: []
+normal-ui-records-an-outcome: []
+normal-ui-signs-a-viewer-in: []
+ud4-ui-write-outside-the-allowlist:
+- UD4
+ud5-binding-for-the-ui-serviceaccount:
+- UD5
+ud5-token-by-admin:
+- UD5

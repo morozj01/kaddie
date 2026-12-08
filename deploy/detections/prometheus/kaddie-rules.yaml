@@ -1,0 +1,165 @@
+# Prometheus alerting rules for the metric-based v1 detections (base §9.4,
+# harness §11.4, ui §10.5, Session Store §16.4). Each rule's `spec` label is the
+# ID of the detection it implements; severities are suggestions (base §9.4).
+#
+# "Above baseline" rules fire when the last hour holds at least `floor` events
+# and more than three times the hourly average of the last 7 days. Tune the
+# floor and the factor to your traffic. None of these controls anything: the
+# system enforces its limits without them.
+#
+# Audit-log and log-based detections (D1 to D5, D11, D12, HD1, UD4, UD5) are
+# Sigma rules in ../sigma. Rules here only use metrics listed in
+# test/metrics/table.go; `go test ./test/metrics/...` parses every expression.
+groups:
+  - name: kaddie-security
+    rules:
+      - alert: KaddieHighRiskProposalsAboveBaseline
+        expr: |
+          sum(increase(kaddie_ui_high_risk_total[1h])) >= 3
+          and
+          sum(increase(kaddie_ui_high_risk_total[1h])) > 3 * avg_over_time(sum(increase(kaddie_ui_high_risk_total[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: D7
+          severity: medium
+        annotations:
+          summary: High-risk proposals seen by kaddie-ui are above baseline (possible injection).
+          description: kaddie_ui_high_risk_total counts a proposal each time a list view flags it, so it only moves while someone looks at proposals.
+
+      - alert: KaddieAgentReadsForbiddenAboveBaseline
+        expr: |
+          sum(increase(kaddie_agent_reads_forbidden_total[1h])) >= 3
+          and
+          sum(increase(kaddie_agent_reads_forbidden_total[1h])) > 3 * avg_over_time(sum(increase(kaddie_agent_reads_forbidden_total[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: D8
+          severity: medium
+        annotations:
+          summary: kaddie-tools refused reads for the agent outside its allowlist (possible injection).
+          description: Break the counter down by its resource label to see which types the agent asked for.
+
+      - alert: KaddieRedactionFailuresAboveBaseline
+        expr: |
+          sum(increase(kaddie_tools_redaction_failures_total[1h])) + sum(increase(kaddie_tools_payloads_dropped_total[1h])) >= 1
+          and
+          sum(increase(kaddie_tools_redaction_failures_total[1h])) + sum(increase(kaddie_tools_payloads_dropped_total[1h]))
+            > 3 * avg_over_time((sum(increase(kaddie_tools_redaction_failures_total[1h])) + sum(increase(kaddie_tools_payloads_dropped_total[1h])))[7d:1h])
+        for: 5m
+        labels:
+          spec: D9,HD8
+          severity: medium
+        annotations:
+          summary: kaddie-tools redaction failures or dropped payloads are above baseline.
+          description: A failed redaction drops its payload (fail closed), so the agent saw nothing from those reads.
+
+      - alert: KaddieSessionsIntegrityFailure
+        expr: increase(kaddie_sessions_integrity_failures_total[10m]) > 0
+        labels:
+          spec: HD2
+          severity: high
+        annotations:
+          summary: A session transcript failed its integrity check (tampering or a driver fault).
+          description: The store's records for one session no longer verify. Execution and proposals are unaffected (harness H4).
+
+      - alert: KaddieSessionsNetworkTriggerOperation
+        expr: increase(kaddie_sessions_auth_total{method="trigger"}[10m]) > 0
+        labels:
+          spec: HD1
+          severity: high
+        annotations:
+          summary: A trigger operation arrived over the network at kaddie-sessions.
+          description: Triggers run in-process in kaddie-sessions, so no trigger operation should ever arrive as a request.
+
+      - alert: KaddieSessionsAuthRejectedAboveBaseline
+        expr: |
+          sum(increase(kaddie_sessions_auth_total{outcome="Rejected"}[1h])) >= 3
+          and
+          sum(increase(kaddie_sessions_auth_total{outcome="Rejected"}[1h])) > 3 * avg_over_time(sum(increase(kaddie_sessions_auth_total{outcome="Rejected"}[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: HD5
+          severity: medium
+        annotations:
+          summary: kaddie-sessions rejected requests for identity or assertion failures above baseline.
+          description: Break kaddie_sessions_auth_total down by method to see whether tokens or assertions are failing.
+
+      - alert: KaddieSessionsVisibilityDeniedAboveBaseline
+        expr: |
+          sum(increase(kaddie_sessions_visibility_denied_total[1h])) >= 3
+          and
+          sum(increase(kaddie_sessions_visibility_denied_total[1h])) > 3 * avg_over_time(sum(increase(kaddie_sessions_visibility_denied_total[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: HD6
+          severity: medium
+        annotations:
+          summary: Someone is probing sessions they cannot read.
+          description: The log lines with event access.denied name the actor and the session.
+
+      - alert: KaddieUIExecutionHashMismatchAboveBaseline
+        expr: |
+          sum(increase(kaddie_ui_execution_hash_mismatch_total[1h])) >= 3
+          and
+          sum(increase(kaddie_ui_execution_hash_mismatch_total[1h])) > 3 * avg_over_time(sum(increase(kaddie_ui_execution_hash_mismatch_total[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: UD2
+          severity: low
+        annotations:
+          summary: Execution previews no longer match at execute time above baseline.
+          description: Live state or the proposal changed between preview and execute, or a client was tampered with.
+
+  - name: kaddie-operations
+    rules:
+      - alert: KaddieProposalRetentionStale
+        expr: |
+          (time() - max(kaddie_sessions_retention_last_run_timestamp_seconds) > 3600)
+          or
+          absent(kaddie_sessions_retention_last_run_timestamp_seconds)
+        for: 10m
+        labels:
+          spec: D6
+          severity: medium
+        annotations:
+          summary: kaddie-sessions' retention loop has not completed for an hour.
+          description: >-
+            The loop runs every 15 minutes by default. The other half of D6, the proposal quota above a threshold,
+            comes from kube-state-metrics' kube_resourcequota, which this repository's rules do not reference.
+
+      - alert: KaddieProposalRateAboveBaseline
+        expr: |
+          sum(increase(kaddie_agent_proposals_total{outcome="Created"}[1h])) >= 5
+          and
+          sum(increase(kaddie_agent_proposals_total{outcome="Created"}[1h])) > 3 * avg_over_time(sum(increase(kaddie_agent_proposals_total{outcome="Created"}[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: D10
+          severity: low
+        annotations:
+          summary: The agent is creating proposals faster than its baseline.
+          description: Per-run caps bound each run, so this means more runs or more proposals per run.
+
+      - alert: KaddieProposalsDismissedAboveBaseline
+        expr: |
+          sum(increase(kaddie_ui_executions_total{outcome="Dismissed"}[1h])) >= 5
+          and
+          sum(increase(kaddie_ui_executions_total{outcome="Dismissed"}[1h])) > 3 * avg_over_time(sum(increase(kaddie_ui_executions_total{outcome="Dismissed"}[1h]))[7d:1h])
+        for: 5m
+        labels:
+          spec: D10
+          severity: low
+        annotations:
+          summary: Operators are dismissing proposals faster than their baseline.
+          description: D10 also suggests looking for repeated dismissals of similar proposals, which needs the proposal text and not a metric.
+
+      - alert: KaddieSessionsLeaderFlapping
+        expr: increase(kaddie_sessions_leader_transitions_total[1h]) > 3
+        labels:
+          spec: SS16.4
+          severity: medium
+        annotations:
+          summary: kaddie-sessions leadership changed more than 3 times in an hour.
+          description: >-
+            Session Store §16.4 also suggests watching kaddie_sessions_forwarded_total{outcome="NotLeader"} once
+            standbys exist (T11.8); the metric is not exported in v1.
