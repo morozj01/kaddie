@@ -195,7 +195,7 @@ func Write(dir string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, d.File), b, 0o644); err != nil { //nolint:gosec // G306: dashboards are public files.
+		if err := os.WriteFile(filepath.Join(dir, d.File), b, 0o644); err != nil {
 			return err
 		}
 	}

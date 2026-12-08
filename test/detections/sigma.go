@@ -328,10 +328,10 @@ func (p *condParser) not() (expr, error) {
 func (p *condParser) atom() (expr, error) {
 	t := p.peek()
 	p.pos++
-	switch {
-	case t == "":
+	switch t {
+	case "":
 		return nil, fmt.Errorf("unexpected end")
-	case t == "(":
+	case "(":
 		e, err := p.or()
 		if err != nil {
 			return nil, err
@@ -341,7 +341,7 @@ func (p *condParser) atom() (expr, error) {
 		}
 		p.pos++
 		return e, nil
-	case t == "1" || t == "all":
+	case "1", "all":
 		if p.peek() != "of" && t == "1" || t == "all" && p.peek() != "of" {
 			return nil, fmt.Errorf("expected of after %s", t)
 		}

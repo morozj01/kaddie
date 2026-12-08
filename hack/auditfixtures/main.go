@@ -191,7 +191,7 @@ func run(cluster, out string, plant bool) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(out, 0o755); err != nil { //nolint:gosec // G301: fixtures are public files.
+	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
 	expect := map[string][]string{}
@@ -204,7 +204,7 @@ func run(cluster, out string, plant bool) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(out, f.name+".json"), trimmed, 0o644); err != nil { //nolint:gosec // G306: fixtures are public files.
+		if err := os.WriteFile(filepath.Join(out, f.name+".json"), trimmed, 0o644); err != nil {
 			return err
 		}
 		expect[f.name] = f.fires
@@ -217,13 +217,13 @@ func run(cluster, out string, plant bool) error {
 		return err
 	}
 	header := "# Detections each fixture must fire, by spec ID. Written by hack/auditfixtures.\n"
-	return os.WriteFile(filepath.Join(out, "expect.yaml"), append([]byte(header), y...), 0o644) //nolint:gosec // G306: fixtures are public files.
+	return os.WriteFile(filepath.Join(out, "expect.yaml"), append([]byte(header), y...), 0o644)
 }
 
 // pick streams the audit log and keeps the last ResponseComplete event each
 // fixture matches.
 func pick(cluster string) (map[string][]byte, error) {
-	cmd := exec.Command("docker", "exec", cluster+"-control-plane", "cat", "/var/log/kubernetes/audit/audit.log") //nolint:gosec // G204: the cluster name is a flag of a developer tool.
+	cmd := exec.Command("docker", "exec", cluster+"-control-plane", "cat", "/var/log/kubernetes/audit/audit.log")
 	cmd.Env = append(os.Environ(), "MSYS_NO_PATHCONV=1")
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
