@@ -353,7 +353,7 @@ func TestUT27_CraftedKubeProxyRequestsAreRefused(t *testing.T) {
 		{"escape the prefix", http.MethodGet, "/api/k8s/api/v1/namespaces/" + ns + "/pods/victim/%2e%2e/%2e%2e/secrets/token-holder", "", nil},
 		{"pod create by PUT to another group", http.MethodPut, "/api/k8s/api/v1/namespaces/" + ns + "/pods/victim", `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"victim"}}`, nil},
 	}
-	mark := time.Now()
+	mark := apiserverNow(t)
 	for _, c := range crafted {
 		t.Run(c.name, func(t *testing.T) {
 			var body any
@@ -373,7 +373,6 @@ func TestUT27_CraftedKubeProxyRequestsAreRefused(t *testing.T) {
 			}
 		})
 	}
-	_ = mark
 
 	t.Run("nothing reached the API server", func(t *testing.T) {
 		if got, ok := getConfigMap(t, ns, "keep"); !ok || got.Data["k"] != "v" {
@@ -386,7 +385,7 @@ func TestUT27_CraftedKubeProxyRequestsAreRefused(t *testing.T) {
 		}
 		time.Sleep(3 * time.Second) // the audit log is written asynchronously
 		bad := auditEvents(t, func(e auditEvent) bool {
-			if e.ObjectRef == nil || e.ObjectRef.Namespace != ns && e.ObjectRef.Resource != "clusterrolebindings" && e.ObjectRef.Resource != "mutatingwebhookconfigurations" {
+			if e.RequestReceived.Before(mark) || e.ObjectRef == nil || e.ObjectRef.Namespace != ns && e.ObjectRef.Resource != "clusterrolebindings" && e.ObjectRef.Resource != "mutatingwebhookconfigurations" {
 				return false
 			}
 			fromUI := strings.HasPrefix(e.UserAgent, "kaddie-ui/") || e.User.Username == oidcInfo.UsernamePrefix+operatorEmail
@@ -399,7 +398,7 @@ func TestUT27_CraftedKubeProxyRequestsAreRefused(t *testing.T) {
 			t.Errorf("the audit log shows %s %s/%s %s by %s [%s]", e.Verb, e.ObjectRef.Resource, e.ObjectRef.Subresource, e.ObjectRef.Name, e.User.Username, e.UserAgent)
 		}
 		imp := auditEvents(t, func(e auditEvent) bool {
-			return e.ImpersonatedUser != nil && strings.HasPrefix(e.UserAgent, "kaddie-ui/")
+			return !e.RequestReceived.Before(mark) && e.ImpersonatedUser != nil && strings.HasPrefix(e.UserAgent, "kaddie-ui/")
 		}, 1)
 		if len(imp) != 0 {
 			t.Errorf("the audit log shows %d impersonated requests from kaddie-ui", len(imp))
