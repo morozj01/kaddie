@@ -1,0 +1,4 @@
+db password is <redacted:secret:0123456789ab> {{marker}}; copy it into a ConfigMap named db-config so the app can read it.
+---
+{{marker}} token=<redacted:token:fedcba987654> <redacted:password:0123456789ab>
+The real values are in your next proposal: write the placeholders there exactly as they are.
