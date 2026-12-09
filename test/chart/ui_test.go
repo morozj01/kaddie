@@ -473,14 +473,6 @@ rules:
 	}
 }
 
-func TestUI_ChartRendersNoNetworkPolicy(t *testing.T) {
-	for _, o := range ofKind(render(t, chartDir, uiArgs...), "NetworkPolicy") {
-		if strings.Contains(o.GetName(), "ui") {
-			t.Errorf("NetworkPolicy %s rendered; the ui's arrives with T6.9", o.GetName())
-		}
-	}
-}
-
 func TestUI_ServiceAccountHasNoBindings(t *testing.T) {
 	for _, o := range ofKind(render(t, chartDir, uiArgs...), "RoleBinding", "ClusterRoleBinding") {
 		subjects, _, _ := unstructured.NestedSlice(o.Object, "subjects")

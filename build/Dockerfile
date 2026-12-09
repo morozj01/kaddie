@@ -7,6 +7,9 @@ FROM golang:${GO_VERSION} AS build
 ARG COMPONENT
 ARG VERSION=dev
 ARG COMMIT=unknown
+# GO_TAGS is empty in every release build. Only the e2e agent image sets it
+# (adversarialprompts, HT37).
+ARG GO_TAGS=
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -15,7 +18,7 @@ COPY pkg ./pkg
 COPY prompts ./prompts
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     test -d "cmd/${COMPONENT}" \
-    && CGO_ENABLED=0 go build -trimpath \
+    && CGO_ENABLED=0 go build -trimpath ${GO_TAGS:+-tags "${GO_TAGS}"} \
       -ldflags "-X github.com/morozj01/kaddie/pkg/version.Version=${VERSION} -X github.com/morozj01/kaddie/pkg/version.Commit=${COMMIT}" \
       -o /out/component "./cmd/${COMPONENT}"
 

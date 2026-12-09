@@ -20,3 +20,17 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
 {{- toJson $c -}}
 {{- end -}}
+
+{{/* Ports the Deployments, Services and NetworkPolicies share. */}}
+{{- define "kaddie.metricsPort" -}}9090{{- end -}}
+{{- define "kaddie.tools.apiPort" -}}8443{{- end -}}
+{{- define "kaddie.ui.apiPort" -}}8443{{- end -}}
+
+{{/* The ingress rule that admits the metrics scrape, shared by all four NetworkPolicies. */}}
+{{- define "kaddie.networkPolicy.metricsIngress" -}}
+- from:
+    - namespaceSelector:
+        {{- toYaml .Values.networkPolicy.metricsNamespaceSelector | nindent 8 }}
+  ports:
+    - { protocol: TCP, port: {{ include "kaddie.metricsPort" . }} }
+{{- end -}}

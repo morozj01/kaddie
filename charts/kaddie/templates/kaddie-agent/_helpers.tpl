@@ -48,6 +48,6 @@ would print 3500000 as 3.5e+06, which the agent refuses.
   "transcriptLogging" $a.transcriptLogging
   "endpoints" (dict
     "sessions" (printf "https://kaddie-sessions.%s.svc:%d" $ns (int .Values.sessions.api.port))
-    "tools" (printf "https://kaddie-tools.%s.svc:8443" $ns)) -}}
+    "tools" (printf "https://kaddie-tools.%s.svc:%d" $ns (int (include "kaddie.tools.apiPort" .)))) -}}
 {{- toYaml $cfg -}}
 {{- end -}}
