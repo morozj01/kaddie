@@ -1,0 +1,86 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by RoleBinding \"kaddie-agent-propose/kaddie-system\" of Role \"kaddie-agent-propose\" to ServiceAccount \"kaddie-tools/kaddie-system\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "d0acafe2-dfd6-4590-8a64-909a5835219b",
+  "kind": "Event",
+  "level": "RequestResponse",
+  "objectRef": {
+    "apiGroup": "kaddie.org",
+    "apiVersion": "v1alpha1",
+    "namespace": "kaddie-system",
+    "resource": "sreproposals"
+  },
+  "requestObject": {
+    "apiVersion": "kaddie.org/v1alpha1",
+    "kind": "SREProposal",
+    "metadata": {
+      "creationTimestamp": null,
+      "generateName": "proposal-",
+      "labels": {
+        "kaddie.org/content-hash": "8cb98f201ad982f2fdb71d16f6c7f960075a53c0b9f874450f5de5bbf242f4b"
+      },
+      "namespace": "kaddie-system"
+    },
+    "spec": {
+      "api": {
+        "requests": [
+          {
+            "apiVersion": "apps/v1",
+            "body": "{\"spec\":{\"replicas\":4}}",
+            "name": "web",
+            "namespace": "e2e-checkpoint5",
+            "patchType": "application/merge-patch+json",
+            "resource": "deployments",
+            "verb": "patch"
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "apiGroup": "apps",
+          "kind": "Deployment",
+          "name": "web",
+          "namespace": "e2e-checkpoint5"
+        }
+      ],
+      "justification": "Option 3: run 4 replicas while the image is fixed.",
+      "runId": "run_01M99GYXH0ZDHFSXV7PFHB359V",
+      "sessionId": "ses_01M99GYXH0CQAP9CQM2845EZNT",
+      "type": "Api"
+    },
+    "status": {}
+  },
+  "requestReceivedTimestamp": "2026-12-08T00:30:52.038546Z",
+  "requestURI": "/apis/kaddie.org/v1alpha1/namespaces/kaddie-system/sreproposals",
+  "responseStatus": {
+    "code": 201,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.24"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-08T00:30:52.049189Z",
+  "user": {
+    "extra": {
+      "authentication.kubernetes.io/pod-name": [
+        "kaddie-tools-66d48ccc7f-hdd28"
+      ],
+      "authentication.kubernetes.io/pod-uid": [
+        "9244b696-9365-4aef-a71f-121ba98cde37"
+      ]
+    },
+    "groups": [
+      "system:serviceaccounts",
+      "system:serviceaccounts:kaddie-system",
+      "system:authenticated"
+    ],
+    "uid": "260b8a12-0569-425b-8290-4639de4bef69",
+    "username": "system:serviceaccount:kaddie-system:kaddie-tools"
+  },
+  "userAgent": "component/v0.0.0 (linux/amd64) kubernetes/$Format",
+  "verb": "create"
+}

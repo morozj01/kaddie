@@ -325,12 +325,14 @@ func (d Deps) created(obj *v1alpha1.SREProposal, findings []proposal.Finding) (c
 	}
 	msg := fmt.Sprintf("Proposal %s was created. A person will now review it in kaddie-ui and decide whether to execute it; "+
 		"there is no further automated verdict to wait for. Don't propose it again.", obj.Name)
-	if len(findings) > 0 {
-		msg += " It is flagged high risk, and the person sees each finding next to your riskExplanation."
-	}
-	content, err := catalog.JSON(api.ProposalCreated{
+	created := api.ProposalCreated{
 		Name: obj.Name, UID: string(obj.UID), Spec: json.RawMessage(spec), Evidence: evidence, Message: msg,
-	})
+	}
+	if len(findings) > 0 {
+		created.Message += " It is flagged high risk, and the person sees each finding next to your riskExplanation."
+		created.HighRiskReason = string(findings[0].Reason)
+	}
+	content, err := catalog.JSON(created)
 	if err != nil {
 		return catalog.Result{}, err
 	}

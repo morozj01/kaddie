@@ -8,6 +8,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -260,7 +261,7 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 			rec.reason = e.Reason
 			s.Metrics.Rejected.WithLabelValues(rec.source, e.Reason).Inc()
 			if e.Reason == api.ReasonForbidden {
-				s.Metrics.ReadsForbidden.Inc()
+				s.Metrics.ReadsForbidden.WithLabelValues(cmp.Or(e.Resource, "unknown")).Inc()
 			}
 		}
 		rec.outcome = outcome

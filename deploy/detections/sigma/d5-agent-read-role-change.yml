@@ -1,0 +1,23 @@
+title: D5 Change to the kaddie-agent-read ClusterRole or its ClusterRoleBinding
+id: 1d06be25-dab6-4675-84ed-ff3ac2f8a448
+status: stable
+description: >-
+  The agent's read scope changed (base §9.4 D5). In v1 an operator extends reads by editing the role directly, so every change notifies.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d5
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    verb: [create, update, patch, delete, deletecollection]
+    objectRef.apiGroup: rbac.authorization.k8s.io
+    objectRef.resource: [clusterroles, clusterrolebindings]
+    objectRef.name: kaddie-agent-read
+  condition: selection
+falsepositives:
+  - >-
+    Helm upgrades re-apply both objects.
+level: informational

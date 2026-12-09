@@ -463,6 +463,19 @@ func queuedDraft(runID string, q session.RunQueued) (session.Draft, error) {
 // StartSession writes session_started, the first input and run_queued in one
 // append with expectedSeq 0 (§8.1 step 5).
 func (s *Scheduler) StartSession(ctx context.Context, in StartInput) (StartResult, error) {
+	res, err := s.startSession(ctx, in)
+	switch {
+	case err != nil:
+		s.cfg.Metrics.session(in.Source, sessionRefused)
+	case res.Replayed:
+		s.cfg.Metrics.session(in.Source, sessionReplayed)
+	default:
+		s.cfg.Metrics.session(in.Source, sessionStarted)
+	}
+	return res, err
+}
+
+func (s *Scheduler) startSession(ctx context.Context, in StartInput) (StartResult, error) {
 	if err := in.validate(); err != nil {
 		return StartResult{}, err
 	}

@@ -31,7 +31,8 @@ fi
 rm -rf "$GEN" && mkdir -p "$GEN/image"
 echo "kind-up: generating issuer certificates"
 go run "$ROOT/test/mocks/oidc/cmd/certgen" -out "$GEN"
-cp "$INFRA/audit-policy.yaml" "$GEN/audit-policy.yaml"
+# The deploy policy plus the extra rules the tests need (audit-policy-tail.yaml).
+cat "$ROOT/deploy/audit/policy.yaml" "$INFRA/audit-policy-tail.yaml" > "$GEN/audit-policy.yaml"
 CA_PEM="$(sed 's/^/        /' "$GEN/ca.crt")"
 export CA_PEM
 awk -v ca="$CA_PEM" '{ if ($0 == "${CA_PEM}") print ca; else print }' "$INFRA/auth-config.yaml" > "$GEN/auth-config.yaml"

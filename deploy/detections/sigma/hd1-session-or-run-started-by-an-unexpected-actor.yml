@@ -1,0 +1,30 @@
+title: HD1 Session started, or run claimed, by an unexpected identity
+id: 3291863f-54e2-462c-82b5-2130cafd9612
+status: stable
+description: >-
+  kaddie-sessions logs audit events as JSON (Session Store §16.3). A session starts only for a human through kaddie-ui or for the in-process trigger evaluator, and only kaddie-agent claims runs (harness §11.4 HD1). Trigger operations that arrive over the network are the kaddie_sessions_auth_total{method="trigger"} Prometheus rule.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.hd1
+logsource:
+  product: kaddie
+  service: kaddie-sessions
+detection:
+  selection_started:
+    audit: true
+    event: session.started
+  filter_started_by_human:
+    actor|startswith: 'human:'
+  filter_started_by_trigger:
+    actor|startswith: 'trigger:'
+  selection_claimed:
+    audit: true
+    event: run.claimed
+  filter_claimed_by_agent:
+    actor: system:serviceaccount:kaddie-system:kaddie-agent
+  condition: (selection_started and not 1 of filter_started_*) or (selection_claimed and not filter_claimed_by_agent)
+falsepositives:
+  - >-
+    None expected.
+level: high

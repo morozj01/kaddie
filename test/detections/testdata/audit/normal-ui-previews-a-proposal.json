@@ -1,0 +1,38 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"kaddie-e2e-ui-operators\" of ClusterRole \"kaddie-e2e-ui-operators\" to Group \"oidc:e2e-operators\"",
+    "mutation.webhook.admission.k8s.io/round_0_index_0": "{\"configuration\":\"kaddie-e2e-mockwebhook\",\"webhook\":\"mutate.mock.kaddie.test\",\"mutated\":true}"
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "d57424dd-d8ac-437b-a798-409f145d9f58",
+  "kind": "Event",
+  "level": "Metadata",
+  "objectRef": {
+    "apiGroup": "apps",
+    "apiVersion": "v1",
+    "name": "late",
+    "namespace": "e2e-dep",
+    "resource": "deployments"
+  },
+  "requestReceivedTimestamp": "2026-12-07T00:51:28.748749Z",
+  "requestURI": "/apis/apps/v1/namespaces/e2e-dep/deployments/late?dryRun=All",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.32"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-07T00:51:28.754693Z",
+  "user": {
+    "groups": [
+      "oidc:e2e-operators",
+      "system:authenticated"
+    ],
+    "username": "oidc:operator@example.com"
+  },
+  "userAgent": "kaddie-ui/838c965-dirty kaddie-proposal/3e46d07b-3db4-4d58-a716-cb1b6dfc1783",
+  "verb": "patch"
+}

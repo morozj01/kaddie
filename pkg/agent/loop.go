@@ -734,6 +734,7 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 	if out.ContentType == api.ContentTypeProposalCreated {
 		res, extra := proposalRecords(out)
 		r.a.Metrics.proposal("Created", "")
+		r.a.Metrics.highRisk(highRiskReason(out))
 		return res, extra, true, nil
 	}
 	return session.ToolResultData{

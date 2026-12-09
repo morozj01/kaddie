@@ -125,7 +125,7 @@ func (d Deps) list(ctx context.Context, c catalog.Call) (catalog.Result, error) 
 	}
 	list, err := ri.List(ctx, metav1.ListOptions{LabelSelector: a.LabelSelector, Limit: a.Limit})
 	if err != nil {
-		return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
+		return catalog.Result{}, readable.KubeError(err, t.Ref(), func() { d.Types.Denied(t) })
 	}
 	// An aggregated API (metrics.k8s.io) may ignore limit. Cut before any
 	// per-item work, and count what was cut as items that remain.
@@ -181,7 +181,7 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	}
 	obj, err := ri.Get(ctx, a.Name, metav1.GetOptions{})
 	if err != nil {
-		return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
+		return catalog.Result{}, readable.KubeError(err, t.Ref(), func() { d.Types.Denied(t) })
 	}
 	body := obj.Object
 	if md, ok := body["metadata"].(map[string]any); ok {

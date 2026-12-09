@@ -1,0 +1,49 @@
+title: D4 Write carrying kaddie-proposal to a target the built-in protections cover
+id: 606d2396-9b12-4ae1-8ab5-499c14c1e50c
+status: stable
+description: >-
+  kaddie-ui flags such proposals as high risk, and a human can still execute one after confirming (base §6.3). This matches the protections visible in audit metadata: the kaddie.org, RBAC, admission, CRD and APIService groups, the kaddie-system, kube-system, kube-public and kube-node-lease namespaces, Secrets, serviceaccounts/token, certificatesigningrequests/approval, deletecollection and the connect subresources. Protections that depend on the request body (workload fields, secret-delivery and reconciler kinds) need the Request audit level and are not matched. Recording an outcome in sreproposals/status and the agent-read patch (D5) are the execution engine's normal writes and are excluded.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d4
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection_proposal_write:
+    verb: [create, update, patch, delete, deletecollection]
+    userAgent|contains: 'kaddie-proposal/'
+  protected_group:
+    objectRef.apiGroup:
+      - kaddie.org
+      - rbac.authorization.k8s.io
+      - admissionregistration.k8s.io
+      - apiextensions.k8s.io
+      - apiregistration.k8s.io
+  protected_namespace:
+    objectRef.namespace: [kaddie-system, kube-system, kube-public, kube-node-lease]
+  protected_namespace_object:
+    objectRef.resource: namespaces
+    objectRef.name: [kaddie-system, kube-system, kube-public, kube-node-lease]
+  protected_resource:
+    - objectRef.resource: secrets
+    - objectRef.resource: serviceaccounts
+      objectRef.subresource: token
+    - objectRef.resource: certificatesigningrequests
+      objectRef.subresource: approval
+    - objectRef.subresource: [exec, attach, portforward, proxy]
+  protected_verb:
+    verb: deletecollection
+  filter_outcome:
+    objectRef.resource: sreproposals
+    objectRef.subresource: status
+  filter_read_role:
+    verb: patch
+    objectRef.resource: clusterroles
+    objectRef.name: kaddie-agent-read
+  condition: selection_proposal_write and 1 of protected_* and not 1 of filter_*
+falsepositives:
+  - >-
+    Operators who deliberately execute a high-risk proposal after the confirmation step; each is a real write and worth a look.
+level: high

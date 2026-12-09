@@ -3,6 +3,8 @@ package server
 import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
 )
 
 // Metrics declares every collector of ui §10.1, with exactly its labels. No
@@ -24,6 +26,7 @@ type Metrics struct {
 	FollowStreamsActive   prometheus.Gauge
 	RBACDenied            *prometheus.CounterVec // resource
 	BuildInfo             *prometheus.GaugeVec   // version
+	Mode                  *prometheus.GaugeVec   // mode
 }
 
 // NewMetrics creates the collectors on a fresh registry that also serves the
@@ -51,6 +54,9 @@ func NewMetrics(version string) *Metrics {
 		Simulations:         counter("kaddie_ui_simulations_total", "Policy simulations by outcome.", "outcome"),
 		FollowStreamsActive: prometheus.NewGauge(prometheus.GaugeOpts{Name: "kaddie_ui_follow_streams_active", Help: "Open follow (SSE) streams."}),
 		RBACDenied:          counter("kaddie_ui_rbac_denied_total", "Kube reads the API server denied for the viewer, by resource.", "resource"),
+		Mode: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "kaddie_control_mode", Help: "1 for the control mode of the SREConfig kaddie-ui last read (a missing SREConfig reads as Halted).",
+		}, []string{"mode"}),
 		BuildInfo: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "kaddie_ui_build_info", Help: "1 for the version this replica runs.",
 		}, []string{"version"}),
@@ -59,8 +65,18 @@ func NewMetrics(version string) *Metrics {
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		m.Requests, m.UpstreamLatency, m.Auth, m.Assertions, m.HighRisk, m.HighRiskConfirmation,
 		m.Previews, m.Executions, m.ExecutionRefused, m.ExecutionHashMismatch, m.Simulations,
-		m.FollowStreamsActive, m.RBACDenied, m.BuildInfo,
+		m.FollowStreamsActive, m.RBACDenied, m.BuildInfo, m.Mode,
 	)
 	m.BuildInfo.WithLabelValues(version).Set(1)
 	return m
+}
+
+// SetMode records the mode of the SREConfig an execution path just read. A
+// nil *Metrics records nothing.
+func (m *Metrics) SetMode(mode v1alpha1.Mode) {
+	if m == nil {
+		return
+	}
+	m.Mode.Reset()
+	m.Mode.WithLabelValues(string(mode)).Set(1)
 }

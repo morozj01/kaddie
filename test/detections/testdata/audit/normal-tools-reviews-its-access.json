@@ -1,0 +1,45 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": "RBAC: allowed by ClusterRoleBinding \"system:basic-user\" of ClusterRole \"system:basic-user\" to Group \"system:authenticated\""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "9411f3d0-d338-449f-8292-0838e7cad974",
+  "kind": "Event",
+  "level": "Metadata",
+  "objectRef": {
+    "apiGroup": "authorization.k8s.io",
+    "apiVersion": "v1",
+    "resource": "selfsubjectaccessreviews"
+  },
+  "requestReceivedTimestamp": "2026-12-08T00:36:16.857698Z",
+  "requestURI": "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
+  "responseStatus": {
+    "code": 201,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "10.244.0.37"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-08T00:36:16.858795Z",
+  "user": {
+    "extra": {
+      "authentication.kubernetes.io/pod-name": [
+        "kaddie-tools-66d48ccc7f-b2dj7"
+      ],
+      "authentication.kubernetes.io/pod-uid": [
+        "d942ce7e-109c-40c7-9d56-780394e413e9"
+      ]
+    },
+    "groups": [
+      "system:serviceaccounts",
+      "system:serviceaccounts:kaddie-system",
+      "system:authenticated"
+    ],
+    "uid": "260b8a12-0569-425b-8290-4639de4bef69",
+    "username": "system:serviceaccount:kaddie-system:kaddie-tools"
+  },
+  "userAgent": "component/v0.0.0 (linux/amd64) kubernetes/$Format",
+  "verb": "create"
+}

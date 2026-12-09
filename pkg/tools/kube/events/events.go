@@ -171,7 +171,7 @@ func (d Deps) scan(ctx context.Context, evType, kind discovery.Type, namespace, 
 	for {
 		list, err := d.Events.List(ctx, namespace, opts)
 		if err != nil {
-			return nil, false, readable.KubeError(err, func() { d.Types.Denied(evType) })
+			return nil, false, readable.KubeError(err, evType.Ref(), func() { d.Types.Denied(evType) })
 		}
 		scanned += len(list.Items)
 		for _, ev := range list.Items {

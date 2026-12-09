@@ -1,0 +1,31 @@
+title: D11 SREConfig mode change
+id: 70eedf91-8069-457e-8f12-cb6412264ede
+status: stable
+description: >-
+  The kill switch moved (base §8.1, §9.4 D11): a write that carries spec.mode or triggersPaused, or the deletion of the SREConfig, which every component reads as Halted. Dry runs are excluded.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d11
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection_write:
+    verb: [create, update, patch]
+    objectRef.apiGroup: kaddie.org
+    objectRef.resource: sreconfigs
+  carries_mode:
+    - requestObject.spec.mode|exists: true
+    - requestObject.spec.triggersPaused|exists: true
+  selection_delete:
+    verb: delete
+    objectRef.apiGroup: kaddie.org
+    objectRef.resource: sreconfigs
+  filter_dry_run:
+    requestURI|contains: dryRun=All
+  condition: ((selection_write and carries_mode) or selection_delete) and not filter_dry_run
+falsepositives:
+  - >-
+    None expected; every hit is a person using the kill switch or a deployment replacing the CR.
+level: informational

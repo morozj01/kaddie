@@ -1,0 +1,36 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": ""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "48cdf4b4-204a-4abf-9773-cff274198d58",
+  "kind": "Event",
+  "level": "Metadata",
+  "objectRef": {
+    "apiVersion": "v1",
+    "name": "kaddie-fixture-d4",
+    "namespace": "kube-system",
+    "resource": "configmaps"
+  },
+  "requestReceivedTimestamp": "2026-12-08T00:34:19.055938Z",
+  "requestURI": "/api/v1/namespaces/kube-system/configmaps",
+  "responseStatus": {
+    "code": 201,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "172.18.0.1"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-08T00:34:19.062705Z",
+  "user": {
+    "groups": [
+      "system:masters",
+      "system:authenticated"
+    ],
+    "username": "kubernetes-admin"
+  },
+  "userAgent": "kaddie-ui/fixture kaddie-proposal/00000000-0000-4000-8000-0000000000d4",
+  "verb": "create"
+}

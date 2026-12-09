@@ -75,6 +75,7 @@ type stackOption struct {
 type agentStack struct {
 	sessionsAPI string // host:port of a port-forward to kaddie-sessions
 	sessionsCA  *x509.CertPool
+	caPEM       []byte // the CA that signed every serving certificate of the stack
 	mock        mockLLM
 	httpc       *http.Client
 }
@@ -163,6 +164,7 @@ func installAgentStack(t *testing.T, opts ...stackOption) *agentStack {
 	st := &agentStack{
 		sessionsAPI: portForward(t, "svc/"+sessionsService, sessionsAPIPort),
 		sessionsCA:  ca.pool(),
+		caPEM:       ca.pem,
 		mock:        mockLLM{base: "http://" + portForward(t, "svc/"+mockService, mockAdminPort)},
 	}
 	st.httpc = &http.Client{Timeout: 45 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: st.sessionsCA, ServerName: sessionsDNS}}}

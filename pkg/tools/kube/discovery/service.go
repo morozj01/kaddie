@@ -361,7 +361,9 @@ func (s *Service) ResolveReadable(ctx context.Context, kind string, group *strin
 		s.setStatus(t, Readable)
 		return t, nil
 	}
-	return Type{}, api.NewError(api.ReasonForbidden, forbiddenMessage(t))
+	e := api.NewError(api.ReasonForbidden, forbiddenMessage(t))
+	e.Resource = t.Ref()
+	return Type{}, e
 }
 
 func forbiddenMessage(t Type) string {

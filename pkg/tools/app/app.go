@@ -167,14 +167,11 @@ func New(cfg Config) (*App, error) {
 
 	modeGauge := killswitch.NewModeGauge()
 	a.sw = killswitch.New(killswitch.Config{Client: control, Mode: modeGauge, MaxAge: cfg.ModeMaxAge, Logger: log})
-	metrics := server.NewMetrics()
-	a.Registry = prometheus.NewRegistry()
-	a.Registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	a.Registry.MustRegister(red.Collectors()...)
-	a.Registry.MustRegister(modeGauge)
-	if err := metrics.Register(a.Registry); err != nil {
+	reg, metrics, err := NewRegistry(red, modeGauge)
+	if err != nil {
 		return nil, err
 	}
+	a.Registry = reg
 
 	a.Server = server.New(server.Config{
 		Authn: authn.NewAuthenticator(authn.AuthenticatorConfig{
@@ -185,6 +182,20 @@ func New(cfg Config) (*App, error) {
 		Ready: func() error { return a.ready(cfg.ExtraReady) },
 	})
 	return a, nil
+}
+
+// NewRegistry is the registry kaddie-tools serves: the Go and process
+// collectors, the redactor's, the mode gauge and the server's own.
+func NewRegistry(red *redact.Redactor, mode *prometheus.GaugeVec) (*prometheus.Registry, *server.Metrics, error) {
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	reg.MustRegister(red.Collectors()...)
+	reg.MustRegister(mode)
+	metrics := server.NewMetrics()
+	if err := metrics.Register(reg); err != nil {
+		return nil, nil, err
+	}
+	return reg, metrics, nil
 }
 
 func (a *App) MetricsHandler() http.Handler { return server.MetricsHandler(a.Registry) }

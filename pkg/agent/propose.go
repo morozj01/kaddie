@@ -53,6 +53,16 @@ func (r *Run) reconcileProposal(ctx context.Context, cerr error) (res session.To
 	return session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: ackContent(first.Name, first.UID, lostAnswerMessage)}, recs, true, nil
 }
 
+// highRiskReason is the first finding of a proposal created flagged high
+// risk, or "" when it wasn't.
+func highRiskReason(out api.CallResult) string {
+	var pc api.ProposalCreated
+	if json.Unmarshal([]byte(out.Content), &pc) != nil {
+		return ""
+	}
+	return pc.HighRiskReason
+}
+
 func proposalRecords(out api.CallResult) (session.ToolResultData, []Rec) {
 	var pc api.ProposalCreated
 	if err := json.Unmarshal([]byte(out.Content), &pc); err != nil || pc.Name == "" {

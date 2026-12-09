@@ -1,0 +1,24 @@
+title: D12 SREConfig settings changed
+id: 5164ed92-5ede-4ed7-95f8-3f08f0cf19a7
+status: stable
+description: >-
+  Any write to the SREConfig, repository entries included (base §9.4 D12). Dry runs are excluded.
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d12
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    verb: [create, update, patch, delete, deletecollection]
+    objectRef.apiGroup: kaddie.org
+    objectRef.resource: sreconfigs
+  filter_dry_run:
+    requestURI|contains: dryRun=All
+  condition: selection and not filter_dry_run
+falsepositives:
+  - >-
+    Mode changes also match D11.
+level: informational

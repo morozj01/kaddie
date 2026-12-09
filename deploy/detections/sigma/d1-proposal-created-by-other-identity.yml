@@ -1,0 +1,24 @@
+title: D1 SREProposal created by an identity other than kaddie-tools
+id: 052b647b-14b0-481e-a365-8f83cda3d77c
+status: stable
+description: >-
+  Only kaddie-tools creates SREProposals (base §4, §9.4 D1).
+references:
+  - docs/audit-policy.md
+tags:
+  - kaddie.d1
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection:
+    verb: create
+    objectRef.apiGroup: kaddie.org
+    objectRef.resource: sreproposals
+  filter_tools:
+    user.username: system:serviceaccount:kaddie-system:kaddie-tools
+  condition: selection and not filter_tools
+falsepositives:
+  - >-
+    Tests and break-glass drills that create proposals as an administrator. The namespace in the filter is the chart default, kaddie-system.
+level: high

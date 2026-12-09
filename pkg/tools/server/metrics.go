@@ -22,7 +22,7 @@ type Metrics struct {
 	Duration        *prometheus.HistogramVec
 	Truncated       *prometheus.CounterVec
 	PayloadsDropped prometheus.Counter
-	ReadsForbidden  prometheus.Counter
+	ReadsForbidden  *prometheus.CounterVec
 	CatalogInfo     *prometheus.GaugeVec
 }
 
@@ -43,9 +43,9 @@ func NewMetrics() *Metrics {
 		PayloadsDropped: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "kaddie_tools_payloads_dropped_total", Help: "Payloads dropped because redaction failed.",
 		}),
-		ReadsForbidden: prometheus.NewCounter(prometheus.CounterOpts{
-			Name: "kaddie_agent_reads_forbidden_total", Help: "Cluster reads the API server refused (detection D8).",
-		}),
+		ReadsForbidden: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaddie_agent_reads_forbidden_total", Help: "Cluster reads kaddie-tools refused as Forbidden, by resource type (detection D8).",
+		}, []string{"resource"}),
 		CatalogInfo: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "kaddie_tools_catalog_info", Help: "1 for the catalog hash this replica serves.",
 		}, []string{"hash"}),

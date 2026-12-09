@@ -3,8 +3,9 @@
 `make kind-up K8S=<1.28|latest>` creates a kind cluster for the e2e tests with:
 
 - the API server's audit log at `/var/log/kubernetes/audit/audit.log` in the
-  control-plane container, written with `audit-policy.yaml` (base §9.3's
-  suggested policy);
+  control-plane container, written with `deploy/audit/policy.yaml` (base
+  §9.3's suggested policy) followed by `audit-policy-tail.yaml`, which also
+  records every other write at Metadata for the tests;
 - a mock OIDC issuer (`test/mocks/oidc`) running as a container on the
   `kind` Docker network under the alias `kaddie-oidc`, trusted by the API
   server, with a host port the tests use to mint tokens. Its details are in

@@ -159,9 +159,34 @@ func counterValue(t *testing.T, r *toolsRig, name string) float64 {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var total float64
 	for _, f := range families {
-		if f.GetName() == name && len(f.GetMetric()) > 0 {
-			return f.GetMetric()[0].GetCounter().GetValue()
+		if f.GetName() != name {
+			continue
+		}
+		for _, m := range f.GetMetric() {
+			total += m.GetCounter().GetValue()
+		}
+	}
+	return total
+}
+
+func counterLabelValue(t *testing.T, r *toolsRig, name, label, value string) float64 {
+	t.Helper()
+	families, err := r.app.Registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range families {
+		if f.GetName() != name {
+			continue
+		}
+		for _, m := range f.GetMetric() {
+			for _, l := range m.GetLabel() {
+				if l.GetName() == label && l.GetValue() == value {
+					return m.GetCounter().GetValue()
+				}
+			}
 		}
 	}
 	return 0
@@ -294,6 +319,9 @@ func TestTools_AForbiddenReadIsReportedAndCounted(t *testing.T) {
 	}
 	if got := counterValue(t, r, "kaddie_agent_reads_forbidden_total"); got != before+1 {
 		t.Errorf("kaddie_agent_reads_forbidden_total = %v, want %v", got, before+1)
+	}
+	if got := counterLabelValue(t, r, "kaddie_agent_reads_forbidden_total", "resource", "pods/log"); got != 1 {
+		t.Errorf("kaddie_agent_reads_forbidden_total{resource=\"pods/log\"} = %v, want 1", got)
 	}
 	if !strings.Contains(r.logs.String(), `"event":"read.forbidden"`) {
 		t.Error("no read.forbidden audit line")

@@ -111,7 +111,7 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	if a.Name != "" {
 		obj, err := ri.Get(ctx, a.Name, metav1.GetOptions{})
 		if err != nil {
-			return catalog.Result{}, readable.KubeError(err, onDenied)
+			return catalog.Result{}, readable.KubeError(err, t.Ref(), onDenied)
 		}
 		body, err = d.Redactor.RedactObject(ctx, t.GVK(), summarize(apiVersion, t.Kind, obj.Object))
 		if err != nil {
@@ -120,7 +120,7 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	} else {
 		list, err := ri.List(ctx, metav1.ListOptions{})
 		if err != nil {
-			return catalog.Result{}, readable.KubeError(err, onDenied)
+			return catalog.Result{}, readable.KubeError(err, t.Ref(), onDenied)
 		}
 		slices.SortFunc(list.Items, func(x, y unstructured.Unstructured) int {
 			return strings.Compare(x.GetNamespace()+"/"+x.GetName(), y.GetNamespace()+"/"+y.GetName())

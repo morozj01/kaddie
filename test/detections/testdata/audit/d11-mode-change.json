@@ -1,0 +1,59 @@
+{
+  "annotations": {
+    "authorization.k8s.io/decision": "allow",
+    "authorization.k8s.io/reason": ""
+  },
+  "apiVersion": "audit.k8s.io/v1",
+  "auditID": "39927014-1b23-4b55-b1e6-f9820f05bcea",
+  "kind": "Event",
+  "level": "RequestResponse",
+  "objectRef": {
+    "apiGroup": "kaddie.org",
+    "apiVersion": "v1alpha1",
+    "name": "default",
+    "resource": "sreconfigs",
+    "resourceVersion": "140285",
+    "uid": "83e72efd-3146-495a-a157-095cdeffb0c7"
+  },
+  "requestObject": {
+    "apiVersion": "kaddie.org/v1alpha1",
+    "kind": "SREConfig",
+    "metadata": {
+      "creationTimestamp": "2026-12-07T00:51:12Z",
+      "generation": 11,
+      "name": "default",
+      "resourceVersion": "140285",
+      "uid": "83e72efd-3146-495a-a157-095cdeffb0c7"
+    },
+    "spec": {
+      "api": {
+        "enabled": true
+      },
+      "changedBy": "oidc:operator@example.com",
+      "mode": "Enabled",
+      "reason": "e2e: resuming",
+      "repositories": [],
+      "triggersPaused": false
+    }
+  },
+  "requestReceivedTimestamp": "2026-12-08T00:31:18.640957Z",
+  "requestURI": "/apis/kaddie.org/v1alpha1/sreconfigs/default",
+  "responseStatus": {
+    "code": 200,
+    "metadata": {}
+  },
+  "sourceIPs": [
+    "172.18.0.1"
+  ],
+  "stage": "ResponseComplete",
+  "stageTimestamp": "2026-12-08T00:31:18.647666Z",
+  "user": {
+    "groups": [
+      "system:masters",
+      "system:authenticated"
+    ],
+    "username": "kubernetes-admin"
+  },
+  "userAgent": "e2e.test.exe/v0.0.0 (windows/amd64) kubernetes/$Format",
+  "verb": "update"
+}

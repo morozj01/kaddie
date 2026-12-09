@@ -126,7 +126,7 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 		}
 		list, err := d.Dynamic.Resource(t.GVR()).Namespace(a.Namespace).List(ctx, metav1.ListOptions{Limit: perKind})
 		if err != nil {
-			return catalog.Result{}, readable.KubeError(err, func() { d.Types.Denied(t) })
+			return catalog.Result{}, readable.KubeError(err, t.Ref(), func() { d.Types.Denied(t) })
 		}
 		lists[k.kind] = list.Items
 		if list.GetContinue() != "" {

@@ -34,7 +34,7 @@ func TestKubeError(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			told := false
-			err := readable.KubeError(tc.err, func() { told = true })
+			err := readable.KubeError(tc.err, "pods", func() { told = true })
 			var ae *api.Error
 			if !errors.As(err, &ae) || ae.Reason != tc.want {
 				t.Fatalf("err = %v, want reason %s", err, tc.want)
@@ -46,12 +46,12 @@ func TestKubeError(t *testing.T) {
 	}
 
 	t.Run("a nil callback is allowed", func(t *testing.T) {
-		if err := readable.KubeError(apierrors.NewForbidden(gr, "x", errors.New("no")), nil); err == nil {
+		if err := readable.KubeError(apierrors.NewForbidden(gr, "x", errors.New("no")), "pods", nil); err == nil {
 			t.Fatal("no error")
 		}
 	})
 	t.Run("429 keeps the retry delay", func(t *testing.T) {
-		err := readable.KubeError(apierrors.NewTooManyRequests("slow down", 3), nil)
+		err := readable.KubeError(apierrors.NewTooManyRequests("slow down", 3), "pods", nil)
 		var ae *api.Error
 		if !errors.As(err, &ae) || ae.Details["retryAfterSeconds"] != 3 {
 			t.Errorf("details = %+v", ae)
@@ -59,7 +59,7 @@ func TestKubeError(t *testing.T) {
 	})
 	t.Run("an error that isn't a status comes back unchanged", func(t *testing.T) {
 		plain := errors.New("dial tcp: refused")
-		if err := readable.KubeError(plain, nil); !errors.Is(err, plain) {
+		if err := readable.KubeError(plain, "pods", nil); !errors.Is(err, plain) {
 			t.Errorf("err = %v", err)
 		}
 	})

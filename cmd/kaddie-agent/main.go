@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/morozj01/kaddie/pkg/agent"
@@ -93,11 +92,10 @@ func serve(ctx context.Context, cfg *Config, log *slog.Logger) error {
 		return err
 	}
 
-	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	reg, agentMetrics := agent.NewRegistry()
 	a, err := agent.New(cfg.Agent, agent.Deps{
 		Provider: provider, Tools: tools, Claimer: claimer{sess},
-		Log: log, Metrics: agent.NewMetrics(reg),
+		Log: log, Metrics: agentMetrics,
 	})
 	if err != nil {
 		return err
