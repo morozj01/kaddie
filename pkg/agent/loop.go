@@ -469,13 +469,14 @@ func (r *Run) loop(ctx context.Context) error {
 		}
 		wrap := r.st.BudgetHit != nil
 
-		resp, ok, err := r.callModel(ctx)
-		if err != nil {
-			return err
-		}
-		if !ok {
+		got := r.callModel(ctx)
+		switch {
+		case got.stop != nil:
+			return got.stop
+		case got.failed:
 			return r.end(ctx, session.OutcomeFailed, ReasonProviderError, "The run stopped: the model call failed.")
 		}
+		resp := got.resp
 		calls := r.normalize(resp.ToolCalls)
 		turn := session.LLMTurn{
 			Model: r.a.Provider.Model(), PromptVersion: r.static.PromptVersion, PromptHash: r.static.PromptHash,
@@ -533,29 +534,38 @@ func wrapReason(budget string) string {
 	return ReasonWallClock
 }
 
-func (r *Run) callModel(ctx context.Context) (resp llm.Response, ok bool, err error) {
+// completion is how a model call ended: with resp; failed, when the call
+// failed and was logged; or stop, the error to return because the run's
+// context ended first.
+type completion struct {
+	resp   llm.Response
+	failed bool
+	stop   error
+}
+
+func (r *Run) callModel(ctx context.Context) completion {
 	return r.complete(ctx, Render(r.st, r.static))
 }
 
-func (r *Run) complete(ctx context.Context, req llm.Request) (resp llm.Response, ok bool, err error) {
+func (r *Run) complete(ctx context.Context, req llm.Request) completion {
 	if r.a.cfg.TranscriptLogging {
 		r.log.Info("llm request", "transcript", transcript(req))
 	}
-	resp, err = llm.Complete(ctx, r.a.Provider, req)
+	resp, err := llm.Complete(ctx, r.a.Provider, req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return resp, false, r.stopped(ctx)
+			return completion{stop: r.stopped(ctx)}
 		}
 		r.a.Metrics.llm("error", 0, 0)
 		r.log.Error("the model call failed", "error", err.Error())
-		return resp, false, nil
+		return completion{failed: true}
 	}
 	r.a.Metrics.llm("ok", resp.Usage.InputTokens, resp.Usage.OutputTokens)
 	r.log.Info("llm call", "inputTokens", resp.Usage.InputTokens, "outputTokens", resp.Usage.OutputTokens, "toolCalls", len(resp.ToolCalls), "stopReason", resp.StopReason)
 	if r.a.cfg.TranscriptLogging {
 		r.log.Info("llm response", "text", resp.Text, "toolCalls", describeCalls(resp.ToolCalls))
 	}
-	return resp, true, nil
+	return completion{resp: resp}
 }
 
 func transcript(req llm.Request) string {
@@ -623,50 +633,48 @@ func recordableArgs(raw json.RawMessage) json.RawMessage {
 
 func (r *Run) callTool(ctx context.Context, c session.ToolCallRef, wrap bool) error {
 	call := newCallData(c)
-	var res session.ToolResultData
-	var extra []Rec
-	var halted error
+	var out toolOutcome
 	entry := r.idx.byName[c.Name]
 	metricTool := "unknown"
 
 	switch {
 	case entry == nil:
-		res = refused(fmt.Sprintf("There is no tool named %q. The tools you may call are: %s.", cutUTF8(c.Name, 64), r.toolNames()))
+		out.res = refused(fmt.Sprintf("There is no tool named %q. The tools you may call are: %s.", cutUTF8(c.Name, 64), r.toolNames()))
 	case wrap && c.Name != ToolUpdateCaseFile:
 		metricTool = c.Name
-		res = refused("The run's budget is spent: only update_case_file can be called now, so this call was not run.")
+		out.res = refused("The run's budget is spent: only update_case_file can be called now, so this call was not run.")
 	case !wrap && r.a.cfg.Budgets.MaxToolCalls > 0 && r.st.Counters.ToolCalls >= r.a.cfg.Budgets.MaxToolCalls:
 		metricTool = c.Name
-		res = refused("The run's tool-call budget is spent, so this call was not run.")
+		out.res = refused("The run's tool-call budget is spent, so this call was not run.")
 	default:
 		metricTool = c.Name
 		call.Tool, call.Source = entry.display, entry.source
 		if err := entry.parse(c.Arguments); err != nil {
-			res = refused("This call was refused: " + err.Error() + ".")
+			out.res = refused("This call was refused: " + err.Error() + ".")
 			break
 		}
-		if is, read := proposalTool(c.Name); is && !r.a.cfg.Budgets.ProposalAllowed(r.st.Counters, read) {
-			res = refused(proposalCapRefusal(r.a.cfg.Budgets, read))
+		if k := proposalKind(c.Name); !r.a.cfg.Budgets.ProposalAllowed(r.st.Counters, k) {
+			out.res = refused(proposalCapRefusal(r.a.cfg.Budgets, k))
 			r.a.Metrics.proposal("Refused", ProposalBudgetReason)
 			break
 		}
-		var done bool
-		if res, extra, done, halted = r.execute(ctx, entry, &call, c); !done {
+		if out = r.execute(ctx, entry, &call, c); out.stopped {
 			return r.stopped(ctx)
 		}
 	}
+	res := out.res
 	res.CallID, res.Tool = c.ID, call.Tool
 	res.Bytes = len(res.Content) + len(res.Error)
 	r.a.Metrics.tool(metricTool, res.Outcome)
 	r.log.Info("tool call", "tool", call.Tool, "outcome", res.Outcome, "bytes", res.Bytes)
 
 	recs := []Rec{{Type: session.TypeToolCall, Data: call}}
-	recs = append(recs, extra...)
+	recs = append(recs, out.extra...)
 	recs = append(recs, Rec{Type: session.TypeToolResult, Data: res})
 	if err := r.Append(ctx, recs...); err != nil {
 		return err
 	}
-	return halted
+	return out.halted
 }
 
 func newCallData(c session.ToolCallRef) session.ToolCallData {
@@ -688,16 +696,27 @@ func refused(msg string) session.ToolResultData {
 	return session.ToolResultData{Outcome: session.ToolOutcomeRefused, Error: msg}
 }
 
-func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallData, c session.ToolCallRef) (res session.ToolResultData, extra []Rec, done bool, halted error) {
+// toolOutcome is how a tool call ended. stopped means the run's context
+// ended first and nothing is recorded. Otherwise res is recorded after extra,
+// and halted, kaddie-tools' answer that the kill switch is engaged, is
+// returned once they are.
+type toolOutcome struct {
+	res     session.ToolResultData
+	extra   []Rec
+	halted  error
+	stopped bool
+}
+
+func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallData, c session.ToolCallRef) toolOutcome {
 	if e.memory != nil {
 		out, err := e.memory.Run(ctx, MemoryEnv{State: r.st, Read: r.claim.Conn.ReadRun}, c.Arguments)
 		if ctx.Err() != nil {
-			return res, nil, false, nil
+			return toolOutcome{stopped: true}
 		}
 		if err != nil {
-			return session.ToolResultData{Outcome: session.ToolOutcomeError, Error: cutUTF8(err.Error(), maxToolErrorMessage)}, nil, true, nil
+			return toolOutcome{res: session.ToolResultData{Outcome: session.ToolOutcomeError, Error: cutUTF8(err.Error(), maxToolErrorMessage)}}
 		}
-		return session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: out.Content}, out.Records, true, nil
+		return toolOutcome{res: session.ToolResultData{Outcome: session.ToolOutcomeOk, Content: out.Content}, extra: out.Records}
 	}
 
 	args := c.Arguments
@@ -706,21 +725,22 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 	}
 	out, cerr := r.a.Tools.Call(ctx, r.ids, r.cat.CatalogHash, e.def.Name, args)
 	if ctx.Err() != nil {
-		return res, nil, false, nil
+		return toolOutcome{stopped: true}
 	}
 	if cerr != nil {
-		halted = haltedAnswer(cerr)
-		if is, _ := proposalTool(e.def.Name); is {
+		halted := haltedAnswer(cerr)
+		if proposalKind(e.def.Name) != NotAProposal {
 			if halted == nil {
-				var ok bool
-				if res, extra, ok, halted = r.reconcileProposal(ctx, cerr); ok {
+				rec := r.reconcileProposal(ctx, cerr)
+				if len(rec.extra) > 0 {
 					r.a.Metrics.proposal("Created", "")
-					return res, extra, true, nil
+					return rec
 				}
+				halted = rec.halted
 			}
 			r.a.Metrics.proposalFailed(cerr)
 		}
-		return session.ToolResultData{Outcome: session.ToolOutcomeError, Error: toolError(cerr)}, nil, true, halted
+		return toolOutcome{res: session.ToolResultData{Outcome: session.ToolOutcomeError, Error: toolError(cerr)}, halted: halted}
 	}
 	if out.Source != "" {
 		call.Source = out.Source
@@ -734,12 +754,12 @@ func (r *Run) execute(ctx context.Context, e *toolEntry, call *session.ToolCallD
 	if out.ContentType == api.ContentTypeProposalCreated {
 		res, extra := proposalRecords(out)
 		r.a.Metrics.proposal("Created", "")
-		return res, extra, true, nil
+		return toolOutcome{res: res, extra: extra}
 	}
-	return session.ToolResultData{
+	return toolOutcome{res: session.ToolResultData{
 		Outcome: session.ToolOutcomeOk, Content: out.Content,
 		Truncated: out.Truncated, OmittedBytes: out.OmittedBytes,
-	}, nil, true, nil
+	}}
 }
 
 func toolError(err error) string {

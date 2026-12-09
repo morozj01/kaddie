@@ -47,13 +47,14 @@ func (r *Run) manageContext(ctx context.Context) (stop bool, err error) {
 		case !ok:
 			return true, r.exhausted(ctx, BudgetContext, int64(usable))
 		}
-		resp, ok, err := r.complete(ctx, SummaryRequest(r.st, r.static, cut))
+		got := r.complete(ctx, SummaryRequest(r.st, r.static, cut))
 		switch {
-		case err != nil:
-			return true, err
-		case !ok:
+		case got.stop != nil:
+			return true, got.stop
+		case got.failed:
 			return true, r.end(ctx, session.OutcomeFailed, ReasonProviderError, "The run stopped: the summarization call failed.")
 		}
+		resp := got.resp
 		text := SummaryText(resp.Text)
 		if text == "" {
 			r.log.Error("the summarization call returned no text")

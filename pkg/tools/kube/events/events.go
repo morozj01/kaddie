@@ -159,7 +159,21 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 		return catalog.Result{}, err
 	}
 	ref := session.ObjectRef{APIGroup: kind.Group, Kind: kind.Kind, Namespace: a.Namespace, Name: a.Name}
-	return catalog.Result{ContentType: "application/json", Content: content, Attribution: attribution.Object(ref, kind.Namespaced)}, nil
+	return catalog.Result{ContentType: "application/json", Content: content, Attribution: attribute(ref, kind.Namespaced, found)}, nil
+}
+
+// attribute names the object and the namespaces of the events returned. The
+// events about a cluster-scoped object can be in any namespace, and each
+// says something about that namespace.
+func attribute(ref session.ObjectRef, namespaced bool, returned []corev1.Event) api.Attribution {
+	obj := attribution.Object(ref, namespaced)
+	ns := obj.Namespaces
+	for i := range returned {
+		if returned[i].Namespace != "" {
+			ns = append(ns, returned[i].Namespace)
+		}
+	}
+	return attribution.New(ns, obj.ClusterWide, obj.Objects)
 }
 
 // scan pages through the matching events. Field selectors can't narrow by API

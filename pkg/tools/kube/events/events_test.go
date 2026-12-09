@@ -101,8 +101,14 @@ func TestGetEvents_AsksTheAPIServerForOneObject(t *testing.T) {
 	}
 }
 
+// Events about a cluster-scoped object can live in any namespace; the read
+// is attributed to the namespaces of the events it returns.
 func TestGetEvents_ClusterScopedKindListsAcrossNamespaces(t *testing.T) {
-	l := &lister{pages: [][]corev1.Event{{event(1, "v1", "Node", "node-a")}}}
+	inKubeSystem := event(2, "v1", "Node", "node-a")
+	inKubeSystem.Namespace = "kube-system"
+	inDefault := event(3, "v1", "Node", "node-a")
+	inDefault.Namespace = "default"
+	l := &lister{pages: [][]corev1.Event{{event(1, "v1", "Node", "node-a"), inKubeSystem, inDefault}}}
 	res, err := kubetest.Run(events.Tools(newDeps(l, allTypes(), kubetest.Redactor(t))), "get_events", `{"kind":"Node","name":"node-a"}`)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +116,19 @@ func TestGetEvents_ClusterScopedKindListsAcrossNamespaces(t *testing.T) {
 	if l.calls[0].namespace != "" || strings.Contains(l.calls[0].opts.FieldSelector, "involvedObject.namespace") {
 		t.Errorf("call = %+v", l.calls[0])
 	}
-	if res.ClusterWide || len(res.Namespaces) != 0 || len(res.Objects) != 1 || res.Objects[0].Kind != "Node" || res.Objects[0].Namespace != "" {
+	if res.ClusterWide || fmt.Sprint(res.Namespaces) != "[default kube-system shop]" ||
+		len(res.Objects) != 1 || res.Objects[0].Kind != "Node" || res.Objects[0].Namespace != "" {
+		t.Errorf("attribution = %+v", res.Attribution)
+	}
+}
+
+func TestGetEvents_ClusterScopedKindWithNoEventsHasNoNamespace(t *testing.T) {
+	l := &lister{pages: [][]corev1.Event{{}}}
+	res, err := kubetest.Run(events.Tools(newDeps(l, allTypes(), kubetest.Redactor(t))), "get_events", `{"kind":"Node","name":"node-a"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.ClusterWide || len(res.Namespaces) != 0 {
 		t.Errorf("attribution = %+v", res.Attribution)
 	}
 }

@@ -37,9 +37,12 @@ func (b Budgets) Check(st State, now time.Time) *Spent {
 	return nil
 }
 
-func (b Budgets) ProposalAllowed(c Counters, read bool) bool {
-	if read {
+func (b Budgets) ProposalAllowed(c Counters, k ProposalKind) bool {
+	switch k {
+	case ReadProposal:
 		return b.MaxReadProposals <= 0 || c.ReadProposals < b.MaxReadProposals
+	case ChangeProposal:
+		return b.MaxProposals <= 0 || c.Proposals < b.MaxProposals
 	}
-	return b.MaxProposals <= 0 || c.Proposals < b.MaxProposals
+	return true
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
 	"github.com/morozj01/kaddie/pkg/tools/api"
@@ -58,8 +59,11 @@ func TestContentHash(t *testing.T) {
 		return got
 	}
 	want := h(base)
-	if len(want) != 63 || strings.Trim(want, "0123456789abcdef") != "" {
-		t.Fatalf("hash %q is not 63 hex characters", want)
+	if len(want) != validation.LabelValueMaxLength || strings.Trim(want, "0123456789abcdef") != "" {
+		t.Fatalf("hash %q is not a label value's length of hex characters", want)
+	}
+	if errs := validation.IsValidLabelValue(want); len(errs) > 0 {
+		t.Fatalf("hash %q is not a label value: %v", want, errs)
 	}
 
 	same := map[string]func(*v1alpha1.SREProposalSpec){

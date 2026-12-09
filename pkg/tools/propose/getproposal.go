@@ -11,6 +11,7 @@ import (
 
 	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
 	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/morozj01/kaddie/pkg/tools/attribution"
 	"github.com/morozj01/kaddie/pkg/tools/catalog"
 )
 
@@ -50,5 +51,5 @@ func (d Deps) get(ctx context.Context, c catalog.Call) (catalog.Result, error) {
 	if err != nil {
 		return catalog.Result{}, err
 	}
-	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: namespacesOf(&p.Spec)}, nil
+	return catalog.Result{ContentType: contentJSON, Content: content, Attribution: attribution.Proposal(&p.Spec)}, nil
 }
