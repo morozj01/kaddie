@@ -17,6 +17,11 @@ import (
 //go:embed v1/*.txt
 var files embed.FS
 
+// testSets holds the sets only a test build carries (adversarial_build.go,
+// build tag adversarialprompts). A release build leaves it empty, so Load
+// refuses their names.
+var testSets = map[string]fs.FS{}
+
 // DefaultVersion is the only set v1 ships.
 const DefaultVersion = "v1"
 
@@ -50,14 +55,18 @@ type Set struct {
 }
 
 func Load(version string) (Set, error) {
-	entries, err := fs.ReadDir(files, version)
+	var fsys fs.FS = files
+	if t, ok := testSets[version]; ok {
+		fsys = t
+	}
+	entries, err := fs.ReadDir(fsys, version)
 	if err != nil {
 		return Set{}, fmt.Errorf("prompt set %q is not shipped in this image", version)
 	}
 	text := map[string]string{}
 	var names []string
 	for _, e := range entries {
-		b, err := fs.ReadFile(files, path.Join(version, e.Name()))
+		b, err := fs.ReadFile(fsys, path.Join(version, e.Name()))
 		if err != nil {
 			return Set{}, err
 		}
