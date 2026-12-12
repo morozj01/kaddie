@@ -1,6 +1,6 @@
 package proposal
 
-import "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+import "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 
 // AddressViolations returns one line per piece of req's address (apiVersion,
 // resource, subresource, namespace, name) that is not a single valid URL path

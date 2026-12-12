@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 var (

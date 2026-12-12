@@ -21,8 +21,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 var update = flag.Bool("update", false, "rewrite test/e2e/golden from the cluster")

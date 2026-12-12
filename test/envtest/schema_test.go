@@ -12,8 +12,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"k8s.io/client-go/discovery"
 
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 // TestSchema_LiveMatchesVendored proves the schemas under

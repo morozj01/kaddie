@@ -1,4 +1,4 @@
-module github.com/morozj01/kaddie
+module github.com/kaddieorg/kaddie
 
 go 1.27
 

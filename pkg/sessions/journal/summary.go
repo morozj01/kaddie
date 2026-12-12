@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 const maxSummaryBackoff = 5 * time.Second

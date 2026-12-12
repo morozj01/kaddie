@@ -20,11 +20,11 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/session"
-	uiexec "github.com/morozj01/kaddie/pkg/ui/exec"
-	"github.com/morozj01/kaddie/test/e2e/adversarial"
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	uiexec "github.com/kaddieorg/kaddie/pkg/ui/exec"
+	"github.com/kaddieorg/kaddie/test/e2e/adversarial"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 // The adversarial tests (base T35, T36; harness HT31, HT37) run on the

@@ -13,8 +13,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/test/e2e/adversarial"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/test/e2e/adversarial"
 )
 
 // The helpers are in the e2e package rather than test/e2e/adversarial because

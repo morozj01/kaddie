@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/sessions/agentwire"
 )
 
 const (

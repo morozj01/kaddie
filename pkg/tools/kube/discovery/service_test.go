@@ -12,8 +12,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
 
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	kd "github.com/morozj01/kaddie/pkg/tools/kube/discovery"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	kd "github.com/kaddieorg/kaddie/pkg/tools/kube/discovery"
 )
 
 type fakeDiscovery struct {

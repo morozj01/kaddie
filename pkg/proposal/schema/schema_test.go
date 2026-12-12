@@ -9,8 +9,8 @@ import (
 	"k8s.io/client-go/discovery/fake"
 	clienttesting "k8s.io/client-go/testing"
 
-	"github.com/morozj01/kaddie/pkg/proposal/fieldpath"
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/proposal/fieldpath"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
 )
 
 var (

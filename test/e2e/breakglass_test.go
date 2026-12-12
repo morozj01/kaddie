@@ -16,10 +16,10 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/wait"
 
-	agenttools "github.com/morozj01/kaddie/pkg/agent/tools"
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	agenttools "github.com/kaddieorg/kaddie/pkg/agent/tools"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 var breakGlassIDs = api.IDs{Session: "ses-e2e-breakglass", Run: "run-e2e-breakglass"}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/tools/schema"
+	"github.com/kaddieorg/kaddie/pkg/tools/schema"
 )
 
 const listSchema = `{

@@ -10,7 +10,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/morozj01/kaddie/pkg/redact"
+	"github.com/kaddieorg/kaddie/pkg/redact"
 )
 
 // specKinds are the kinds of the base §10.3 profile table; each has a

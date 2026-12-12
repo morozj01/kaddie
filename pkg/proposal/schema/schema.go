@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/morozj01/kaddie/pkg/proposal/fieldpath"
+	"github.com/kaddieorg/kaddie/pkg/proposal/fieldpath"
 )
 
 // Resource is what a request addresses.

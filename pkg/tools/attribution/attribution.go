@@ -7,8 +7,8 @@ package attribution
 import (
 	"slices"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 // None is a call that read no instance: discovery and type descriptions.

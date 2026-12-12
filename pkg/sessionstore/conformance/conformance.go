@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
-	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/grpcstore"
 )
 
 // Harness lets the suite start and crash the driver under test.

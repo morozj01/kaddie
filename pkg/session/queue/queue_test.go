@@ -9,9 +9,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/session/queue"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
 )
 
 func TestStartSessionWritesOneAppendWithTheTabledRecords(t *testing.T) {

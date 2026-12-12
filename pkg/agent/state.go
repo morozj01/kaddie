@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 const (

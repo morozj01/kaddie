@@ -4,8 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
-	"github.com/morozj01/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
 )
 
 type findingKey struct {

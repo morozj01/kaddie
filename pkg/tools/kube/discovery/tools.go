@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/attribution"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/attribution"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
 )
 
 type Deps struct {

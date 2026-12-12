@@ -3,10 +3,10 @@ package main
 import (
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/agent"
-	agenttools "github.com/morozj01/kaddie/pkg/agent/tools"
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/llm/anthropic"
+	"github.com/kaddieorg/kaddie/pkg/agent"
+	agenttools "github.com/kaddieorg/kaddie/pkg/agent/tools"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm/anthropic"
 )
 
 func newProvider(cfg Config) (llm.Provider, error) {

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 // Request headers (§13.1).

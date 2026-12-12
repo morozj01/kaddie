@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
 )
 
 var routeGroups []func(*Server) []Route

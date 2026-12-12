@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/ui/upstream"
+	"github.com/kaddieorg/kaddie/pkg/ui/upstream"
 )
 
 // Names of the checks, as logged.

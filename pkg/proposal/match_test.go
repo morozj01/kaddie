@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 // tgt is a request target for the field tests; names and namespaces are

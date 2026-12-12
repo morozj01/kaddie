@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 const interruptedMessage = "The agent restarted while this call was running, and no proposal was created for it. Call the proposal tool again if you still want to propose."

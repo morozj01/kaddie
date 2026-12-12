@@ -24,16 +24,16 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/session/queue"
-	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
-	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
-	"github.com/morozj01/kaddie/pkg/sessions/server"
-	"github.com/morozj01/kaddie/pkg/sessionstore"
-	"github.com/morozj01/kaddie/pkg/sessionstore/drivers/fs"
-	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/sessions/agentwire"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal/journaltest"
+	"github.com/kaddieorg/kaddie/pkg/sessions/server"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/drivers/fs"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/grpcstore"
 )
 
 const (

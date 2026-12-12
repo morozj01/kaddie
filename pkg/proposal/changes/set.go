@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/proposal/fieldpath"
+	"github.com/kaddieorg/kaddie/pkg/proposal/fieldpath"
 )
 
 // changeSet collects changes in the order they are found, one per path. A

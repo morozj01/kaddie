@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/morozj01/kaddie/hack/dashboards/gen"
+	"github.com/kaddieorg/kaddie/hack/dashboards/gen"
 )
 
 func main() {

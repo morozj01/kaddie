@@ -12,11 +12,11 @@ import (
 
 	authzv1 "k8s.io/api/authorization/v1"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal/journaltest"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 const maxText = 16 << 10

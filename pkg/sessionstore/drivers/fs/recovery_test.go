@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 func readLines(t *testing.T, s *Store, id sessionstore.SessionID) [][]byte {

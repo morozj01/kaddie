@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessions/agentwire"
 )
 
 func recallArgs(from, to uint64) json.RawMessage {

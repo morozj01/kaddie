@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	uiexec "github.com/morozj01/kaddie/pkg/ui/exec"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	uiexec "github.com/kaddieorg/kaddie/pkg/ui/exec"
 )
 
 func (r *uiRig) get(t *testing.T, token, path string) (int, []byte) {

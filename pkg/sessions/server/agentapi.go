@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/session/queue"
-	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/sessions/agentwire"
 )
 
 const (

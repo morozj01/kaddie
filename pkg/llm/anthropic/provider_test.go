@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/llm/anthropic"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm/anthropic"
 )
 
 // fakeAPI speaks the Messages streaming (SSE) format. It records each request

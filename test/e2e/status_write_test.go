@@ -9,7 +9,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 // TestT9_GT6_GT40_StatusWrites covers who may write sreproposals/status and

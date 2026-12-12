@@ -22,10 +22,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	kauthn "github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/ui/app"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/test/mocks/oidc"
+	kauthn "github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/ui/app"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/test/mocks/oidc"
 )
 
 type syncBuf struct {

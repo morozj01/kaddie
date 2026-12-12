@@ -23,8 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/agent/tools"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/agent/tools"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 var ids = api.IDs{Session: "ses-1", Run: "run-1"}

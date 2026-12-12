@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 var (

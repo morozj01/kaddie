@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
 )
 
 const (

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/llm/mock"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm/mock"
 )
 
 func compacted(c *llm.Compaction) mock.Step {

@@ -9,8 +9,8 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/pkg/agent"
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/pkg/agent"
+	"github.com/kaddieorg/kaddie/prompts"
 )
 
 const (

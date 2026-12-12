@@ -14,10 +14,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/tools/kube/discovery"
-	"github.com/morozj01/kaddie/pkg/tools/kube/proposals"
-	"github.com/morozj01/kaddie/pkg/tools/server"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/discovery"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/proposals"
+	"github.com/kaddieorg/kaddie/pkg/tools/server"
 )
 
 type tagger struct{ err error }

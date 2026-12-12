@@ -17,13 +17,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	proposalschema "github.com/morozj01/kaddie/pkg/proposal/schema"
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
-	"github.com/morozj01/kaddie/pkg/tools/propose"
-	toolschema "github.com/morozj01/kaddie/pkg/tools/schema"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	proposalschema "github.com/kaddieorg/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
+	"github.com/kaddieorg/kaddie/pkg/tools/propose"
+	toolschema "github.com/kaddieorg/kaddie/pkg/tools/schema"
 )
 
 const ns = "kaddie-system"

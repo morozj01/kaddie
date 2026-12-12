@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	kauthn "github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/pkg/ui/upstream"
+	kauthn "github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/upstream"
 )
 
 // ReviewTTL is the longest an identity review is cached (ui §3.5, §8.4).

@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/attribution"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/attribution"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
 )
 
 const description = "Return the built-in protections: the changes that make a proposal high risk. " +

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package kaddie.sessionstore.v1;
 
-option go_package = "github.com/morozj01/kaddie/pkg/sessionstore/storepb";
+option go_package = "github.com/kaddieorg/kaddie/pkg/sessionstore/storepb";
 
 // Store is the driver contract of harness spec 6.2. A driver sidecar serves it
 // on a Unix socket shared with kaddie-sessions. Lines and summaries are opaque

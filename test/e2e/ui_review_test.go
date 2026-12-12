@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 func caseEnv(t *testing.T, m map[string]string) string { return caseJSON(t, m) }

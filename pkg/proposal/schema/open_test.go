@@ -6,7 +6,7 @@ import (
 
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	"github.com/morozj01/kaddie/pkg/proposal/fieldpath"
+	"github.com/kaddieorg/kaddie/pkg/proposal/fieldpath"
 )
 
 // docNode builds the root Node of component Root in a hand-written document,

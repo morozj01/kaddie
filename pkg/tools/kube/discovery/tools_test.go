@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
-	kd "github.com/morozj01/kaddie/pkg/tools/kube/discovery"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
+	kd "github.com/kaddieorg/kaddie/pkg/tools/kube/discovery"
 )
 
 type fakeSchemas struct {

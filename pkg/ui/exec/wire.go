@@ -3,8 +3,8 @@ package exec
 import (
 	"encoding/json"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
 )
 
 // Finding is proposal.Finding, whose JSON is the contract's.

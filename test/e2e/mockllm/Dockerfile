@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The e2e mock LLM: a test-only image, apart from build/Dockerfile, which
 # builds cmd/ components. Standard library only, so no module download.
-#   docker build -f test/e2e/mockllm/Dockerfile -t ghcr.io/morozj01/kaddie-mockllm:e2e .
+#   docker build -f test/e2e/mockllm/Dockerfile -t ghcr.io/kaddieorg/kaddie-mockllm:e2e .
 ARG GO_VERSION=1.27
 
 FROM golang:${GO_VERSION} AS build

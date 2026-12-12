@@ -6,7 +6,7 @@ package agentwire
 import (
 	"encoding/json"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 // LeaseTokenHeader carries the run's lease token on every operation but

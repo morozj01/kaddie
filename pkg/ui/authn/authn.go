@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/morozj01/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
 )
 
 // Outcomes of kaddie_ui_auth_total.

@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
 )
 
 // MaxAssertionBytes bounds the encoded header value.

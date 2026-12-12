@@ -13,7 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/morozj01/kaddie/pkg/ui/app"
+	"github.com/kaddieorg/kaddie/pkg/ui/app"
 )
 
 const validConfig = `

@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/morozj01/kaddie/pkg/ui/authn"
-	"github.com/morozj01/kaddie/pkg/ui/proxy"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/pkg/ui/startup"
-	"github.com/morozj01/kaddie/pkg/ui/upstream"
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/ui/authn"
+	"github.com/kaddieorg/kaddie/pkg/ui/proxy"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/startup"
+	"github.com/kaddieorg/kaddie/pkg/ui/upstream"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 func wireAuthAndProxy(cfg *Config, f Flags, srv *server.Server, log *slog.Logger, gate *startup.Gate) error {

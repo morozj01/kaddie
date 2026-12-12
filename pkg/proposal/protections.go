@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/proposal/fieldpath"
+	"github.com/kaddieorg/kaddie/pkg/proposal/fieldpath"
 )
 
 // ProtectionsVersion names this catalogue. It changes whenever a protection,

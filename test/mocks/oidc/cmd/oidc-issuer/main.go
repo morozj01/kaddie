@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/morozj01/kaddie/test/mocks/oidc"
+	"github.com/kaddieorg/kaddie/test/mocks/oidc"
 )
 
 type users []oidc.User

@@ -19,7 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/pkg/redact"
+	"github.com/kaddieorg/kaddie/pkg/redact"
 )
 
 var testKey = []byte("0123456789abcdef0123456789abcdef-test-key")

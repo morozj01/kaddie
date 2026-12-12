@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 func TestHT28_ValidateRejectsWhatTheSchemaOfTheCaseFileForbids(t *testing.T) {

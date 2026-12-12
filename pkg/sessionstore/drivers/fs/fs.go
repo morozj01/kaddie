@@ -37,7 +37,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 const (

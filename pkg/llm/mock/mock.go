@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/morozj01/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm"
 )
 
 var ErrScriptExhausted = errors.New("mock llm: script exhausted")

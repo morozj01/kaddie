@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/prompts"
 )
 
 // MaxPolicyBytes caps the policy summary (harness §4.8.2 part 1c).

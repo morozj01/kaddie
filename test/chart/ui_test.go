@@ -13,8 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/pkg/ui/app"
-	"github.com/morozj01/kaddie/pkg/ui/startup"
+	"github.com/kaddieorg/kaddie/pkg/ui/app"
+	"github.com/kaddieorg/kaddie/pkg/ui/startup"
 )
 
 var uiArgs = []string{

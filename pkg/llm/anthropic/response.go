@@ -6,7 +6,7 @@ import (
 
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
 
-	"github.com/morozj01/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm"
 )
 
 // Usage.InputTokens counts every input token the call was billed for: the

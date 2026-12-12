@@ -15,8 +15,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/sessions/agentwire"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 const Actor = "kaddie-agent"

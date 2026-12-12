@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/agent"
+	"github.com/kaddieorg/kaddie/pkg/agent"
 )
 
 // sampleConfig is yaml-samples/configmaps/configmap-kaddie-agent.yaml's

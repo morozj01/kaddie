@@ -21,9 +21,9 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	uiexec "github.com/morozj01/kaddie/pkg/ui/exec"
-	"github.com/morozj01/kaddie/pkg/ui/server"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	uiexec "github.com/kaddieorg/kaddie/pkg/ui/exec"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
 )
 
 const uiUsersNS = "ui-users"

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 var t0 = time.Date(2026, 11, 1, 9, 0, 0, 123456789, time.UTC)

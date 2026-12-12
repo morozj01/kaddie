@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 // Page is one verified page of a session's records.

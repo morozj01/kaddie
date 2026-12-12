@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	kauthn "github.com/morozj01/kaddie/pkg/authn"
+	kauthn "github.com/kaddieorg/kaddie/pkg/authn"
 )
 
 const viewerToken = "kube-token-of-alice-SENTINEL-7f3a"

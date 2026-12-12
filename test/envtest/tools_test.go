@@ -29,12 +29,12 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	agenttools "github.com/morozj01/kaddie/pkg/agent/tools"
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/app"
-	"github.com/morozj01/kaddie/pkg/tools/server"
+	agenttools "github.com/kaddieorg/kaddie/pkg/agent/tools"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/app"
+	"github.com/kaddieorg/kaddie/pkg/tools/server"
 )
 
 const (
