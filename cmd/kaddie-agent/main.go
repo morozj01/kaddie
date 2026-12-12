@@ -21,9 +21,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/morozj01/kaddie/pkg/agent"
-	"github.com/morozj01/kaddie/pkg/agent/sessions"
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/agent"
+	"github.com/kaddieorg/kaddie/pkg/agent/sessions"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 const (

@@ -7,8 +7,8 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
 )
 
 func configIn(mode v1alpha1.Mode) *v1alpha1.SREConfig {

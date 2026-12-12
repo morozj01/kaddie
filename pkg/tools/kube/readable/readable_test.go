@@ -9,8 +9,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/kube/readable"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/readable"
 )
 
 func TestKubeError(t *testing.T) {

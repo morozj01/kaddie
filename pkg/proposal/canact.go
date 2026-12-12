@@ -3,7 +3,7 @@ package proposal
 import (
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 const (

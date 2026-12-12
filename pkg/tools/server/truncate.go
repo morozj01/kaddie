@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
 )
 
 // marker is §10.4's line, verbatim.

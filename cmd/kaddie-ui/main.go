@@ -14,7 +14,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/morozj01/kaddie/pkg/ui/app"
+	"github.com/kaddieorg/kaddie/pkg/ui/app"
 )
 
 const (

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 const updateCaseFileArgs = `{"document":{"findings":[{"text":"mid-run finding"}],"proposals":[{"name":"proposal-1","intent":"scale it"}]}}`

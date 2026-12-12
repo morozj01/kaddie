@@ -24,9 +24,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/discovery"
 
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 // Deps is everything the handlers receive from pkg/ui/app.

@@ -3,10 +3,10 @@ package exec
 import (
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/proposal/conformance"
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/proposal/conformance"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
 )
 
 func uiEngine() conformance.Engine {

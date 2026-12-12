@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
 )
 
 const (

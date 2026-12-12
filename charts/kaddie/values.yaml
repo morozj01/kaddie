@@ -66,7 +66,7 @@ sessions:
   # Images are pinned by digest. The all-zero digest below is a placeholder
   # that renders but pulls nothing: set the real digest at install time.
   image:
-    repository: ghcr.io/morozj01/kaddie-sessions
+    repository: ghcr.io/kaddieorg/kaddie-sessions
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
   imagePullPolicy: IfNotPresent
   resources:
@@ -106,7 +106,7 @@ sessions:
     socket: /var/run/kaddie/store/store.sock
     filesystem:
       image:
-        repository: ghcr.io/morozj01/kaddie-store-fs
+        repository: ghcr.io/kaddieorg/kaddie-store-fs
         digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
       # ReadWriteOnce: ties kaddie-sessions to one node, and the sidecar shares
       # the pod's network identity.
@@ -178,7 +178,7 @@ agent:
   # Pinned by digest. The all-zero digest is a placeholder that renders but
   # pulls nothing: set the real digest at install time.
   image:
-    repository: ghcr.io/morozj01/kaddie-agent
+    repository: ghcr.io/kaddieorg/kaddie-agent
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
   imagePullPolicy: IfNotPresent
   resources:
@@ -226,7 +226,7 @@ tools:
   # Images are pinned by digest. The all-zero digest below is a placeholder
   # that renders but pulls nothing: set the real digest at install time.
   image:
-    repository: ghcr.io/morozj01/kaddie-tools
+    repository: ghcr.io/kaddieorg/kaddie-tools
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
   imagePullPolicy: IfNotPresent
   resources:
@@ -264,7 +264,7 @@ ui:
   # Pinned by digest. The all-zero digest is a placeholder that renders but
   # pulls nothing: set the real digest at install time.
   image:
-    repository: ghcr.io/morozj01/kaddie-ui
+    repository: ghcr.io/kaddieorg/kaddie-ui
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
   imagePullPolicy: IfNotPresent
   resources:

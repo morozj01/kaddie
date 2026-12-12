@@ -14,8 +14,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/morozj01/kaddie/pkg/redact"
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/redact"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 const (

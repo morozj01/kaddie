@@ -9,7 +9,7 @@ import (
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/packages/param"
 
-	"github.com/morozj01/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm"
 )
 
 // params maps a request onto a Messages call. It sets no temperature, top_p or

@@ -9,7 +9,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/validation"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 // proposalNamespace is the only namespace proposals may live in (base §4.1).

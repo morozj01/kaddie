@@ -9,7 +9,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 func rule(groups, resources, verbs []string) rbacv1.PolicyRule {

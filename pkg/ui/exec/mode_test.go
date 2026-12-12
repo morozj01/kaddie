@@ -8,8 +8,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
 )
 
 func TestKubeReadsOfTheSREConfigSetKaddieControlMode(t *testing.T) {

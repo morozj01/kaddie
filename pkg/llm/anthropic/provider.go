@@ -19,7 +19,7 @@ import (
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"github.com/morozj01/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm"
 )
 
 const Name = "anthropic"

@@ -804,7 +804,7 @@ const file_kaddie_sessionstore_v1_store_proto_rawDesc = "" +
 	"GetSummary\x12).kaddie.sessionstore.v1.GetSummaryRequest\x1a*.kaddie.sessionstore.v1.GetSummaryResponse\x12l\n" +
 	"\rListSummaries\x12,.kaddie.sessionstore.v1.ListSummariesRequest\x1a-.kaddie.sessionstore.v1.ListSummariesResponse\x12W\n" +
 	"\x06Delete\x12%.kaddie.sessionstore.v1.DeleteRequest\x1a&.kaddie.sessionstore.v1.DeleteResponse\x12i\n" +
-	"\fCapabilities\x12+.kaddie.sessionstore.v1.CapabilitiesRequest\x1a,.kaddie.sessionstore.v1.CapabilitiesResponseB5Z3github.com/morozj01/kaddie/pkg/sessionstore/storepbb\x06proto3"
+	"\fCapabilities\x12+.kaddie.sessionstore.v1.CapabilitiesRequest\x1a,.kaddie.sessionstore.v1.CapabilitiesResponseB6Z4github.com/kaddieorg/kaddie/pkg/sessionstore/storepbb\x06proto3"
 
 var (
 	file_kaddie_sessionstore_v1_store_proto_rawDescOnce sync.Once

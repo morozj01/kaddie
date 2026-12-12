@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessions/index"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessions/index"
 )
 
 func sum(id, created, active string, mod func(*session.Summary)) session.Summary {

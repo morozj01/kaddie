@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/agent"
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/test/e2e/adversarial"
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/pkg/agent"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/test/e2e/adversarial"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 var toolIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)

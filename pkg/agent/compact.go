@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 const contextExhaustedSummary = "The run stopped: its context outgrew the model's window and could not be made smaller."

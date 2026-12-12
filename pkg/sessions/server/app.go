@@ -15,15 +15,15 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/killswitch"
-	"github.com/morozj01/kaddie/pkg/session/queue"
-	"github.com/morozj01/kaddie/pkg/sessions/ha"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
-	"github.com/morozj01/kaddie/pkg/sessions/quota"
-	"github.com/morozj01/kaddie/pkg/sessions/rebuild"
-	"github.com/morozj01/kaddie/pkg/sessions/retention"
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/killswitch"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/sessions/ha"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/sessions/quota"
+	"github.com/kaddieorg/kaddie/pkg/sessions/rebuild"
+	"github.com/kaddieorg/kaddie/pkg/sessions/retention"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 // Reasons a process stops leading, for the leader.lost audit event and the

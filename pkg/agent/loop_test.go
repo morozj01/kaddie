@@ -9,13 +9,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/morozj01/kaddie/pkg/llm"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/prompts"
 
-	agentsessions "github.com/morozj01/kaddie/pkg/agent/sessions"
+	agentsessions "github.com/kaddieorg/kaddie/pkg/agent/sessions"
 )
 
 func TestRunWithoutToolCallsEndsCompletedDoneWithTheReply(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal/changes"
-	"github.com/morozj01/kaddie/pkg/proposal/fieldpath"
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal/changes"
+	"github.com/kaddieorg/kaddie/pkg/proposal/fieldpath"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
 )
 
 // EvaluateStatic evaluates a proposal from its own content, with no cluster

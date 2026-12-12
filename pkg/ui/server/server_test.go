@@ -23,7 +23,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
 )
 
 const wantCSP = "default-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; " +

@@ -11,11 +11,11 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/proposal/conformance"
-	"github.com/morozj01/kaddie/pkg/proposal/schema"
-	"github.com/morozj01/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/proposal/conformance"
+	"github.com/kaddieorg/kaddie/pkg/proposal/schema"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )

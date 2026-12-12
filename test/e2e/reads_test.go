@@ -17,8 +17,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	agenttools "github.com/morozj01/kaddie/pkg/agent/tools"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	agenttools "github.com/kaddieorg/kaddie/pkg/agent/tools"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 const (

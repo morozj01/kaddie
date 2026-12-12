@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 var (

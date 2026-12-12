@@ -25,11 +25,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
-	"github.com/morozj01/kaddie/pkg/sessions/server"
-	"github.com/morozj01/kaddie/pkg/sessionstore"
-	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal/journaltest"
+	"github.com/kaddieorg/kaddie/pkg/sessions/server"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/grpcstore"
 )
 
 func (e *env) world() {

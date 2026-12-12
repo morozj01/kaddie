@@ -3,8 +3,8 @@ package agent
 import (
 	"encoding/json"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/prompts"
 )
 
 func RunSource(st State, claim session.Source) string {

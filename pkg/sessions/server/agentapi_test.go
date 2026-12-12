@@ -12,11 +12,11 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessions/journal/journaltest"
-	"github.com/morozj01/kaddie/pkg/sessions/server"
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal/journaltest"
+	"github.com/kaddieorg/kaddie/pkg/sessions/server"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 type readPage struct {

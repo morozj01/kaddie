@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
-	"github.com/morozj01/kaddie/pkg/sessionstore/drivers/fs"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/drivers/fs"
 )
 
 // Clock is a clock tests advance by hand.

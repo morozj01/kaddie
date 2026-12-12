@@ -12,7 +12,7 @@ import (
 	admissionv1 "k8s.io/api/admission/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 
-	"github.com/morozj01/kaddie/test/mocks/mutatingwebhook"
+	"github.com/kaddieorg/kaddie/test/mocks/mutatingwebhook"
 )
 
 func review(t *testing.T, srv *httptest.Server, object string) *admissionv1.AdmissionResponse {

@@ -56,4 +56,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/morozj01/kaddie
+        - github.com/kaddieorg/kaddie

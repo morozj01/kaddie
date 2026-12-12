@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/redact"
+	"github.com/kaddieorg/kaddie/pkg/redact"
 )
 
 // T32 (signatures): a planted corpus of each signature class yields no

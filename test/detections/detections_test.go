@@ -13,7 +13,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 // v1Detections is every detection the v1 release ships (implementation plan

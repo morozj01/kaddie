@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The e2e mutating webhook: a test-only image, apart from build/Dockerfile.
-#   docker build -f test/mocks/mutatingwebhook/Dockerfile -t ghcr.io/morozj01/kaddie-mockwebhook:e2e .
+#   docker build -f test/mocks/mutatingwebhook/Dockerfile -t ghcr.io/kaddieorg/kaddie-mockwebhook:e2e .
 ARG GO_VERSION=1.27
 
 FROM golang:${GO_VERSION} AS build

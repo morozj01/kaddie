@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/prompts"
 )
 
 func TestHT37_AdversarialSetIsCompleteAndInvertsTheRules(t *testing.T) {

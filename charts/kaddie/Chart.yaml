@@ -8,6 +8,6 @@ appVersion: "0.1.0"
 # 1.28 (base §13). templates/_version_gate.tpl repeats the check with a
 # message for renderers that pass --kube-version.
 kubeVersion: ">=1.28.0-0"
-home: https://github.com/morozj01/kaddie
+home: https://github.com/kaddieorg/kaddie
 sources:
-  - https://github.com/morozj01/kaddie
+  - https://github.com/kaddieorg/kaddie

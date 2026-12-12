@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
 )
 
 const tokenBytes = 32

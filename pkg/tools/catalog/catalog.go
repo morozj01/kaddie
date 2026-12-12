@@ -17,9 +17,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
-	"github.com/morozj01/kaddie/pkg/tools/api"
-	"github.com/morozj01/kaddie/pkg/tools/schema"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/tools/schema"
 )
 
 // Call is what a tool receives. Session and Run come from the authenticated

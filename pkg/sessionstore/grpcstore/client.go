@@ -10,8 +10,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
-	"github.com/morozj01/kaddie/pkg/sessionstore/storepb"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/storepb"
 )
 
 // Client is a sessionstore.Store backed by a driver sidecar.

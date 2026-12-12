@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/proposal/internal/jsondoc"
+	"github.com/kaddieorg/kaddie/pkg/proposal/internal/jsondoc"
 )
 
 func TestDecodeRejectsARepeatedKeyAtAnyDepth(t *testing.T) {

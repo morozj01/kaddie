@@ -9,7 +9,7 @@ import (
 
 	authzv1 "k8s.io/api/authorization/v1"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
 )
 
 const (

@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/session/queue"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
 )
 
 func TestErrorTable_MatchesSessionStoreSection72(t *testing.T) {

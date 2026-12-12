@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
 )
 
 func TestHT10_ASessionWithFiftyCompletedRunsStillQueuesARunAndItsProposalsAreNotLimited(t *testing.T) {

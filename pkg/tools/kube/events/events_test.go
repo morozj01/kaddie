@@ -11,9 +11,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/morozj01/kaddie/pkg/redact"
-	"github.com/morozj01/kaddie/pkg/tools/kube/events"
-	"github.com/morozj01/kaddie/pkg/tools/kube/internal/kubetest"
+	"github.com/kaddieorg/kaddie/pkg/redact"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/events"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/internal/kubetest"
 )
 
 var (

@@ -3,7 +3,7 @@ package agent
 import (
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/llm"
+	"github.com/kaddieorg/kaddie/pkg/llm"
 )
 
 // MaxSummaryBytes cuts a summarization reply (harness §4.6.2, Appendix A: at

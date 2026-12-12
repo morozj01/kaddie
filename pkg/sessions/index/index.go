@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 // ErrBudget is what an admit function returns to stop the walk because the

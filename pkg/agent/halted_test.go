@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/llm/mock"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/tools/api"
+	"github.com/kaddieorg/kaddie/pkg/llm/mock"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/tools/api"
 )
 
 var listTwice = []mock.Step{

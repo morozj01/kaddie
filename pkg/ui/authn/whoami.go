@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
 )
 
 func (h *Handlers) whoami(w http.ResponseWriter, r *http.Request) {

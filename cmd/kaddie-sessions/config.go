@@ -10,7 +10,7 @@ import (
 	"k8s.io/client-go/tools/leaderelection"
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/pkg/sessions/server"
+	"github.com/kaddieorg/kaddie/pkg/sessions/server"
 )
 
 type acceptedUnread[T any] struct{ fields T }

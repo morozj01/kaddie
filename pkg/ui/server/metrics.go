@@ -4,7 +4,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
-	"github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 // Metrics declares every collector of ui §10.1, with exactly its labels. No

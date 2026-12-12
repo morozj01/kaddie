@@ -15,7 +15,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	clienttesting "k8s.io/client-go/testing"
 
-	"github.com/morozj01/kaddie/pkg/sessions/ha"
+	"github.com/kaddieorg/kaddie/pkg/sessions/ha"
 )
 
 var discard = slog.New(slog.NewTextHandler(io.Discard, nil))

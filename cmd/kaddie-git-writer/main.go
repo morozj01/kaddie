@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 func main() {

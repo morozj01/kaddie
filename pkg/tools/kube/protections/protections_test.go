@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/proposal"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
-	"github.com/morozj01/kaddie/pkg/tools/kube/internal/kubetest"
-	"github.com/morozj01/kaddie/pkg/tools/kube/protections"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/internal/kubetest"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/protections"
 )
 
 func TestGetProtections_RendersTheWholeCatalogueInOrder(t *testing.T) {

@@ -11,8 +11,8 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"github.com/morozj01/kaddie/pkg/tools/app"
-	"github.com/morozj01/kaddie/pkg/tools/server"
+	"github.com/kaddieorg/kaddie/pkg/tools/app"
+	"github.com/kaddieorg/kaddie/pkg/tools/server"
 )
 
 const (

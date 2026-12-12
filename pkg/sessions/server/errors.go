@@ -9,12 +9,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/session/queue"
-	"github.com/morozj01/kaddie/pkg/sessions/agentwire"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
-	"github.com/morozj01/kaddie/pkg/sessions/quota"
+	"github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session/queue"
+	"github.com/kaddieorg/kaddie/pkg/sessions/agentwire"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/sessions/quota"
 )
 
 // ErrNotLeader and ErrNotReady are what the lifecycle gate answers: this

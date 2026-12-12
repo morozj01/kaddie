@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/session"
-	"github.com/morozj01/kaddie/pkg/sessions/journal"
+	"github.com/kaddieorg/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/sessions/journal"
 )
 
 func (s *Scheduler) heldLocked(runID, token string) (*run, error) {

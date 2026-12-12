@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	kauthn "github.com/morozj01/kaddie/pkg/authn"
+	kauthn "github.com/kaddieorg/kaddie/pkg/authn"
 )
 
 var alice = kauthn.Identity{

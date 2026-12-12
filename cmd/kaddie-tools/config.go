@@ -7,7 +7,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/pkg/tools/schema"
+	"github.com/kaddieorg/kaddie/pkg/tools/schema"
 )
 
 type limitsSection struct {

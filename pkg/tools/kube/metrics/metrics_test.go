@@ -15,10 +15,10 @@ import (
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	clienttesting "k8s.io/client-go/testing"
 
-	"github.com/morozj01/kaddie/pkg/redact"
-	"github.com/morozj01/kaddie/pkg/tools/catalog"
-	"github.com/morozj01/kaddie/pkg/tools/kube/internal/kubetest"
-	"github.com/morozj01/kaddie/pkg/tools/kube/metrics"
+	"github.com/kaddieorg/kaddie/pkg/redact"
+	"github.com/kaddieorg/kaddie/pkg/tools/catalog"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/internal/kubetest"
+	"github.com/kaddieorg/kaddie/pkg/tools/kube/metrics"
 )
 
 const group = "metrics.k8s.io"

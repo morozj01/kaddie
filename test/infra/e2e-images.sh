@@ -18,7 +18,7 @@ set -euo pipefail
 
 CLUSTER="${KIND_CLUSTER:-kaddie-e2e}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-REPO="${IMAGE_REPO:-ghcr.io/morozj01}"
+REPO="${IMAGE_REPO:-ghcr.io/kaddieorg}"
 TAG="${IMAGE_TAG:-e2e}"
 NODE="$CLUSTER-control-plane"
 COMPONENTS="${COMPONENTS:-kaddie-sessions kaddie-store-fs kaddie-tools kaddie-agent kaddie-ui mockllm mockwebhook capture}"

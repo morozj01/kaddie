@@ -34,8 +34,8 @@ PROTOC_GEN_GO_GRPC := $(LOCALBIN)/protoc-gen-go-grpc$(EXE)
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
-LDFLAGS := -X github.com/morozj01/kaddie/pkg/version.Version=$(VERSION) \
-           -X github.com/morozj01/kaddie/pkg/version.Commit=$(COMMIT)
+LDFLAGS := -X github.com/kaddieorg/kaddie/pkg/version.Version=$(VERSION) \
+           -X github.com/kaddieorg/kaddie/pkg/version.Commit=$(COMMIT)
 
 comma := ,
 # FOCUS is a comma-separated list of spec test IDs or test names, for example
@@ -53,7 +53,7 @@ K8S          ?= 1.28
 KIND_CLUSTER ?= kaddie-e2e
 
 # Component images: one Dockerfile builds any cmd/ binary.
-IMAGE_REPO ?= ghcr.io/morozj01
+IMAGE_REPO ?= ghcr.io/kaddieorg
 IMAGE_TAG  ?= $(VERSION)
 COMPONENT  ?=
 # GO_TAGS stays empty in a release build; only the e2e agent image sets it.

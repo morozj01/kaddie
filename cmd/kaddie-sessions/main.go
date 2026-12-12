@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/sessions/ha"
-	"github.com/morozj01/kaddie/pkg/sessions/server"
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/sessions/ha"
+	"github.com/kaddieorg/kaddie/pkg/sessions/server"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 const (

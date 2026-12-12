@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/prompts"
 )
 
 func TestLoadV1CarriesEverySourceAndHashesStably(t *testing.T) {

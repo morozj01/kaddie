@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore/conformance"
-	"github.com/morozj01/kaddie/pkg/sessionstore/drivers/fs"
-	"github.com/morozj01/kaddie/pkg/sessionstore/grpcstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/conformance"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/drivers/fs"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore/grpcstore"
 )
 
 const (

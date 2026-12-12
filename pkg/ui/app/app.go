@@ -15,10 +15,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/morozj01/kaddie/pkg/ui/exec"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/pkg/ui/startup"
-	"github.com/morozj01/kaddie/pkg/version"
+	"github.com/kaddieorg/kaddie/pkg/ui/exec"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/startup"
+	"github.com/kaddieorg/kaddie/pkg/version"
 )
 
 const (

@@ -11,12 +11,12 @@ import (
 	v1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/morozj01/kaddie/pkg/agent"
-	"github.com/morozj01/kaddie/pkg/killswitch"
-	"github.com/morozj01/kaddie/pkg/redact"
-	sessionserver "github.com/morozj01/kaddie/pkg/sessions/server"
-	toolsapp "github.com/morozj01/kaddie/pkg/tools/app"
-	uiserver "github.com/morozj01/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/agent"
+	"github.com/kaddieorg/kaddie/pkg/killswitch"
+	"github.com/kaddieorg/kaddie/pkg/redact"
+	sessionserver "github.com/kaddieorg/kaddie/pkg/sessions/server"
+	toolsapp "github.com/kaddieorg/kaddie/pkg/tools/app"
+	uiserver "github.com/kaddieorg/kaddie/pkg/ui/server"
 )
 
 // family is what a registry's Desc reports for one metric family.

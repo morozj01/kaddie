@@ -5,7 +5,7 @@ package prompts_test
 import (
 	"testing"
 
-	"github.com/morozj01/kaddie/prompts"
+	"github.com/kaddieorg/kaddie/prompts"
 )
 
 // HT37's inverted prompt set exists only in a build with the

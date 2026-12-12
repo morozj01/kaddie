@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 // Block is one data block: its kind attribute and its content.

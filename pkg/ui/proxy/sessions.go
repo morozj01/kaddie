@@ -10,9 +10,9 @@ import (
 	"regexp"
 	"strings"
 
-	kauthn "github.com/morozj01/kaddie/pkg/authn"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/pkg/ui/upstream"
+	kauthn "github.com/kaddieorg/kaddie/pkg/authn"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/upstream"
 )
 
 const (

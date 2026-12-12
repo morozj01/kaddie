@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/morozj01/kaddie/pkg/ui/authn"
-	"github.com/morozj01/kaddie/pkg/ui/server"
-	"github.com/morozj01/kaddie/pkg/ui/upstream"
+	"github.com/kaddieorg/kaddie/pkg/ui/authn"
+	"github.com/kaddieorg/kaddie/pkg/ui/server"
+	"github.com/kaddieorg/kaddie/pkg/ui/upstream"
 )
 
 const (

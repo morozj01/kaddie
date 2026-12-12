@@ -2,7 +2,7 @@ version: v2
 plugins:
   - local: bin/protoc-gen-go
     out: .
-    opt: module=github.com/morozj01/kaddie
+    opt: module=github.com/kaddieorg/kaddie
   - local: bin/protoc-gen-go-grpc
     out: .
-    opt: module=github.com/morozj01/kaddie
+    opt: module=github.com/kaddieorg/kaddie

@@ -31,9 +31,9 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	kaddiev1alpha1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/test/internal/testutil"
-	"github.com/morozj01/kaddie/test/mocks/oidc"
+	kaddiev1alpha1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/test/mocks/oidc"
 )
 
 const (

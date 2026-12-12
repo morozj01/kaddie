@@ -17,7 +17,7 @@ import (
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 // minKube is the minimum supported Kubernetes version (base §13).

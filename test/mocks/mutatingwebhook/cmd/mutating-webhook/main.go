@@ -16,7 +16,7 @@ import (
 
 	admissionv1 "k8s.io/api/admission/v1"
 
-	"github.com/morozj01/kaddie/test/mocks/mutatingwebhook"
+	"github.com/kaddieorg/kaddie/test/mocks/mutatingwebhook"
 )
 
 func main() {

@@ -32,8 +32,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	uiexec "github.com/morozj01/kaddie/pkg/ui/exec"
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	uiexec "github.com/kaddieorg/kaddie/pkg/ui/exec"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 // The issuer answers to one URL, https://kaddie-oidc:8443, from the

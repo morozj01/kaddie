@@ -19,9 +19,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
-	"github.com/morozj01/kaddie/pkg/proposal"
-	uiexec "github.com/morozj01/kaddie/pkg/ui/exec"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
+	"github.com/kaddieorg/kaddie/pkg/proposal"
+	uiexec "github.com/kaddieorg/kaddie/pkg/ui/exec"
 )
 
 func e2eCMCreate(ns, name, data string) v1.APIRequest {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/morozj01/kaddie/pkg/canonicaljson"
+	"github.com/kaddieorg/kaddie/pkg/canonicaljson"
 )
 
 func transform(t *testing.T, in string) string {

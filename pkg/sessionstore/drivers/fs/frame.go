@@ -10,7 +10,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/morozj01/kaddie/pkg/sessionstore"
+	"github.com/kaddieorg/kaddie/pkg/sessionstore"
 )
 
 const (

@@ -3,7 +3,7 @@ package agent
 import (
 	"strconv"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 // Tail selects the verbatim tail of harness §4.6.1 part 4: the newest

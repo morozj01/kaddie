@@ -3,7 +3,7 @@ package agent
 import (
 	"strconv"
 
-	"github.com/morozj01/kaddie/pkg/session"
+	"github.com/kaddieorg/kaddie/pkg/session"
 )
 
 // Placeholder is what the model sees in place of a cleared tool result

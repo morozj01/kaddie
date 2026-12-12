@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	v1 "github.com/morozj01/kaddie/pkg/apis/v1alpha1"
+	v1 "github.com/kaddieorg/kaddie/pkg/apis/v1alpha1"
 )
 
 // TestCRD_T8_SpecImmutable covers base T8: updating SREProposal.spec is

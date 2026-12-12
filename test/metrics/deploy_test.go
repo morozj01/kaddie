@@ -9,8 +9,8 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/morozj01/kaddie/hack/dashboards/gen"
-	"github.com/morozj01/kaddie/test/internal/testutil"
+	"github.com/kaddieorg/kaddie/hack/dashboards/gen"
+	"github.com/kaddieorg/kaddie/test/internal/testutil"
 )
 
 // RuleFile is the Prometheus rule file format.
